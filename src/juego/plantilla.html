@@ -79,7 +79,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #wheel{width:100%;aspect-ratio:1;touch-action:manipulation}
 #wheel text{font-family:Silkscreen,monospace;pointer-events:none}
 .seg{cursor:pointer;stroke:#17121f;stroke-width:2}
-.sel{font-size:16px;text-align:center;min-height:1.5em}
+#wheel .deco{pointer-events:none}
+.sel{font-size:17px;text-align:center;min-height:2.1em;display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
+.sel .chip{padding:3px 10px;border:3px solid #3a3458;background:#1b1734;color:#8a84a8;box-shadow:0 0 0 2px var(--line)}
+.sel .chip.on{border-color:var(--gold);background:#4a4470;color:var(--ink);font-weight:600;box-shadow:0 0 0 2px var(--line),0 3px 0 2px var(--line)}
 .wbtns{display:flex;gap:10px}
 .wbtns button{padding:10px 18px;border:3px solid var(--line);background:var(--panel);min-height:48px}
 </style>
@@ -665,46 +668,107 @@ function arc(r0,r1,a0,a1){
   return `M${x0} ${y0}A${r1} ${r1} 0 ${big} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${big} 0 ${x3} ${y3}Z`;
 }
 function ink(hex){const n=parseInt(hex.slice(1),16);return ((n>>16)*.3+((n>>8)&255)*.59+(n&255)*.11)>140?"#17121f":"#ecebf5"}
+// Rueda con volumen: cada segmento lleva bisel (luz arriba a la izquierda, sombra abajo a la derecha, como en los sprites),
+// un aro de metal con runas por fuera, separadores entre anillos y una gema en el centro.
+// Lo elegido en cada anillo sale hacia fuera, se aclara y lleva reborde dorado con contorno de tinta; los demás de su anillo se apagan.
+// Los adornos no reciben toques (clase deco): los radios de toque son los de siempre.
+const ORO = "#ffd84a", TINTA = "#17121f";
+let nClip = 0, beamR = 0;
+function seg(d, color, attrs, {on=false, apagado=false, copia=false, label="", lx=0, ly=0, rot=null, fs=12, tcol=null, op=1} = {}){
+  const id = "sc" + (nClip++), tf = rot===null ? `x="${lx.toFixed(1)}" y="${(ly+4).toFixed(1)}"` : `transform="translate(${lx.toFixed(1)} ${ly.toFixed(1)}) rotate(${rot.toFixed(1)})" y="4"`;
+  const fill = tcol || ink(color), halo = fill===TINTA ? "" : `stroke="${TINTA}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`;
+  let o = `<g opacity="${op}"><clipPath id="${id}"><path d="${d}"/></clipPath>`;
+  o += copia ? `<path class="deco" d="${d}" fill="${color}"/>` : `<path class="seg" ${attrs} d="${d}" fill="${color}"/>`;
+  o += `<g class="deco" clip-path="url(#${id})"><path d="${d}" fill="url(#luz)"/>`
+     + `<path d="${d}" transform="translate(3 3)" fill="none" stroke="#fff" stroke-opacity="${on?.6:.38}" stroke-width="4"/>`
+     + `<path d="${d}" transform="translate(-3 -3)" fill="none" stroke="${TINTA}" stroke-opacity=".5" stroke-width="4"/>`
+     + (on ? `<path d="${d}" fill="#fff" opacity=".14"/>` : "") + (apagado ? `<path d="${d}" fill="#0c0a18" opacity=".4"/>` : "") + `</g>`;
+  if (on) o += `<path class="deco" d="${d}" fill="none" stroke="${TINTA}" stroke-width="11" stroke-linejoin="round"/><path class="deco" d="${d}" fill="none" stroke="${ORO}" stroke-width="6" stroke-linejoin="round"/><path class="deco" d="${d}" fill="none" stroke="#fff6c4" stroke-width="1.5" stroke-linejoin="round"/>`;
+  if (label) o += `<text ${tf} text-anchor="middle" font-size="${fs}" fill="${on && fill!==TINTA ? '#fff6c4' : fill}" ${halo} opacity="${apagado?.85:1}">${label}</text>`;
+  return o + `</g>`;
+}
+const RUNAS = ["M0 -5V5M0 -5L3 -2M0 0L3 3", "M-2 -5V5M-2 -5L2 -1L-2 3", "M0 -5V5M-3 -2L3 2", "M-3 5L0 -5L3 5M-2 1H2", "M-2 -5V5M2 -5V5M-2 0L2 -3"];
+function aro(r0, r1){                                    // aro de metal con runas y remaches
+  const rm = (r0+r1)/2, w = r1-r0;
+  let o = `<g class="deco"><circle r="${rm}" fill="none" stroke="url(#metal)" stroke-width="${w}"/>`
+        + `<circle r="${r0+1.5}" fill="none" stroke="#a69ccc" stroke-opacity=".35" stroke-width="1.5"/>`
+        + `<circle r="${r0}" fill="none" stroke="${TINTA}" stroke-width="2.5"/><circle r="${r1}" fill="none" stroke="${TINTA}" stroke-width="2.5"/>`;
+  const n = 24;
+  for (let k = 0; k < n; k++){
+    const a = k*2*Math.PI/n + Math.PI/n, x = rm*Math.sin(a), y = -rm*Math.cos(a), luz = (-x - y) > 0;
+    if (k % 2) o += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${w>12?2.6:2}" fill="${luz?'#8a82b0':'#4a4470'}" stroke="${TINTA}" stroke-width="1"/>`;
+    else if (w > 12) o += `<path d="${RUNAS[(k/2)%RUNAS.length]}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(a*180/Math.PI).toFixed(1)})" fill="none" stroke="#e8c45a" stroke-opacity="${luz?.95:.6}" stroke-width="1.6" stroke-linecap="square"/>`;
+  }
+  return o + `</g>`;
+}
+const separador = r => `<g class="deco"><circle r="${r}" fill="none" stroke="${TINTA}" stroke-width="5"/><circle r="${r}" fill="none" stroke="#6c6490" stroke-width="1.5"/></g>`;
+function sale(am, dist){ return `transform="translate(${(dist*Math.sin(am)).toFixed(1)} ${(-dist*Math.cos(am)).toFixed(1)})"`; }
 function wheelSVG(){
-  R = hasTipo() ? R3 : R0;
-  const e0 = hasDir()? R.d1+4 : R.c+4, els = st.known, n = els.length, step = 2*Math.PI/n;
-  let s = `<circle r="${(R.t1 || R.e1)+4}" fill="#17121f"/>`;
+  R = hasTipo() ? R3 : R0; nClip = 0;
+  const e0 = hasDir()? R.d1+4 : R.c+4, els = st.known, n = els.length, step = 2*Math.PI/n, fin = R.t1 || R.e1;
+  const ready = sel.el && (!hasDir() || sel.dir);
+  let s = `<defs><linearGradient id="luz" gradientUnits="userSpaceOnUse" x1="-150" y1="-150" x2="150" y2="150">`
+        + `<stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>`
+        + `<linearGradient id="metal" gradientUnits="userSpaceOnUse" x1="-170" y1="-170" x2="170" y2="170"><stop offset="0" stop-color="#7a72a4"/><stop offset=".25" stop-color="#5a5280"/><stop offset=".55" stop-color="#3a3458"/><stop offset="1" stop-color="#211c3a"/></linearGradient>`
+        + `<radialGradient id="gemaOn" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#fffbe0"/><stop offset=".3" stop-color="#ffe470"/><stop offset=".65" stop-color="#f0b82c"/><stop offset="1" stop-color="#9a6410"/></radialGradient>`
+        + `<radialGradient id="gemaOff" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#6c6490"/><stop offset=".4" stop-color="#3a3458"/><stop offset="1" stop-color="#17121f"/></radialGradient></defs>`;
+  s += `<circle r="${fin+4}" fill="${TINTA}"/>`;
+  const alzados = [];                                      // lo elegido se pinta al final, por encima del aro
   els.forEach((el,k)=>{
-    const a0=k*step, a1=(k+1)*step, am=(a0+a1)/2, rm=(e0+R.e1)/2, on = sel.el===el;
-    s += `<path class="seg" data-el="${el}" d="${arc(e0,R.e1,a0+.01,a1-.01)}" fill="${COL[el]}" ${on?'stroke="#ffd84a" stroke-width="5"':''}/>`;
-    s += `<text x="${(rm*Math.sin(am)).toFixed(1)}" y="${(-rm*Math.cos(am)+4).toFixed(1)}" text-anchor="middle" font-size="${n>12?10:12}" fill="${ink(COL[el])}">${SHORT[el]||el}</text>`;
+    const a0=k*step, a1=(k+1)*step, am=(a0+a1)/2, rm=(e0+R.e1)/2, on = sel.el===el, d = arc(e0,R.e1,a0+.012,a1-.012);
+    const o = {label: SHORT[el]||el, lx: rm*Math.sin(am), ly: -rm*Math.cos(am), fs: n>12?10:12};
+    s += seg(d, COL[el], `data-el="${el}"`, {...o, apagado: !!sel.el && !on});
+    if (on) alzados.push(`<g ${sale(am, 4)}>` + seg(d, COL[el], "", {...o, on:true, copia:true}) + `</g>`);
   });
   if (hasDir()){
-    [["Alto",-Math.PI/3,Math.PI/3],["Medio",Math.PI/3,Math.PI],["Bajo",Math.PI,5*Math.PI/3]].forEach(([d,a0,a1])=>{
-      const am=(a0+a1)/2, rm=(R.d0+R.d1)/2, on = sel.dir===d;
-      s += `<path class="seg" data-dir="${d}" d="${arc(R.d0,R.d1,a0+.02,a1-.02)}" fill="${on?'#ffd84a':'#3a3458'}"/>`;
-      s += `<text x="${(rm*Math.sin(am)).toFixed(1)}" y="${(-rm*Math.cos(am)+4).toFixed(1)}" text-anchor="middle" font-size="12" fill="${on?'#17121f':'#ecebf5'}">${d}</text>`;
+    [["Alto",-Math.PI/3,Math.PI/3],["Medio",Math.PI/3,Math.PI],["Bajo",Math.PI,5*Math.PI/3]].forEach(([dd,a0,a1])=>{
+      const am=(a0+a1)/2, rm=(R.d0+R.d1)/2, on = sel.dir===dd, d = arc(R.d0,R.d1,a0+.025,a1-.025);
+      const o = {label: dd, lx: rm*Math.sin(am), ly: -rm*Math.cos(am)};
+      s += seg(d, "#4a4470", `data-dir="${dd}"`, {...o, apagado: !!sel.dir && !on});
+      if (on) alzados.push(`<g ${sale(am, 3)}>` + seg(d, "#6a5fb0", "", {...o, on:true, copia:true}) + `</g>`);
     });
+    s += separador(R.d1+2);
   }
-  const ready = sel.el && (!hasDir() || sel.dir);
   if (hasTipo()){                                       // anillo exterior: tocar un tipo lanza el hechizo
-    const st5 = 2*Math.PI/TIPOS.length, rm = (R.t0+R.t1)/2;
+    const st5 = 2*Math.PI/TIPOS.length, rm = (R.t0+R.t1-8)/2;
     TIPOS.forEach((t,k)=>{
-      const a0=k*st5-st5/2, a1=a0+st5, am=(a0+a1)/2, on = sel.tipo===t;
-      s += `<path class="seg" data-tipo="${t}" d="${arc(R.t0,R.t1,a0+.015,a1-.015)}" fill="${on?'#ffd84a':COLT[t]}" opacity="${ready||on?1:.4}"/>`;
-      const gx = rm*Math.sin(am), gy = -rm*Math.cos(am), abajo = Math.cos(am) < -0.2, rot = am*180/Math.PI + (abajo ? 180 : 0);
-      s += `<text transform="translate(${gx.toFixed(1)} ${gy.toFixed(1)}) rotate(${rot.toFixed(1)})" y="4" text-anchor="middle" font-size="12" fill="${on?'#17121f':'#ecebf5'}" opacity="${ready||on?1:.5}">${t}</text>`;
+      const a0=k*st5-st5/2, a1=a0+st5, am=(a0+a1)/2, on = sel.tipo===t, d = arc(R.t0,R.t1,a0+.015,a1-.015);
+      const abajo = Math.cos(am) < -0.2;
+      const o = {label: t, lx: rm*Math.sin(am), ly: -rm*Math.cos(am), rot: am*180/Math.PI + (abajo ? 180 : 0), tcol: "#ecebf5"};
+      s += seg(d, COLT[t], `data-tipo="${t}"`, {...o, apagado: !!sel.tipo && !on, op: ready||on ? 1 : .45});
+      if (on) alzados.push(`<g ${sale(am, 4)}>` + seg(d, COLT[t], "", {...o, on:true, copia:true}) + `</g>`);
     });
+    s += separador(R.e1+2);
   }
-  s += `<circle id="beam" r="0" fill="none" stroke="#fff6c4" stroke-width="4" opacity=".9" pointer-events="none"/>`;
-  if (hasTipo()) s += `<circle id="cast" r="${R.c}" fill="${ready?'#ffd84a':'#241f44'}"/><text y="-2" text-anchor="middle" font-size="11" fill="${ready?'#17121f':'#6c6684'}">Elige</text><text y="11" text-anchor="middle" font-size="11" fill="${ready?'#17121f':'#6c6684'}">tipo</text>`;
-  else s += `<circle class="seg" id="cast" r="${R.c}" fill="${ready?'#ffd84a':'#241f44'}"/><text y="5" text-anchor="middle" font-size="14" fill="${ready?'#17121f':'#6c6684'}">Lanzar</text>`;
+  s += separador(hasDir() ? R.d0-2 : e0-2);
+  s += aro(fin - (hasTipo() ? 8 : 9), Math.min(199, fin + 7));
+  s += alzados.join("");
+  s += `<circle id="beamGlow" class="deco" r="${beamR}" fill="none" stroke="${ORO}" stroke-width="12" opacity=".22"/>`
+     + `<circle id="beam" class="deco" r="${beamR}" fill="none" stroke="#fff6c4" stroke-width="4" opacity=".95"/>`;
+  // el centro: una gema tallada que se enciende cuando el hechizo está listo
+  const gc = R.c, oc = []; for (let k = 0; k < 8; k++){ const a = k*Math.PI/4 + Math.PI/8; oc.push((gc*.62*Math.sin(a)).toFixed(1) + " " + (-gc*.62*Math.cos(a)).toFixed(1)); }
+  s += `<circle class="deco" r="${gc+1}" fill="${TINTA}"/>`;
+  s += `<circle ${hasTipo()? '' : 'class="seg"'} id="cast" r="${gc-1.5}" fill="url(#${ready?'gemaOn':'gemaOff'})" stroke="${ready?'#fff3a8':'#5a5280'}" stroke-width="2"/>`;
+  s += `<g class="deco"><polygon points="${oc.join(" ")}" fill="#fff" fill-opacity="${ready?.16:.06}" stroke="${TINTA}" stroke-opacity="${ready?.35:.5}" stroke-width="1.5"/>`;
+  oc.forEach(pt => { const [x,y] = pt.split(" ").map(Number); s += `<line x1="${x}" y1="${y}" x2="${(x/.62*.93).toFixed(1)}" y2="${(y/.62*.93).toFixed(1)}" stroke="${TINTA}" stroke-opacity="${ready?.25:.4}" stroke-width="1"/>`; });
+  s += `<ellipse cx="${(-gc*.38).toFixed(1)}" cy="${(-gc*.42).toFixed(1)}" rx="${(gc*.16).toFixed(1)}" ry="${(gc*.09).toFixed(1)}" transform="rotate(-40 ${(-gc*.38).toFixed(1)} ${(-gc*.42).toFixed(1)})" fill="#fff" opacity="${ready?.85:.25}"/></g>`;
+  const tc = ready ? TINTA : "#8a84a8";
+  if (hasTipo()) s += `<text y="-2" text-anchor="middle" font-size="11" fill="${tc}">Elige</text><text y="11" text-anchor="middle" font-size="11" fill="${tc}">tipo</text>`;
+  else s += `<text y="5" text-anchor="middle" font-size="14" fill="${tc}">Lanzar</text>`;
   $("wheel").innerHTML = s;
-  $("selTxt").textContent = (hasDir()? (sel.dir||"¿Altura?") + " · " : "") + (sel.el || "¿Elemento?") + (hasTipo()? " · " + (sel.tipo || "¿Tipo?") : "");
+  // debajo, lo elegido en fichas: con reborde dorado lo que ya está, en gris lo que falta
+  const ficha = (x, falta, estilo="") => x ? `<span class="chip on" style="${estilo}">${x}</span>` : `<span class="chip">${falta}</span>`;
+  const ce = sel.el ? `background:${COL[sel.el]};color:${ink(COL[sel.el])}` : "";
+  $("selTxt").innerHTML = [hasDir() ? ficha(sel.dir, "¿Altura?") : null, ficha(sel.el, "¿Elemento?", ce), hasTipo() ? ficha(sel.tipo, "¿Tipo?") : null].filter(Boolean).join(" ");
 }
 function openWheel(){
-  sel = {dir:null, el:null, tipo:null}; wheelSVG(); $("wheelBox").classList.add("on");
+  sel = {dir:null, el:null, tipo:null}; beamR = R.c; wheelSVG(); $("wheelBox").classList.add("on");
   dur = TIMES[st.tries]*1000; t0 = performance.now(); cancelAnimationFrame(raf); tick();
 }
 function closeWheel(){ cancelAnimationFrame(raf); $("wheelBox").classList.remove("on") }
 function tick(){
   const fin = R.t1 || R.e1, r = R.c + (fin - R.c) * Math.min(1,(performance.now()-t0)/dur);
-  const b = document.getElementById("beam"); if (b) b.setAttribute("r", r.toFixed(1));
+  beamR = r; for (const id of ["beam","beamGlow"]){ const b = document.getElementById(id); if (b) b.setAttribute("r", r.toFixed(1)); }
   if (hasDir() && !sel.dir && r > R.d1) return timeout();     // un límite por anillo
   if (hasTipo() && !sel.el && r > R.e1) return timeout();
   if (r >= fin) return timeout();
@@ -733,6 +797,8 @@ $("cancelBtn").onclick = ()=>{ closeWheel(); $("msg").textContent = "Guardas el 
 
 // ---------- resolver
 let ocupado = false;
+// reacciones al fallar: las propias del villano (campo «fallos» de datos/villanos_textos.json) o, si no tiene, las genéricas
+const frase = (clave, generica) => (v().fallos && v().fallos[clave]) || generica;
 async function cast(){
   closeWheel(); if (ocupado) return; ocupado = true; $("goBtn").disabled = true;
   const vi = v(), dirOK = vi.dir==="—" || sel.dir===vi.dir, el = sel.el, dir = hasDir() ? sel.dir : "Medio";
@@ -754,21 +820,22 @@ async function cast(){
   }
   let clue;
   const elOK = [vi.el,vi.ep,...vi.alt].includes(el);
-  if (el === vi.cura) clue = "«¡Je! ¡Eso me ha curado!»";
-  else if (vi.tipo){                                    // desde el 26 cuentan las tres piezas
+  if (el === vi.cura) clue = frase("cura", "«¡Je! ¡Eso me ha curado!»");
+  else if (vi.tipo){                                    // desde el 26 cuentan las tres piezas (de momento, frases genéricas)
     const n = (elOK?1:0) + (dirOK?1:0) + (tipoOK?1:0);
     clue = n===2 ? "«¡Ay! Me ha dolido, pero poco.»" : n===1 ? "«¡Uf, me ha rozado!»" : "«¡Ja! Ni lo he notado.»";
   }
-  else if (!dirOK && [vi.el,vi.ep,...vi.alt].includes(el)) clue = "«¡Uf, me ha rozado! Pero por ahí no me das.»";
-  else if (vi.dir!=="—" && dirOK) clue = "«Me has dado de lleno… pero ni cosquillas.»";
-  else clue = "«¡Ja! Ni lo he notado.»";
+  else if (!dirOK && elOK) clue = frase("roce", "«¡Uf, me ha rozado! Pero por ahí no me das.»");
+  else if (vi.dir!=="—" && dirOK) clue = frase("lleno", "«Me has dado de lleno… pero ni cosquillas.»");
+  else clue = frase("nada", "«¡Ja! Ni lo he notado.»");
   $("msg").textContent = spell + ". " + clue;
   await fail(spell + ". " + clue);
 }
 async function timeout(){
   closeWheel(); if (ocupado) return; ocupado = true; $("goBtn").disabled = true;
-  $("msg").textContent = "Se acaba el tiempo y el hechizo no sale. El villano se ríe.";
-  await fail("Se acaba el tiempo y el hechizo no sale. El villano se ríe.");
+  const t = "Se acaba el tiempo y el hechizo no sale. " + frase("tiempo", "El villano se ríe.");
+  $("msg").textContent = t;
+  await fail(t);
 }
 async function fail(text){
   if (an.esc !== 1){ an.esc = 1; }
@@ -787,6 +854,7 @@ async function fail(text){
   $("msg").textContent = text + " " + dodge;
 }
 // para las pruebas: lanzar un hechizo concreto contra un villano concreto
+window.__villanos = V;
 window.__remate = (i, el) => { st.i = i; st.tries = 0; show(); animaVictoria(el); };
 window.__fallo = (el) => { sel = {dir: "Medio", el, tipo: hasTipo() ? "Disparo" : null}; cast(); };
 window.__probarSol = () => { const x = v(); window.__prueba(st.i, x.el, x.dir === "—" ? "Medio" : x.dir, x.tipo); };

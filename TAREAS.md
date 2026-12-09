@@ -97,17 +97,17 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 | Tarea | Estado |
 |-------|--------|
 | Escribir los 10 primeros cuentos y leyendas del libro (`docs/historias/cuentos.md`), uno por lección de los tramos 1–25 | pendiente |
-| Repasar las frases de los villanos 1–10 (T01–T08, J01, T10): que ninguna regale la solución y suenen a cada personaje. Sergio (9-dic): «prefiero que repase las frases de los villanos del 1 al 10 de momento» | en curso |
+| Repasar las frases de los villanos 1–10 (T01–T08, J01, T10): que ninguna regale la solución y suenen a cada personaje. Sergio (9-dic): «prefiero que repase las frases de los villanos del 1 al 10 de momento» | en revisión de Sergio |
 | Repasar las frases de los villanos 13–55: que la dificultad suba por tramos y ninguna regale la solución | pendiente |
 | Grimorio: nombres propios de los hechizos destacados (`docs/historias/grimorio.md`) | pendiente |
-| Reacciones al fallar propias de cada villano, de momento del 1 al 10 (confirmado por Sergio el 9-dic: «que cada uno de esos villanos reaccione a su manera, también me gusta») | en curso |
+| Reacciones al fallar propias de cada villano, de momento del 1 al 10 (confirmado por Sergio el 9-dic: «que cada uno de esos villanos reaccione a su manera, también me gusta»). Hechas del 1 al 10 (campo `fallos` en `datos/villanos_textos.json`) | en revisión de Sergio |
 
 ## Jugabilidad
 
 | Tarea | Estado |
 |-------|--------|
-| Rueda de hechizos: que no sea plana y que se vea claramente lo seleccionado. Sergio (9-dic): «La rueda me parece muy plana, me parece muy fea. […] cuando tengo seleccionado uno de los elementos, ataque o dirección, debería haberse como seleccionado de alguna manera, o sea, el reborde en amarillo o alguna cosa de esa, porque no se distingue bien y hay muchas veces que no sé cuál tengo seleccionado.» | en curso |
-| Usar las reacciones al fallar propias de cada villano cuando las tenga (las escribe el cuentacuentos en `datos/villanos_textos.json`, campo `fallos`) y las genéricas si no | en curso |
+| Rueda de hechizos: que no sea plana y que se vea claramente lo seleccionado. Sergio (9-dic): «La rueda me parece muy plana, me parece muy fea. […] cuando tengo seleccionado uno de los elementos, ataque o dirección, debería haberse como seleccionado de alguna manera, o sea, el reborde en amarillo o alguna cosa de esa, porque no se distingue bien y hay muchas veces que no sé cuál tengo seleccionado.» Hecho (9-dic): segmentos con bisel y luz arriba a la izquierda, aro de metal con runas, separadores entre anillos y gema en el centro; lo elegido sale hacia fuera con reborde dorado y contorno de tinta, y los demás de su anillo se apagan; debajo, fichas con lo elegido. Antes y después: `build/revision/rueda_antes.png` y `build/revision/rueda_despues.png` | en revisión de Sergio |
+| Usar las reacciones al fallar propias de cada villano cuando las tenga (las escribe el cuentacuentos en `datos/villanos_textos.json`, campo `fallos`) y las genéricas si no. Hecho (9-dic): `cura`, `roce`, `lleno` y `nada` sustituyen a las genéricas; `tiempo` va tras «Se acaba el tiempo y el hechizo no sale.»; desde el 26 sigue la cuenta de piezas genérica. Prueba: `pruebas/fallos.py` | en revisión de Sergio |
 | Efectos que no admiten tamaño (chispas de impacto, salpicaduras, carga del bastón) se ven pequeños a 2x: ajustarlos uno a uno | pendiente |
 | Orden al azar por tramo, como dice el diseño (cada tramo es una bolsa); el modo desarrollador mantiene el orden fijo | pendiente |
 | **Propuesta:** que cada villano contraataque a su manera (ahora todos lanzan el mismo proyectil morado) | propuesta |
