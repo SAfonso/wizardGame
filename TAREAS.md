@@ -11,7 +11,7 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 ### Prioridad
 
 1. ~~**T01 Diablillo**~~: aprobado por Sergio (9-dic).
-2. **Caras menos humanas (nuevo criterio de Sergio, 9-dic):** «Es un poco Uncanny Valley esto. Estás haciendo los ojos muy pequeñitos, estás haciendo muy facciones humanas. […] Hazle las caras más tirando al anime, no tanto al humano, hazle los ojos más grandes, facciones más grandes de las caras, más dibujo.» El diablillo también lo tiene. Primero se prueba en T05 y T01 y se enseña a Sergio; si le gusta, se pasa a todos los villanos con cara y se apunta en `docs/estilo.md`.
+2. **Caras menos humanas (nuevo criterio de Sergio, 9-dic):** «Es un poco Uncanny Valley esto. Estás haciendo los ojos muy pequeñitos, estás haciendo muy facciones humanas. […] Hazle las caras más tirando al anime, no tanto al humano, hazle los ojos más grandes, facciones más grandes de las caras, más dibujo.» El diablillo también lo tiene. Primero se prueba en T05 y T01 y se enseña a Sergio; si le gusta, se pasa a todos los villanos con cara y se apunta en `docs/estilo.md`. Sergio, al ver T07: «Sí, mucho mejor así. Intenta hacer eso con todo, por favor. Al menos con todo lo que estamos haciendo de momento.» → caras de los villanos 1–10 (T01–T08, J01, T10).
 2. Pasar por el revisor los del tutorial hechos en la primera tanda (T03, T04, T05, T07, T08, T10, T12) antes de enseñárselos otra vez a Sergio.
 3. Seguir por la lección de tipos (26–30) y luego del 13 al 55.
 
