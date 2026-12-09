@@ -1320,13 +1320,47 @@ MADERA_P = tonos(["#ffe8c8", "#f0c8a0", "#d8a478", "#b07a54", "#7a4e34"], 7)
 
 
 # ---------------------------------------------------------------- T04 soldadito de cuerda (112x128)
+BLANCO_P = tonos(["#ffffff", "#f2eee6", "#d4ccc0", "#a89c90", "#7a6c62"], 7)
+IRIS_P = ["#8ec4ff", "#4a86d8", "#2a58a8", "#1a3470"]
+
+
+def ojo_pintado(C, x, y, cab):
+    """Ojo de juguete pintado: cuenca en sombra, globo esmaltado, iris azul con degradado, pupila, brillo y párpado."""
+    C.oscurece(C.elipse(x + 0.2, y - 0.2, 3.3, 2.7) & cab, 0.8)                # cuenca tallada, más honda bajo la ceja
+    C.oscurece(C.elipse(x + 0.2, y - 1.2, 3.0, 1.6) & cab, 0.85)
+    glo = C.elipse(x, y, 2.5, 2.1)
+    C.pieza(glo, C.color(C.I_esfera(x - 0.6, y - 0.6, 2.8, 2.4, spec=0.5), BLANCO_P, dither=0), perfil=BLANCO_P[5])
+    di = np.sqrt(((C.xx - x - 0.3) / 1.5) ** 2 + ((C.yy - y - 0.1) / 1.6) ** 2)
+    col = np.zeros((C.h, C.w, 3), np.uint8)
+    for k, c in enumerate(IRIS_P): col[di >= k / len(IRIS_P)] = rgb(c)
+    C.pieza(C.elipse(x + 0.3, y + 0.1, 1.5, 1.6) & glo, col)
+    C.px([(x + 0.3, y + 0.3)], "#0c0a14")
+    C.px([(x - 0.5, y - 0.6)], "#ffffff")
+    lid = C.elipse(x, y - 1.0, 3.0, 1.7) & ~C.elipse(x, y + 0.2, 2.7, 1.9)    # párpado de madera con canto
+    lid = lid & (C.yy < y + 0.4)
+    C.pieza(lid, C.color(C.I_cil_h(y - 2.2, 1.6, spec=0.3), MADERA_P), perfil=MADERA_P[6])
+    C.trazo([(x - 2.6, y - 1.0), (x - 1, y - 1.9), (x + 1.2, y - 1.9), (x + 2.6, y - 1.1)], "#4a2a1c", solo=lid | glo)
+
 def soldadito():
     C = Comp(112, 128); rnd = random.Random(4)
-    # llave de cuerda por detrás de la espalda
-    C.pieza(C.capsula((70, 70), (98, 66), 2), C.color(C.I_cil((70, 70), (98, 66), 2, spec=0.6), ORO), perfil=ORO[7])
-    for dy in (-1, 1):
-        ala = C.elipse(102, 66 + dy * 6, 5, 4.4) & ~C.elipse(102, 66 + dy * 6, 2, 1.8)
-        C.pieza(ala, C.color(C.I_esfera(101, 65 + dy * 6, 5, 4.4, spec=0.7), ORO), perfil=ORO[7])
+    # llave de cuerda: sale de la espalda por el lado contrario al fusil; el vástago nace tapado por el
+    # brazo y el torso, y las alas son chapa de latón con grosor (canto oscuro abajo a la derecha)
+    va, vb = (44, 59), (17, 55.5)
+    C.pieza(C.capsula(va, vb, 2.1), C.color(C.I_cil(va, vb, 2.1, spec=0.7), ORO), perfil=ORO[7])
+    for x in (25, 33):                                                          # estrías de latón torneado
+        C.trazo([(x, 54.6), (x + 0.4, 58.6)], ORO[5], solo=C.capsula(va, vb, 2.1))
+    col = C.elipse(18.5, 55.7, 2.2, 3.4)                                       # collarín donde se unen las alas
+    C.pieza(col, C.color(C.I_esfera(18, 54.8, 2.2, 3.4, spec=0.8), ORO), perfil=ORO[7])
+    for dy, rot in ((-1, -0.25), (1, 0.25)):                                    # alas, un poco giradas: está dando vueltas
+        cx, cy = 12.6 - dy * 0.8, 55.5 + dy * 6.4
+        canto = C.elipse(cx + 1.2, cy + 1.1, 5.4, 4.6, rot) & ~C.elipse(cx + 1.2, cy + 1.1, 2, 1.7, rot)
+        C.pieza(canto, C.color(C.I_esfera(cx + 1.2, cy + 1.1, 5.4, 4.6) * 0.45, ORO, dither=0.2), perfil=ORO[7])
+        ala = C.elipse(cx, cy, 5.4, 4.6, rot) & ~C.elipse(cx, cy, 2, 1.7, rot)
+        C.pieza(ala, C.color(np.clip(C.I_borde(ala, R=2.2, spec=0.9) * 0.7 + C.I_esfera(cx - 1, cy - 1, 6, 5.4, spec=0.6) * 0.4, 0, 1), ORO), perfil=ORO[7])
+        C.px([(cx - 3, cy - 2.4), (cx - 2.2, cy - 3.2)], ORO[0])                # destello en el borde de la chapa
+    C.tinte(C.capsula(va, vb, 2.1) & (C.xx > 27.5), ORO[6], 0.6)                         # sombra de contacto del cuerpo
+    C.tinte(C.capsula(va, vb, 2.1) & (C.xx > 25) & (C.xx <= 27.5), ORO[5], 0.35)
+    C.pieza(C.capsula((15.6, 52.6), (15.6, 58.6), 1.3), C.color(C.I_cil((15.6, 52.6), (15.6, 58.6), 1.3, spec=0.8), ORO, dither=0), perfil=ORO[7])
     # fusil al hombro: culata de madera, cañón de hierro y bayoneta
     culata = C.poly([(86, 102), (92, 100), (93, 112), (86, 114)])
     C.pieza(culata, C.color(C.I_borde(culata, spec=0.3), MADERA), perfil=MADERA[6])
@@ -1353,6 +1387,18 @@ def soldadito():
     C.pieza(cint, C.color(C._I(np.zeros_like(C.xx), np.clip((C.yy - 76.5) / 2.5, -1, 1), np.ones_like(C.xx), spec=0.8), NEGRO_B), perfil="#06060a")
     heb = C.poly([(52, 73), (60, 73), (60, 80), (52, 80)]) & ~C.poly([(54, 75), (58, 75), (58, 78), (54, 78)])
     C.pieza(heb, C.color(C.I_borde(heb, spec=0.8), ORO, dither=0), perfil=ORO[7])
+    # engranaje: asoma por una portezuela abierta en el faldón, con el canto de la tela haciéndole sombra
+    hueco = C.elipse(68, 83.8, 6.6, 4.1)
+    C.pieza(hueco, plano_color(C, "#1c0a10"), perfil=ROJO[8])
+    gx, gy = 68.2, 84.2
+    g = C.elipse(gx, gy, 3.3, 3.3)
+    for k in range(8):
+        a = k * math.pi / 4 + 0.3; g |= C.elipse(gx + math.cos(a) * 4.1, gy + math.sin(a) * 4.1, 1.15, 1.15)
+    g = g & ~C.elipse(gx, gy, 1.1, 1.1) & C.elipse(68, 83.8, 6.0, 3.7)
+    C.pieza(g, C.color(np.clip(C.I_esfera(gx - 1.2, gy - 1.2, 5.4, 5.4, spec=0.8) * 1.15, 0, 1), ORO))
+    C.pieza(C.elipse(gx, gy, 1.1, 1.1), plano_color(C, ORO[7]))                 # eje
+    C.oscurece(g & ~C.elipse(68.6, 84.6, 6.0, 3.6), 0.55)                       # sombra de contacto bajo el canto
+    C.trazo([(61.8, 82.8), (64.5, 80.2), (68, 79.6), (71.5, 80.2), (74.2, 82.8)], ROJO[1], solo=~hueco & chq)  # canto con luz
     # bandolera blanca cruzada
     band = C.capsula((40, 46), (74, 76), 2.6) & chq
     C.pieza(band, C.color(C.I_cil((40, 46), (74, 76), 2.6, spec=0.3), tonos(["#ffffff", "#e4e0ec", "#b8b4c8", "#8a869e"], 6)), perfil="#5a566e")
@@ -1377,8 +1423,7 @@ def soldadito():
     C.pieza(cab, C.color(C.I_cil_v(54, 10, spec=0.5), MADERA_P), perfil=MADERA_P[6])
     for y in range(28, 44, 3): C.trazo([(48, y), (52, y + 1)], MADERA_P[3], solo=cab)
     for x0 in (52, 60):
-        C.pieza(C.elipse(x0, 36, 1.6, 2), plano_color(C, "#1a1420")); C.px([(x0 - 0.6, 35)], "#ffffff")
-        C.trazo([(x0 - 2, 33.4), (x0 + 1.6, 33)], "#5a3a24")
+        ojo_pintado(C, x0, 36.8, cab)
         C.tinte(C.elipse(x0 - 1, 41, 2.6, 1.6) & cab, "#e07070", 0.35)
     bigote = C.poly([(50, 42), (56, 40.6), (62, 42), (60, 43.6), (56, 42.6), (52, 43.6)])
     C.pieza(bigote, C.color(C.I_borde(bigote, spec=0.3), tonos(["#6a4a30", "#3a2618", "#1e120a"], 5), dither=0))
@@ -1396,11 +1441,6 @@ def soldadito():
     pom = C.elipse(56, 5, 4.4, 4.2)
     C.pieza(pom, C.color(C.I_esfera(55, 4, 4.4, 4.2, spec=0.2), ROJO), perfil=ROJO[8])
     for k in range(10): C.px([(56 + rnd.uniform(-3, 3), 5 + rnd.uniform(-3, 3))], rnd.choice([ROJO[1], ROJO[4]]))
-    # engranaje asomando por la juntura de la cadera: es un mecanismo
-    g = C.elipse(77, 86, 4.6, 4.6)
-    for k in range(8):
-        a = k * math.pi / 4; g |= C.elipse(77 + math.cos(a) * 5, 86 + math.sin(a) * 5, 1.4, 1.4)
-    C.pieza(g & ~C.elipse(77, 86, 1.6, 1.6), C.color(C.I_esfera(76, 85, 6, 6, spec=0.7), ORO), perfil=ORO[7])
     return C
 
 
