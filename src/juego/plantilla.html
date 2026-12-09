@@ -85,12 +85,16 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .sel .chip.on{border-color:#fff;background:#4a4470;color:var(--ink);font-weight:600;box-shadow:0 0 0 2px var(--line),0 3px 0 2px var(--line)}
 .sel .chip.on::before{content:"";display:inline-block;width:7px;height:7px;margin:0 7px 1px 1px;background:#fff;border:2px solid var(--line);transform:rotate(45deg)}
 #wheel .pulso{animation:pulso 1.1s ease-in-out infinite alternate}@keyframes pulso{from{opacity:1}to{opacity:.55}}
+.hz{font-size:clamp(20px,6.2vw,27px);font-weight:600;line-height:1.1;text-align:center;min-height:1.15em;color:var(--ink);text-shadow:0 2px 0 var(--line),2px 0 0 var(--line),-2px 0 0 var(--line),0 -2px 0 var(--line)}
+.hz .falta{color:#8a84a8}
+.sel .aviso{color:var(--gold);font-weight:600;animation:avisa .5s ease-out}@keyframes avisa{0%,40%{transform:translateX(-4px)}20%,60%{transform:translateX(4px)}to{transform:none}}
 .wbtns{display:flex;gap:10px}
 .wbtns button{padding:10px 18px;border:3px solid var(--line);background:var(--panel);min-height:48px}
 </style>
 <div class="wheelBox" id="wheelBox" role="dialog" aria-label="Rueda de hechizos">
   <div class="wheelIn">
     <svg id="wheel" viewBox="-200 -200 400 400"></svg>
+    <div class="hz" id="hzTxt" aria-live="polite"></div>
     <div class="sel" id="selTxt"></div>
     <div class="wbtns"><button id="cancelBtn">Cerrar sin lanzar</button></div>
   </div>
@@ -109,7 +113,7 @@ const COL = {Fuego:"#f2701f",Agua:"#36a2e0",Tierra:"#8e6638",Aire:"#c8f0e8",Vapo
  Cristal:"#c684ff",Obsidiana:"#2c1a4a",Cerámica:"#b8705a",Tormenta:"#3f8cff",Ventisca:"#d8f4ff",Géiser:"#78ccf4",Aguacero:"#1c76bc",Magma:"#ff8c2a",Ceniza:"#5c5664",
  Imán:"#9aa6ba",Pantano:"#3f6a2c",Granizo:"#d0d8e6",Escarcha:"#b4e4ff",Siroco:"#ffae35","Arenas movedizas":"#927a58",Luz:"#fff09a"};
 const SHORT = {"Arenas movedizas":"Movedizas",Obsidiana:"Obsidia.",Cerámica:"Cerámi."};
-const TIMES = [15,11,8];          // segundos del haz por intento
+const TIMES = [15,13,11];         // segundos del haz por intento (antes 15, 11, 8: el tercero iba demasiado rápido)
 const PTS = {perfecta:100,alternativa:40,epica:300,primera:50};
 const HADA_EN = {10: 0, 25: 1};   // índice del villano → hada que se desbloquea justo antes: tras el villano 10 y tras el 25. El Hada Helada, tras el 55
 const TIPOS = ["Disparo","Explosión","Escudo","Golpe","Mutación"];
@@ -193,7 +197,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 function lanza(nombre, o, vida){                       // pone un efecto en escena; vida = segundos antes de apagarlo
   for (const k in o) if (o[k] === undefined) delete o[k];
   for (const k of ["x","y","radius","height","length","reach","width"]) if (typeof o[k] === "number") o[k] *= ESC;   // la escena va a doble resolución
-  const fx = F.createFx(F.FX[nombre], o); const e = {fx, edad:0, vida, mov:null}; VIVOS.push(e); return e;
+  const fx = F.createFx(F.FX[nombre], o); const e = {fx, edad:0, vida, mov:null, nombre}; VIVOS.push(e); return e;
 }
 function mueve(e, de, a, seg, arco){ e.mov = {de, a, seg, t:0, arco}; }
 async function anima(campos, seg){                     // lleva varios desplazamientos a un valor, suave
@@ -212,6 +216,21 @@ function actorDe(im){                                  // la silueta y los color
   const a = {mask: {w, h, data: mask}, pixels, x: -Math.floor(w / 2), y: -h, w, h, k: 2, head: [0, -h], chest: [0, -Math.round(h * 0.55)]};
   actores.set(im, a); return a;
 }
+// Un efecto con corte (e.corte = {x, y, ux, uy, max}, en píxeles de la escena) solo pinta hasta «max» a lo largo de
+// la dirección (ux, uy) desde (x, y): así un haz de largo fijo acaba en el villano y no sigue hasta el borde.
+const cortes = new Map();
+function pinta(e, fr){
+  if (!e.corte) return e.fx.draw(fr);
+  let tmp = cortes.get(fr); if (!tmp) cortes.set(fr, tmp = F.createFrame(fr.w, fr.h, fr.ox, fr.oy));
+  F.clearFrame(tmp); e.fx.draw(tmp);
+  const {x, y, ux, uy, max} = e.corte, C = tmp.color, L = tmp.light;
+  for (let i = 0; i < C.length; i++){
+    if (!C[i] && !L[i]) continue;
+    const px = (i % fr.w + fr.ox) / ESC - x, py = (Math.floor(i / fr.w) + fr.oy) / ESC - y;
+    if (px * ux + py * uy > max) continue;
+    if (C[i]) fr.color[i] = C[i]; if (L[i]) fr.light[i] = L[i];
+  }
+}
 const pieV = () => { const b = vBox(); return {x: Math.round(b.x + b.w / 2), y: b.y + b.h}; };
 function bucle(now){
   const dt = Math.min(0.05, (now - tPrev) / 1000); tPrev = now;
@@ -226,7 +245,7 @@ function bucle(now){
   draw();
   if (VIVOS.length){
     const id = cx.getImageData(0, 0, 320, 288), fondo = new Uint32Array(id.data.buffer.slice(0));
-    F.clearFrame(frame); for (const e of VIVOS){ try { e.fx.draw(frame); } catch (err) { console.error(err); e.roto = true; } }
+    F.clearFrame(frame); for (const e of VIVOS){ try { pinta(e, frame); } catch (err) { console.error(err); e.roto = true; } }
     F.composite(frame, id.data, fondo); cx.putImageData(id, 0, 0);
   }
   if (cine?.vista) drawHada(cx);
@@ -263,31 +282,31 @@ PAL.hielo = ["#151a3d","#212f6b","#2c58aa","#3a8bd8","#62c8f4","#a6ecff","#dcfbf
 //    pie (a los pies del villano), linea (recorre el suelo hasta él). fin: cómo cae el villano si aciertas.
 const HECHIZO = {
   Fuego: {fin:"fuego",
-    Alto:  {m:"proy", fx:"fireball", o:{radius:4}, desde:"cielo", cuerpo:["burning", {}, 1.4]},
+    Alto:  {m:"proy", fx:"fireball", o:{radius:4}, desde:"cielo", imp:["hitSpark", {}, 0.5], cuerpo:["burning", {}, 1.4]},
     Medio: {m:"proy", fx:"fireball", o:{radius:4}, imp:["hitSpark", {}, 0.5]},
     Bajo:  {m:"pie", fx:"flamePillar", o:{height:56}, vida:1.6}},
   Agua: {fin:"agua",
     Alto:  {m:"pie", fx:"stormCloud", o:{palette:PAL.agua}, vida:1.8},
     Medio: {m:"chorro", fx:"waterJet", largo:"length", vida:0.9, imp:["splash", {}, 1.3]},
-    Bajo:  {m:"pie", fx:"waveCrash", vida:1.8}},
+    Bajo:  {m:"pie", fx:"waveCrash", ancho:[54, 54], vida:1.8}},
   Tierra: {fin:"tierra",
     Alto:  {m:"proy", fx:"iceLance", o:{length:22, palette:PAL.piedra}, desde:"cielo", imp:["hitSpark", {palette:PAL.piedra}, 0.5]},
     Medio: {m:"proy", fx:"iceLance", o:{length:22, palette:PAL.piedra}, imp:["hitSpark", {palette:PAL.piedra}, 0.5]},
-    Bajo:  {m:"pie", fx:"earthSpike", o:{height:34}, vida:1.8}},
+    Bajo:  {m:"pie", fx:"earthSpike", o:{height:34}, ancho:[50, 50], vida:1.8}},   // las piedras saltan lejos: un poco a la izquierda
   Aire: {fin:"aire",
-    Alto:  {m:"brisa", fx:"frostBreath", o:{palette:PAL.aire, power:0.8}, vida:1.1},
+    Alto:  {m:"chorro", fx:"frostBreath", o:{palette:PAL.aire}, desde:"cielo", vida:1.1},
     Medio: {m:"chorro", fx:"frostBreath", o:{palette:PAL.aire}, vida:1.0},
     Bajo:  {m:"pie", fx:"tornado", o:{height:40, palette:PAL.aire}, vida:1.6}},
   Rayo: {fin:"rayo",
     Alto:  {m:"pie", fx:"lightningStrike", vida:1.5, cuerpo:["electrified", {}, 1.2, 350]},
-    Medio: {m:"chorro", fx:"arcaneBeam", o:{palette:PAL.rayo}, oy:34, vida:0.8, imp:["zapHit", {}, 0.9]},
-    Bajo:  {m:"pie", fx:"thunderclap", o:{reach:40}, actor:1, vida:1.6}},
+    Medio: {m:"chorro", fx:"arcaneBeam", o:{palette:PAL.rayo}, boca:[7.5, -12], corta:true, vida:0.8, imp:["zapHit", {}, 0.9]},
+    Bajo:  {m:"pie", fx:"thunderclap", o:{reach:34}, actor:1, vida:1.6}},
   Hielo: {fin:"hielo",
     Alto:  {m:"proy", fx:"iceLance", o:{length:26}, desde:"cielo", cuerpo:["frozen", {}, 1.3]},
     Medio: {m:"proy", fx:"iceLance", o:{length:26}, imp:["hitSpark", {palette:PAL.hielo}, 0.5]},
     Bajo:  {m:"linea", fx:"iceSpikes", o:{height:30}, vida:2.0}},
   Vapor: {fin:"vapor",
-    Alto:  {m:"chorro", fx:"fireBreath", o:{palette:PAL.vapor}, desde:"cielo", vida:1.0},
+    Alto:  {m:"chorro", fx:"frostBreath", o:{palette:PAL.vapor}, desde:"cielo", vida:1.1},   // una ráfaga de vapor que baja
     Medio: {m:"chorro", fx:"fireBreath", o:{palette:PAL.vapor}, vida:1.0},
     Bajo:  {m:"pie", fx:"geyser", o:{height:50, palette:PAL.vapor}, vida:1.8}},
   Lava: {fin:"fuego",
@@ -297,11 +316,11 @@ const HECHIZO = {
   Barro: {fin:"barro",
     Alto:  {m:"bola", arco:40, seg:0.7, cuerpo:["poisoned", {palette:PAL.barro}, 1.4]},
     Medio: {m:"bola", arco:12, seg:0.5, cuerpo:["poisoned", {palette:PAL.barro}, 1.4]},
-    Bajo:  {m:"pie", fx:"toxicPuddle", o:{width:30, palette:PAL.barro}, vida:1.8}},
+    Bajo:  {m:"pie", fx:"toxicPuddle", o:{width:30, palette:PAL.barro}, alPie:1, vida:1.8}},
   Arena: {fin:"barro",
-    Alto:  {m:"brisa", fx:"frostBreath", o:{palette:PAL.arena, power:0.8}, vida:1.1},
+    Alto:  {m:"chorro", fx:"frostBreath", o:{palette:PAL.arena}, desde:"cielo", vida:1.1},
     Medio: {m:"chorro", fx:"frostBreath", o:{palette:PAL.arena}, vida:1.0},
-    Bajo:  {m:"pie", fx:"poisonCloud", o:{palette:PAL.arena, spread:0.5}, vida:1.8}},
+    Bajo:  {m:"pie", fx:"poisonCloud", o:{palette:PAL.arena, spread:0.5}, alPie:1, vida:1.8}},
   // combinaciones raras: un ataque propio, el mismo a cualquier altura
   Cristal:   {fin:"cristal", todos:{m:"pie", fx:"iceCrystal", o:{height:28, palette:PAL.cristal}, vida:1.7}},
   Obsidiana: {fin:"tierra", todos:{m:"pie", fx:"earthSpike", o:{height:40, palette:PAL.obsidiana}, vida:1.8}},
@@ -320,6 +339,15 @@ const HECHIZO = {
   "Arenas movedizas": {fin:"barro", todos:{m:"pie", fx:"whirlpool", o:{palette:PAL.arena}, vida:1.8}},
   Luz:       {fin:"luz", todos:{m:"pie", fx:"holyPillar", vida:2.0}},
 };
+const SUELO = 88;                                      // la línea de los pies de los villanos que están en el suelo
+function suelo(){ const p = pieV(); return {x: p.x, y: Math.max(p.y, SUELO)}; }   // bajo los que vuelan, el suelo
+// ancho: [izquierda, derecha] que ocupa el efecto respecto a su punto (en píxeles de la escena); se desplaza lo justo
+// para que quepa entero en la escena (las olas, las lanzas de hielo, el trueno)
+function cabe(x, ancho){ return ancho ? Math.max(ancho[0] + 1, Math.min(159 - ancho[1], x)) : x; }
+function impacto(imp, T){                              // la chispa del golpe salta hacia arriba; si no cabe, hacia abajo
+  const voltea = imp[0] === "hitSpark" && T.y < 30 ? {angle: Math.PI, flip: true} : {};
+  return lanza(imp[0], {x: T.x, y: T.y, ...voltea, ...imp[1]}, imp[2]);
+}
 function punto(dir){                                   // dónde golpea: arriba, en medio o abajo del villano
   const b = vBox(), f = dir==="Alto" ? 0.22 : dir==="Bajo" ? 0.88 : 0.5;
   return {x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h * f)};
@@ -369,7 +397,7 @@ async function animaGolpe(el, dir){                     // se lanza hacia el vil
   lanza("sunburst", {x: T.x - 6, y: T.y, palette: pal, light: 0.5}, 0.3);       // fogonazo del impacto
   lanza("hitSpark", {x: T.x - 4, y: T.y, palette: pal}, 0.5);
   lanza("collectBurst", {x: T.x, y: T.y + 30, palette: pal}, 0.9);
-  lanza(imp[0], {x: T.x, y: T.y, ...imp[1]}, imp[2]);
+  impacto(imp, T);
   if (h.cuerpo) lanza(h.cuerpo[0], {...pieV(), actor: actorDe(vImg()), ...h.cuerpo[1]}, Math.min(1, h.cuerpo[2]));
   an.vFlash = 0.1; an.shake = 0.25; an.amp = 2;
   tween("vdx", [3, 6, 5, 3, 1], 0.3);
@@ -393,7 +421,7 @@ async function animaEscudo(el, dir){                    // el villano te ataca, 
   const de = {x: b.x + 2, y: Math.round(b.y + b.h * 0.45)}, S = {x: 64, y: 102};
   lanza("spellCharge", {x: de.x, y: de.y + 8, palette: VIOLETA}, 0.6);          // el villano carga su ataque
   await tween("vdx", [1, 2, 3, 3], 0.45);
-  lanza("divineShield", {x: 46, y: 140, radius: 30, actor: actorDe(imgs.MAGO), palette: pal}, 2.0);
+  lanza("divineShield", {x: 46, y: 140, radius: 30, actor: actorDe(imgs.MAGO), palette: pal}, 2.0).mago = true;   // el mago va cortado por abajo, y su escudo con él
   const bala = lanza("fireball", {x: de.x, y: de.y, angle: ang(de, S), radius: 5, palette: VIOLETA}, null);
   tween("vdx", [-4, -2, 0], 0.2);
   mueve(bala, de, S, 0.6, 2); await wait(600); bala.fx.stop();
@@ -416,7 +444,7 @@ async function animaEscudo(el, dir){                    // el villano te ataca, 
     mueve(e, mid, T, 0.35); await wait(350); e.fx.stop();
   }
   const H = HECHIZO[el] || {}, h = H.todos || H[dir] || H.Medio || {}, imp = h.imp || ["hitSpark", {palette: pal}, 0.5];
-  lanza(imp[0], {x: T.x, y: T.y, ...imp[1]}, imp[2]);
+  impacto(imp, T);
   if (h.cuerpo) lanza(h.cuerpo[0], {...pieV(), actor: actorDe(vImg()), ...h.cuerpo[1]}, h.cuerpo[2]);
   an.vFlash = 0.1; an.shake = 0.2; an.amp = 1;
   await wait(900);
@@ -428,19 +456,24 @@ async function animaElemento(el, dir, cola = 1, sinCarga = false){
   if (!sinCarga){ lanza("spellCharge", {x:BASTON.x - 4, y:BASTON.y + 8, palette: rampa(COL[el] || "#c684ff")}, 0.5); await wait(450); }
   const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
   if (h.m === "proy"){
-    const de = h.desde === "cielo" ? {x: T.x - 34, y: -8} : BASTON, seg = h.seg || 0.5;
+    const de = h.desde === "cielo" ? {x: T.x - 34, y: -8} : BASTON, seg = h.seg || 0.5;   // del cielo entra desde fuera, en diagonal
     const e = lanza(h.fx, {x:de.x, y:de.y, angle: h.arco ? 0 : ang(de, T), ...o}, null);
     mueve(e, de, T, seg, h.arco); await wait(seg * 1000); e.fx.stop();
-    if (h.imp) lanza(h.imp[0], {x:T.x, y:T.y, ...h.imp[1]}, h.imp[2]);
+    if (h.imp) impacto(h.imp, T);
     if (h.cuerpo) lanza(h.cuerpo[0], {...pieV(), actor: actorDe(vImg()), ...h.cuerpo[1]}, h.cuerpo[2]);
     await espera(900);
   } else if (h.m === "chorro"){
-    const extra = h.largo ? {[h.largo]: Math.round(Math.hypot(T.x - BASTON.x, T.y - BASTON.y))} : {};
-    const de = h.desde === "cielo" ? {x: T.x - 50, y: T.y - 44} : BASTON;
-    const a = ang(de, T), dy = h.oy || 0;               // oy: el efecto dibuja el chorro por encima de su origen
-    lanza(h.fx, {x: Math.round(de.x - Math.sin(a) * dy), y: Math.round(de.y + Math.cos(a) * dy), angle:a, ...extra, ...o}, h.vida);
+    // del cielo: baja en diagonal desde arriba a la izquierda, pero empieza dentro de la escena (con los altos, a ras del borde)
+    const de = h.desde === "cielo" ? {x: T.x - 46, y: Math.max(4, T.y - 36)} : BASTON;
+    const a = ang(de, T), dist = Math.hypot(T.x - de.x, T.y - de.y), c = Math.cos(a), s_ = Math.sin(a);
+    const extra = h.largo ? {[h.largo]: Math.round(dist)} : {};
+    if (h.fx === "frostBreath") extra.power = Math.max(1, (dist + 14) / 72);          // que el soplo llegue al villano y no mucho más
+    if (h.fx === "fireBreath") extra.speed = Math.round(320 * Math.max(1, (dist + 12) / 64));
+    const [bx, by] = h.boca || [0, 0];                  // boca: dónde nace el chorro dentro del efecto; se coloca en el bastón
+    const e = lanza(h.fx, {x: Math.round(de.x - (bx * c - by * s_)), y: Math.round(de.y - (bx * s_ + by * c)), angle:a, ...extra, ...o}, h.vida);
+    if (h.corta) e.corte = {x: de.x, y: de.y, ux: c, uy: s_, max: dist + 2};
     await wait(500);
-    if (h.imp) lanza(h.imp[0], {x:T.x, y:T.y, ...h.imp[1]}, h.imp[2]);
+    if (h.imp) impacto(h.imp, T);
     await espera(800);
   } else if (h.m === "bola"){                          // bola de barro dibujada a mano, lanzada en arco
     const t0 = performance.now(), seg = h.seg || 0.5; an.rastro = [];
@@ -457,22 +490,20 @@ async function animaElemento(el, dir, cola = 1, sinCarga = false){
   } else if (h.m === "misil"){
     lanza(h.fx, {x:BASTON.x - 2, y:BASTON.y + 26, height:26, reach:Math.round(Math.hypot(T.x - BASTON.x, T.y - BASTON.y)), angle:ang(BASTON, T), ...o}, null);
     await wait(1250);
-    lanza(h.imp[0], {x:T.x, y:T.y, ...h.imp[1]}, h.imp[2]);
+    impacto(h.imp, T);
     await espera(500);
   } else if (h.m === "linea"){                        // recorre el suelo de izquierda a derecha hasta el villano
-    lanza(h.fx, {x: pie.x - 46, y: pie.y, reach: 70, ...o}, h.vida);
-    await espera(1300);
-  } else if (h.m === "brisa"){
-    const b = vBox(), y = Math.round(b.y + b.h * 0.25);
-    lanza(h.fx, {x: 176, y, flip: true, ...o}, h.vida);            // entra desde fuera de la pantalla: solo se ve la ráfaga
+    const sp = suelo(), x0 = sp.x - 50;                // las puntas llegan hasta el villano y no siguen hasta el borde
+    lanza(h.fx, {x: x0, y: sp.y, reach: Math.min(70, Math.round((156 - x0) / 1.55)), ...o}, h.vida);
     await espera(1300);
   } else if (h.m === "pantalla"){                     // cruza toda la escena: ventisca, tormenta de arena, aguacero
     lanza(h.fx, {x: 80, y: 140, ...o}, h.vida);
     if (h.extra){ await wait(h.extra[3]); lanza(h.extra[0], {...pie, ...h.extra[1]}, h.extra[2]); }
     await espera(1300);
   } else {
-    const P_ = h.m === "pie" ? pie : T;
-    lanza(h.fx, {...P_, ...(h.actor ? {actor: actorDe(vImg())} : {}), ...o}, h.vida);
+    const P_ = h.m !== "pie" ? T : h.actor || h.alPie ? pie : suelo();   // lo que sale del suelo, del suelo (con actor, charcos y nubes, a sus pies)
+    const e = lanza(h.fx, {...P_, x: cabe(P_.x, h.ancho), ...(h.actor ? {actor: actorDe(vImg())} : {}), ...o}, h.vida);
+    if (h.fx === "lightningStrike") e.cielo = true;                   // el rayo baja del cielo: entra por arriba
     if (h.cuerpo){ await wait(h.cuerpo[3] || 0); lanza(h.cuerpo[0], {...pie, actor: actorDe(vImg()), ...h.cuerpo[1]}, h.cuerpo[2]); }
     if (h.extra){ await wait(h.extra[3]); lanza(h.extra[0], {...P_, ...h.extra[1]}, h.extra[2]); }
     await espera(1100);
@@ -503,6 +534,15 @@ function convierte(im, pal){                           // repinta el sprite con 
   }
   g.putImageData(d, 0, 0); c.dataset.k = "mut-" + v().id + "-" + pal[3]; c.hd = im.hd; return c;
 }
+// El viento de «disintegrate» se lleva las motas hacia la derecha: flojo, para que se deshagan antes de salir de la escena
+const VIENTO = 0.35, BRISA = 0.2;
+// Con los villanos anchos las motas salen despedidas más lejos: se frenan. Si la cabeza toca el techo (la Señora de la
+// Niebla), los pedazos de hielo saltan menos, para que no salgan por arriba.
+function extraFin(nombre, actor){
+  if (nombre === "disintegrate") return {pop: Math.min(1, 14 / (actor.w / 2))};
+  if (nombre === "shatterDeath") return {lift: vBox().y < 16 ? 0.55 : 1};
+  return {};
+}
 async function animaVictoria(el, tipo){
   if (tipo === "Mutación"){                             // se convierte entero en tu elemento, se queda así un momento y se deshace
     const M = MATERIA[el] || {pal:null, fin:"chispa"}, pal = M.pal ? PAL[M.pal] : rampa(COL[el] || "#c684ff");
@@ -513,30 +553,30 @@ async function animaVictoria(el, tipo){
     an.shake = 0.15; an.amp = 1;
     await wait(900);                                     // el villano, convertido en piedra, en agua, en ceniza…
     const actor = actorDe(an.mut), b = vBox(), P_ = pieV();
-    const con = (nombre, o = {}, vida = 3.0) => lanza(nombre, {...P_, actor, ...o}, vida);
+    const con = (nombre, o = {}, vida = 3.0) => lanza(nombre, {...P_, actor, ...extraFin(nombre, actor), ...o}, vida);
     if (M.fin === "rompe"){ st.gone = true; con("shatterDeath", {palette: pal}); await wait(2300); }
     else if (M.fin === "charco"){
       lanza("toxicPuddle", {...P_, width: Math.round(b.w / 2), palette: pal}, 2.0);
       an.hunde = true; await anima({vdy: b.h}, 1.1); st.gone = true; an.hunde = false; an.vdy = 0; await wait(400);
     }
-    else if (M.fin === "viento"){ con("disintegrate", {palette: pal, wind: 1}); await wait(550); st.gone = true; await wait(1450); }   // sin parpadeo al empezar
-    else if (M.fin === "cae"){ con("disintegrate", {palette: pal}); await wait(550); st.gone = true; await wait(1450); }
-    else { con("electrified", {}, 0.7); await wait(600); con("disintegrate", {palette: pal}); await wait(550); st.gone = true; await wait(1250); }
+    else if (M.fin === "viento"){ con("disintegrate", {palette: pal, wind: VIENTO}); await wait(550); st.gone = true; await wait(1450); }   // sin parpadeo al empezar
+    else if (M.fin === "cae"){ con("disintegrate", {palette: pal, wind: BRISA}); await wait(550); st.gone = true; await wait(1450); }
+    else { con("electrified", {}, 0.7); await wait(600); con("disintegrate", {palette: pal, wind: BRISA}); await wait(550); st.gone = true; await wait(1250); }
     an.mut = null;
     return;
   }
   const fin = (HECHIZO[el] || {}).fin, actor = actorDe(vImg()), P_ = pieV(), b = vBox();
-  const con = (nombre, o = {}, vida = 3.0) => lanza(nombre, {...P_, actor, ...o}, vida);
+  const con = (nombre, o = {}, vida = 3.0) => lanza(nombre, {...P_, actor, ...extraFin(nombre, actor), ...o}, vida);
   an.shake = 0.2; an.amp = 1;
   if (fin === "fuego"){ st.gone = true; con("dissolveBurn"); await wait(2300); }                    // arde de los pies a la cabeza
   else if (fin === "hielo"){ st.gone = true; con("shatterDeath"); await wait(2300); }                // se congela y se rompe
   else if (fin === "cristal"){ st.gone = true; con("shatterDeath", {palette: PAL.cristal}); await wait(2300); }
   else if (fin === "tierra"){ st.gone = true; con("petrified"); await wait(2600); }                  // se vuelve piedra y se desmorona
-  else if (fin === "rayo"){ con("electrified", {}, 0.8); await wait(700); st.gone = true; con("disintegrate", {palette: PAL.rayo}); await wait(1800); }
-  else if (fin === "luz"){ st.gone = true; con("disintegrate", {palette: ["#2a1a06","#5a3a0c","#9a6a14","#d8a428","#ffd84a","#ffe9a0","#fff6d8","#ffffff"]}); await wait(2000); }
-  else if (fin === "vapor"){ st.gone = true; con("disintegrate", {palette: PAL.vapor}); await wait(2000); }   // se deshace en vapor
+  else if (fin === "rayo"){ con("electrified", {}, 0.8); await wait(700); st.gone = true; con("disintegrate", {palette: PAL.rayo, wind: BRISA}); await wait(1800); }
+  else if (fin === "luz"){ st.gone = true; con("disintegrate", {palette: ["#2a1a06","#5a3a0c","#9a6a14","#d8a428","#ffd84a","#ffe9a0","#fff6d8","#ffffff"], wind: BRISA}); await wait(2000); }
+  else if (fin === "vapor"){ st.gone = true; con("disintegrate", {palette: PAL.vapor, wind: BRISA}); await wait(2000); }   // se deshace en vapor
   else if (fin === "aire"){                                                                           // el viento lo dispersa hacia atrás
-    st.gone = true; con("disintegrate", {palette: PAL.aire, wind: 1}); await wait(2000);
+    st.gone = true; con("disintegrate", {palette: PAL.aire, wind: VIENTO}); await wait(2000);
   }
   else if (fin === "agua"){                                                                           // se empapa y desaparece en la nube
     con("poisoned", {palette: PAL.agua}, 1.0); await wait(900);
@@ -562,7 +602,7 @@ async function animaContraataque(golpe){
     await wait(450); await anima({mdx: 0, mdy: 0}, 0.35);
   } else if (golpe === 1){                             // escudo de luz delante del mago
     await wait(650);
-    const esc = lanza("divineShield", {x: 46, y: 140, radius: 30, actor: actorDe(imgs.MAGO)}, 1.1);
+    const esc = lanza("divineShield", {x: 46, y: 140, radius: 30, actor: actorDe(imgs.MAGO)}, 1.1); esc.mago = true;
     await wait(380); an.shake = 0.15; an.amp = 1;
     lanza("hitSpark", {x: 70, y: 100, palette: ["#2a1a06","#9a6a14","#d8a428","#ffd84a","#ffe9a0","#fff6d8","#ffffff"], flip: true}, 0.5);
     await wait(700);
@@ -658,6 +698,35 @@ function show(){
   $("goBtn").textContent = "Preparar ataque"; $("goBtn").disabled = false; $("goBtn").onclick = openWheel;
 }
 const hasDir = () => st.i >= 7;    // el anillo de alturas aparece en el villano 8
+// El nombre del hechizo que se va formando. Del 1 al 7, solo el elemento («Aire»). Con alturas sale como disparo:
+// «Disparo de hielo» (Medio no se nombra), «Disparo alto de hielo», «Disparo bajo de hielo». Con tipos, el tipo manda y el
+// adjetivo concuerda con él: explosión y mutación son femeninos («Explosión baja de rayo»), disparo, escudo y golpe,
+// masculinos. Mientras no hay tipo se dice «Hechizo». Lo que falta queda en puntos suspensivos: «Disparo alto de…».
+const FEMENINOS = new Set(["Explosión", "Mutación"]);
+function partesHechizo(s, conDir = hasDir(), conTipo = hasTipo()){
+  if (!conDir) return {base: "", el: s.el};
+  const base = conTipo ? (s.tipo || "Hechizo") : "Disparo", f = FEMENINOS.has(base);
+  const adj = s.dir === "Alto" ? (f ? " alta" : " alto") : s.dir === "Bajo" ? (f ? " baja" : " bajo") : "";
+  return {base: base + adj, el: s.el, sinTipo: conTipo && !s.tipo, sinDir: !s.dir};
+}
+function nombreHechizo(s, conDir = hasDir(), conTipo = hasTipo()){
+  const p = partesHechizo(s, conDir, conTipo);
+  if (!conDir) return p.el || "…";
+  if (p.el) return p.base + " de " + p.el.toLowerCase();
+  return p.base + (p.sinDir ? "…" : " de…");
+}
+function claro(hex){                                   // el color del elemento, aclarado si es muy oscuro para leerse
+  const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255], l = c[0]*.3 + c[1]*.59 + c[2]*.11;
+  if (l >= 110) return hex;
+  const k = (110 - l) / (255 - l); return "#" + c.map(x => Math.round(x + (255 - x) * k).toString(16).padStart(2, "0")).join("");
+}
+function nombreHTML(s){
+  const p = partesHechizo(s), col = s.el ? claro(COL[s.el] || "#ecebf5") : null, elH = s.el ? `<span style="color:${col}">${hasDir() ? s.el.toLowerCase() : s.el}</span>` : "";
+  if (!hasDir()) return s.el ? elH : `<span class="falta">…</span>`;
+  const base = p.sinTipo ? `<span class="falta">${p.base}</span>` : p.base;
+  if (s.el) return `${base} de ${elH}`;
+  return base + `<span class="falta">${p.sinDir ? "…" : " de…"}</span>`;
+}
 const hasTipo = () => (v().num || 0) >= 26;   // el anillo de tipos aparece en el villano 26
 
 // ---------- rueda y haz de luz
@@ -784,6 +853,7 @@ function wheelSVG(){
   R = hasTipo() ? R3 : R0; nClip = 0;
   const e0 = hasDir()? R.d1+4 : R.c+4, els = st.known, n = els.length, step = 2*Math.PI/n, fin = R.t1 || R.e1;
   const ready = sel.el && (!hasDir() || sel.dir);
+  const sinAltura = hasDir() && !sel.dir;                  // primero la altura: hasta entonces los elementos están apagados
   let s = `<defs><linearGradient id="luz" gradientUnits="userSpaceOnUse" x1="-150" y1="-150" x2="150" y2="150">`
         + `<stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>`
         + `<linearGradient id="metal" gradientUnits="userSpaceOnUse" x1="-170" y1="-170" x2="170" y2="170"><stop offset="0" stop-color="#7a72a4"/><stop offset=".25" stop-color="#5a5280"/><stop offset=".55" stop-color="#3a3458"/><stop offset="1" stop-color="#211c3a"/></linearGradient>`
@@ -794,7 +864,7 @@ function wheelSVG(){
   els.forEach((el,k)=>{
     const a0=k*step, a1=(k+1)*step, am=(a0+a1)/2, rm=(e0+R.e1)/2, on = sel.el===el, d = arc(e0,R.e1,a0+.012,a1-.012);
     const o = {label: SHORT[el]||el, lx: rm*Math.sin(am), ly: -rm*Math.cos(am), fs: n>12?10:12};
-    s += seg(d, COL[el], `data-el="${el}"`, {...o, apagado: !!sel.el && !on});
+    s += seg(d, COL[el], `data-el="${el}"`, {...o, apagado: !!sel.el && !on, op: sinAltura ? .4 : 1});
     if (on) alzados.push(`<g ${sale(am, 4)}>` + seg(d, COL[el], "", {...o, on:true, copia:true, gema:[R.e1*Math.sin(am), -R.e1*Math.cos(am), am]}) + `</g>`);
   });
   if (hasDir()){
@@ -836,6 +906,7 @@ function wheelSVG(){
   const ficha = (x, falta, estilo="") => x ? `<span class="chip on" style="${estilo}">${x}</span>` : `<span class="chip">${falta}</span>`;
   const ce = sel.el ? `background:${COL[sel.el]};color:${ink(COL[sel.el])}` : "";
   $("selTxt").innerHTML = [hasDir() ? ficha(sel.dir, "¿Altura?") : null, ficha(sel.el, "¿Elemento?", ce), hasTipo() ? ficha(sel.tipo, "¿Tipo?") : null].filter(Boolean).join(" ");
+  $("hzTxt").innerHTML = nombreHTML(sel);
 }
 function openWheel(){
   sel = {dir:null, el:null, tipo:null}; beamR = R.c; wheelSVG(); $("wheelBox").classList.add("on");
@@ -855,10 +926,11 @@ $("wheel").addEventListener("pointerdown", e=>{
   if (t.id==="cast"){ if (sel.el && (!hasDir()||sel.dir)) cast(); return; }
   if (t.dataset.dir){ sel.dir = t.dataset.dir; wheelSVG(); return; }
   if (t.dataset.tipo){
-    if (!sel.el || !sel.dir){ $("selTxt").textContent = "Primero la altura y el elemento"; return; }
+    if (!sel.el || !sel.dir){ aviso(sel.dir ? "Primero el elemento" : "Primero la altura"); return; }
     sel.tipo = t.dataset.tipo; wheelSVG(); setTimeout(cast, 120); return;
   }
   const el = t.dataset.el;
+  if (hasDir() && !sel.dir){ aviso("Primero la altura"); return; }   // con alturas, el elemento va después: no se elige
   if (sel.el === el){ sel.el = null; }
   else if (sel.el){
     const key = [sel.el, el].sort().join("+"), mix = RECIPES[key];
@@ -869,6 +941,11 @@ $("wheel").addEventListener("pointerdown", e=>{
   } else sel.el = el;
   wheelSVG();
 });
+let avisoT = 0;
+function aviso(txt){                                    // la línea de fichas avisa un momento de lo que falta y vuelve
+  $("selTxt").innerHTML = `<span class="aviso">${txt}</span>`;
+  clearTimeout(avisoT); avisoT = setTimeout(() => { if ($("wheelBox").classList.contains("on")) wheelSVG(); }, 1400);
+}
 $("cancelBtn").onclick = ()=>{ closeWheel(); $("msg").textContent = "Guardas el hechizo y vuelves a pensar. El haz empezará de nuevo."; };
 
 // ---------- resolver
@@ -881,7 +958,7 @@ async function cast(){
   const tipo = hasTipo() ? sel.tipo : null, tipoOK = !vi.tipo || tipo===vi.tipo;
   let kind = null;
   if (dirOK && tipoOK){ if (el===vi.ep) kind="epica"; else if (el===vi.el) kind="perfecta"; else if (vi.alt.includes(el)) kind="alternativa"; }
-  const spell = el + (hasDir()? " " + sel.dir.toLowerCase() : "") + (tipo ? " · " + tipo.toLowerCase() : "");
+  const spell = nombreHechizo({dir: sel.dir, el, tipo});
   $("msg").textContent = "¡" + spell + "!";
   await animaHechizo(el, dir, tipo, !!kind);
   if (kind){
@@ -931,6 +1008,9 @@ async function fail(text){
 }
 // para las pruebas: lanzar un hechizo concreto contra un villano concreto
 window.__villanos = V;
+window.__nombre = (s, conDir, conTipo) => nombreHechizo(s, conDir, conTipo);   // para pruebas/orden_y_nombres.py
+window.__sel = () => ({...sel});
+window.__fx = {vivos: () => VIVOS, caja: () => vBox(), punto: d => punto(d)};   // para pruebas/impactos.py: medir dónde caen los efectos
 window.__remate = (i, el) => { st.i = i; st.tries = 0; show(); animaVictoria(el); };
 window.__fallo = (el) => { sel = {dir: "Medio", el, tipo: hasTipo() ? "Disparo" : null}; cast(); };
 window.__probarSol = () => { const x = v(); window.__prueba(st.i, x.el, x.dir === "—" ? "Medio" : x.dir, x.tipo); };

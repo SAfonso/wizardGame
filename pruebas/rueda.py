@@ -1,5 +1,6 @@
 # Capturas de la rueda de hechizos en sus tres configuraciones, con algo elegido en cada anillo.
 # Uso: herramientas/py pruebas/rueda.py <prefijo>   ->  build/revision/<prefijo>_1.png, _2.png, _3.png y <prefijo>.png (las tres juntas)
+#      herramientas/py pruebas/rueda.py nombres   ->  el nombre del hechizo (cinco capturas)
 # El reloj de la página va parado: el haz avanza solo cuando lo pedimos y el tipo elegido no llega a lanzarse.
 import rutas
 import asyncio, sys
@@ -13,6 +14,15 @@ CASOS = [
     (7,  [("dir", "Medio"), ("el", "Hielo")], 4000),                # villano 8: con alturas
     (25, [("dir", "Alto"), ("el", "Arena"), ("tipo", "Escudo")], 4000),   # villano 26: con tipos
 ]
+# con el prefijo «nombres»: el nombre del hechizo en las tres configuraciones, uno a medio formar y el aviso de la altura
+if pref == "nombres":
+    CASOS = [
+        (0,  [("el", "Aire")], 4000),                                   # «Aire»
+        (7,  [("dir", "Bajo"), ("el", "Hielo")], 4000),                 # «Disparo bajo de hielo»
+        (25, [("dir", "Bajo"), ("el", "Rayo")], 3000),                  # a medio formar: «Hechizo bajo de rayo», falta el tipo
+        (7,  [("el", "Fuego")], 1500),                                  # elemento antes que altura: no se elige
+        (25, [("dir", "Alto"), ("el", "Arena"), ("tipo", "Escudo")], 4000),   # «Escudo alto de arena» (el último: el tipo lanza)
+    ]
 TOCA = """([a, x]) => { const t = document.querySelector(`#wheel [data-${a}="${x}"]`);
   t.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true})); }"""
 
