@@ -34,7 +34,9 @@ PIELM = tonos(["#f6cca6", "#e0a982", "#c48a6a", "#8a4a40", "#5a2a24"], 8)
 MAD_M = tonos(["#ecbc7c", "#c08646", "#966232", "#6c4420", "#40280e"], 8)
 
 
-def mago():
+def mago(baston=True):
+    """El mago de espaldas. baston=False: la misma figura con la mano vacía (MAGO_SIN_BASTON, para el tutorial,
+    antes de coger el bastón); todo lo demás sale idéntico píxel a píxel."""
     C = Comp(112, 144); rnd = random.Random(21)
     # la capa: tela pesada con pliegues, que se abre hacia abajo
     capa = C.poly([(28, 66), (84, 66), (92, 104), (98, 144), (12, 144), (18, 104)])
@@ -58,27 +60,30 @@ def mago():
     for pts in [[(78, 84), (83, 88)], [(82, 82), (86, 85)]]: C.trazo(pts, GRIS[7], solo=brazo_m)
     puno = C.elipse(87, 91, 5, 3.6, rot=0.6)
     C.pieza(puno, C.color(C.I_esfera(86, 90, 5, 3.6, spec=0.15), GRIS), perfil=GRIS[9])
-    # la mano en el bastón, vista desde atrás: dorso con nudillos y los dedos rodeando el palo por delante
-    C.pieza(C.elipse(90, 96, 6, 6.4), C.color(C.I_esfera(89, 95, 6, 6.4), PIELM), perfil=PIELM[7])
-    palo_I = lambda a, b: C.color(C.I_cil(a, b, 3, spec=0.3), MAD_M)
-    C.pieza(C.capsula((92, 144), (92, 26), 3), palo_I((92, 144), (92, 26)), perfil=MAD_M[7])
-    for y in range(30, 144, 4): C.px([(91 + (y // 4) % 2, y), (91 + (y // 4) % 2, y + 1)], MAD_M[5])   # veta
-    for y in (56, 122):
-        C.pieza(C.elipse(92, y, 4, 2), C.color(C.I_esfera(92, y - 0.6, 4, 2, spec=0.3), MAD_M, dither=0), perfil=MAD_M[7])
-    dorso = C.elipse(89, 96, 5.6, 6)
-    C.pieza(dorso, C.color(C.I_esfera(88, 94, 5.6, 6, spec=0.15), PIELM), perfil=PIELM[7])
-    for k, y in enumerate((92.5, 95.5, 98.5, 101.5)):                                     # los dedos rodean el palo
-        a, b = (90, y), (96, y + 0.4)
-        C.pieza(C.capsula(a, b, 1.6), C.color(C.I_cil(a, b, 1.6, spec=0.15), PIELM), perfil=PIELM[7])
-        C.px([(95, round(y) - 1)], PIELM[1])
-    C.trazo([(85, 93), (87, 98)], PIELM[5], solo=dorso)                                    # tendones del dorso
-    C.trazo([(87, 92), (89, 97)], PIELM[5], solo=dorso)
-    C.pieza(C.capsula((86, 92), (89, 90), 1.8), C.color(C.I_cil((86, 92), (89, 90), 1.8), PIELM), perfil=PIELM[7])   # pulgar por encima
-    # pomo del bastón: madera retorcida con una piedra engastada
-    pomo = C.poly([(84, 28), (98, 28), (100, 20), (96, 10), (90, 7), (84, 11), (86, 19)])
-    C.pieza(pomo, C.color(C.I_borde(pomo, spec=0.3), MAD_M), perfil=MAD_M[7])
-    for pts in [[(86, 12), (90, 18), (94, 24)], [(92, 9), (96, 16)], [(88, 22), (92, 27)]]: C.trazo(pts, MAD_M[6], solo=pomo)
-    C.pieza(C.elipse(92, 16, 3, 3.4), C.color(C.I_esfera(91, 15, 3, 3.4, spec=0.8), tonos(["#e8f8ff", "#9bdcff", "#3a8ad0", "#1e4f8c"], 6), dither=0), perfil="#14284a")
+    if baston:
+        # la mano en el bastón, vista desde atrás: dorso con nudillos y los dedos rodeando el palo por delante
+        C.pieza(C.elipse(90, 96, 6, 6.4), C.color(C.I_esfera(89, 95, 6, 6.4), PIELM), perfil=PIELM[7])
+        palo_I = lambda a, b: C.color(C.I_cil(a, b, 3, spec=0.3), MAD_M)
+        C.pieza(C.capsula((92, 144), (92, 26), 3), palo_I((92, 144), (92, 26)), perfil=MAD_M[7])
+        for y in range(30, 144, 4): C.px([(91 + (y // 4) % 2, y), (91 + (y // 4) % 2, y + 1)], MAD_M[5])   # veta
+        for y in (56, 122):
+            C.pieza(C.elipse(92, y, 4, 2), C.color(C.I_esfera(92, y - 0.6, 4, 2, spec=0.3), MAD_M, dither=0), perfil=MAD_M[7])
+        dorso = C.elipse(89, 96, 5.6, 6)
+        C.pieza(dorso, C.color(C.I_esfera(88, 94, 5.6, 6, spec=0.15), PIELM), perfil=PIELM[7])
+        for k, y in enumerate((92.5, 95.5, 98.5, 101.5)):                                     # los dedos rodean el palo
+            a, b = (90, y), (96, y + 0.4)
+            C.pieza(C.capsula(a, b, 1.6), C.color(C.I_cil(a, b, 1.6, spec=0.15), PIELM), perfil=PIELM[7])
+            C.px([(95, round(y) - 1)], PIELM[1])
+        C.trazo([(85, 93), (87, 98)], PIELM[5], solo=dorso)                                    # tendones del dorso
+        C.trazo([(87, 92), (89, 97)], PIELM[5], solo=dorso)
+        C.pieza(C.capsula((86, 92), (89, 90), 1.8), C.color(C.I_cil((86, 92), (89, 90), 1.8), PIELM), perfil=PIELM[7])   # pulgar por encima
+        # pomo del bastón: madera retorcida con una piedra engastada
+        pomo = C.poly([(84, 28), (98, 28), (100, 20), (96, 10), (90, 7), (84, 11), (86, 19)])
+        C.pieza(pomo, C.color(C.I_borde(pomo, spec=0.3), MAD_M), perfil=MAD_M[7])
+        for pts in [[(86, 12), (90, 18), (94, 24)], [(92, 9), (96, 16)], [(88, 22), (92, 27)]]: C.trazo(pts, MAD_M[6], solo=pomo)
+        C.pieza(C.elipse(92, 16, 3, 3.4), C.color(C.I_esfera(91, 15, 3, 3.4, spec=0.8), tonos(["#e8f8ff", "#9bdcff", "#3a8ad0", "#1e4f8c"], 6), dither=0), perfil="#14284a")
+    else:
+        mano_relajada(C)
     # pelo largo y blanco: una melena con volumen y, encima, mechones que caen ondulados
     pts = [(34, 52), (78, 52), (80, 64)]
     for k in range(12):
@@ -113,6 +118,24 @@ def mago():
         C.pieza(C.capsula(a, b, 1.3, 1), C.color(C.I_cil(a, b, 1.3), tonos(["#6c6c7c", "#42424f", "#22222c"], 6), dither=0), perfil="#121218")
     C.trazo([(42, 12), (44, 8), (47, 5)], GRIS[0])                                             # luz en la arista del cono
     return C
+
+
+def mano_relajada(C):
+    """La mano del mago sin bastón, vista desde atrás: cae suelta junto a la capa, con el dorso hacia fuera y
+    los dedos juntos y algo recogidos, sin agarrar nada. Una sola masa (dorso + dedos) con los dedos marcados
+    por rayas, para que a tamaño real se lea como mano y no como un manojo de palitos."""
+    pulgar = C.capsula((86.4, 95.5), (85.2, 101.2), 1.6, 1.3)                                # asoma por el lado del cuerpo
+    C.pieza(pulgar, C.color(C.I_cil((86.4, 95.5), (85.2, 101.2), 1.6, spec=0.15), PIELM), perfil=PIELM[7])
+    mano, I = union_I(C, [(89.6, 96.6, 4.6, 5.0), (89.4, 102.6, 4.0, 4.4), (89.0, 106.0, 3.2, 2.6)], spec=0.18)
+    C.pieza(mano, C.color(np.clip(I * 0.7 + 0.34, 0, 1), PIELM), perfil=PIELM[7])     # luz suave: que las rayas de los dedos se vean también en el lado de sombra
+    for x0 in (87.6, 89.6, 91.4):                                                           # separación de los dedos
+        C.trazo([(x0, 101.6), (x0 + 0.2, 104), (x0 - 0.4, 108)], PIELM[6], solo=mano)
+    for x0 in (86.8, 88.6, 90.6, 92.2): C.px([(x0, 100)], PIELM[1])                         # nudillos con luz
+    C.trazo([(88.6, 93), (88.8, 97)], PIELM[4], solo=mano)                                    # tendón del dorso
+
+
+def mago_sin_baston():
+    return mago(baston=False)
 
 
 
@@ -2251,7 +2274,7 @@ def dama():
         x = 58 + k * 6; C.trazo([(x, 6), (x + rnd.uniform(-2, 2), 2), (x + rnd.uniform(-3, 3), -2)], NIEBLA[3])
     return C
 
-GUIONES = {"T10": raiz, "T11": bandido, "J01": dama, "T03": hojarasca, "T04": soldadito, "T08": murcielago, "T01": diablillo, "T02": espantapajaros, "MAGO": mago, "T05": piedrecita, "T07": cazo, "T12": escarabajo}
+GUIONES = {"T10": raiz, "T11": bandido, "J01": dama, "T03": hojarasca, "T04": soldadito, "T08": murcielago, "T01": diablillo, "T02": espantapajaros, "MAGO": mago, "MAGO_SIN_BASTON": mago_sin_baston, "T05": piedrecita, "T07": cazo, "T12": escarabajo}
 
 if __name__ == "__main__":
     import sys
