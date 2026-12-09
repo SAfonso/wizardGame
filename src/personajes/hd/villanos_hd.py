@@ -171,7 +171,10 @@ MUSGO = tonos(["#b8dc70", "#86b048", "#5a8434", "#3a5a26", "#223818"], 7)
 def piedrecita():
     C = Comp(128, 96); rnd = random.Random(5)
     # la roca: caras planas (facetas) que reciben la luz cada una a su manera
-    roca = C.poly([(8, 92), (10, 70), (20, 46), (38, 30), (60, 24), (84, 28), (104, 42), (116, 62), (120, 92)])
+    # canto de abajo irregular: la roca no apoya en una regla, se hunde un poco en el suelo a trozos
+    roca = C.poly([(9, 87.5), (10, 70), (20, 46), (38, 30), (60, 24), (84, 28), (104, 42), (116, 62), (120, 86.5),
+                   (117, 89.5), (110, 90.2), (104, 88.6), (97, 91.4), (88, 92.4), (80, 90.4), (70, 92.6), (60, 92.2),
+                   (52, 89.8), (45, 91.6), (36, 92.4), (28, 89.6), (19, 90.8), (13, 89.2)])
     caras = [(30, 50), (58, 36), (88, 42), (24, 76), (52, 64), (84, 66), (108, 78), (64, 86)]
     S = np.array(caras, float)
     d = np.sqrt((C.xx[..., None] - S[:, 0]) ** 2 + (C.yy[..., None] - S[:, 1]) ** 2)
@@ -188,18 +191,65 @@ def piedrecita():
         k = rnd.randrange(len(xs)); C.px([(xs[k], ys[k])], rnd.choice([ROCA[7], ROCA[8], ROCA[2], "#b0a8c0"]))
     for pts in [[(26, 60), (32, 66), (30, 74)], [(96, 52), (92, 60), (97, 66)], [(70, 74), (76, 80)]]:   # grietas
         C.trazo(pts, ROCA[9], solo=roca); C.trazo([(x + 1, y) for x, y in pts], ROCA[1], solo=roca)
-    # cejas: dos salientes de roca fruncidos, que dan sombra a los ojos
-    for x0, d_ in ((48, 1), (80, -1)):
-        # la ceja es la propia roca tallada: arista clara arriba, sombra profunda debajo
-        C.oscurece(C.elipse(x0 - 1 * d_, 56, 10, 5) & roca, 0.55)
-        C.oscurece(C.elipse(x0 - 1 * d_, 56, 7, 3) & roca, 0.8)
-        C.trazo([(x0 - 12 * d_, 45), (x0 - 4 * d_, 48), (x0 + 8 * d_, 51)], ROCA[0], solo=roca)
-        C.trazo([(x0 - 12 * d_, 46), (x0 - 4 * d_, 49), (x0 + 8 * d_, 52)], ROCA[2], solo=roca)
-        C.trazo([(x0 - 11 * d_, 50), (x0 + 7 * d_, 54)], ROCA[8], solo=roca)
-        ojo(C, x0 - 1 * d_, 57, 3.2, 1.8, ["#ffe27a", "#ffb43c", "#c8601a"], rasgado=False)
-    # boca: grieta torcida con el borde de abajo iluminado
-    C.trazo([(52, 74), (58, 72), (66, 73), (74, 71)], "#14100c"); C.trazo([(53, 75), (73, 72.5)], ROCA[6])
-    C.trazo([(54, 76), (72, 73.6)], ROCA[2])
+    # el pie de la roca, hundido: los últimos píxeles se apagan contra la tierra
+    pie = roca & (C.yy > 85)
+    C.oscurece(pie & (C.yy > 87.5), 0.78); C.oscurece(pie & (C.yy > 89.5), 0.7)
+    # cuencas: la roca se hunde bajo las cejas y ahí están los ojos
+    for x0 in (48, 80):
+        C.oscurece(C.elipse(x0, 57, 9, 4.6) & roca, 0.6)
+        C.oscurece(C.elipse(x0, 57.5, 6.5, 3) & roca, 0.75)
+        ojo(C, x0, 57.5, 3.2, 1.8, ["#ffe27a", "#ffb43c", "#c8601a"], rasgado=False)
+    # cejas: dos salientes gruesos de la propia roca, fruncidos hacia el centro; arista de arriba al sol,
+    # cara de abajo en sombra y una sombra fuerte que cae sobre los ojos
+    for d_ in (1, -1):
+        X = lambda x: 64 + (x - 64) * d_
+        sup = [(X(32), 49.5), (X(39), 45.2), (X(48), 45.8), (X(56), 49.2), (X(62), 53.4)]
+        inf = [(X(61.5), 57.2), (X(55), 54.6), (X(46), 52.4), (X(38), 52.2), (X(32.5), 52.8)]
+        ceja = C.poly(curva(sup + inf, n=6)) & roca
+        # sombra que la ceja echa hacia abajo, sobre la cuenca y el ojo (antes de pintarla, para que quede debajo)
+        caida = ndimage.shift(ceja.astype(float), (2.6, 0.8), order=0) > 0
+        caida2 = ndimage.shift(ceja.astype(float), (4.2, 1.2), order=0) > 0
+        C.oscurece(caida & ~ceja & roca, 0.42); C.oscurece(caida2 & ~caida & ~ceja & roca, 0.7)
+        nyc = np.clip((C.yy - 50.5 - (C.xx - 46) * 0.12 * d_) / 3.5, -1, 1)          # tubo inclinado: arriba luz, abajo sombra
+        Ic = C._I(np.zeros_like(nyc) - 0.25 * d_, nyc, np.sqrt(1 - nyc * nyc) + 0.15, spec=0.12)
+        C.pieza(ceja, C.color(np.clip((Ic - 0.35) * 1.5 + 0.45, 0, 1), ROCA, dither=0.35))
+        borde = ceja & ~ndimage.binary_erosion(ceja)
+        arriba = borde & (ndimage.shift(ceja.astype(float), (1, 0), order=0) == 0) & ~(ndimage.shift(ceja.astype(float), (-1, 0), order=0) == 0)
+        arriba2 = ceja & ndimage.shift(arriba.astype(float), (1, 0), order=0).astype(bool) & (C.xx * d_ < X(50) * d_)
+        C.rgb[arriba2] = rgb(ROCA[1])
+        surco = roca & ~ceja & ndimage.shift(arriba.astype(float), (-1, 0), order=0).astype(bool)
+        C.oscurece(surco, 0.72)                                                 # el surco donde la ceja sale de la frente
+        C.rgb[arriba] = rgb(ROCA[0])                                            # arista clara, a trozos
+        C.rgb[arriba & (((C.xx.astype(int) * 7) % 11) < 2)] = rgb(ROCA[2])
+        abajo = borde & (ndimage.shift(ceja.astype(float), (-1, 0), order=0) == 0)
+        C.rgb[abajo] = rgb(ROCA[9])                                             # canto de abajo, en sombra
+        for x, y in [(X(42), 48), (X(52), 49.5), (X(37), 50)]: C.px([(x, y)], ROCA[7])   # poros
+    # boca: grieta gruñona con las comisuras caídas; labio de roca arriba que echa sombra al hueco y labio
+    # de abajo con la arista al sol
+    hueco_pts = [(49.5, 79.2), (54, 75.2), (60, 73.2), (66, 72.8), (72, 73.6), (77.5, 76.4), (80, 79.6),
+                 (75.5, 77.6), (70, 76.2), (64, 76.4), (58, 77.2), (53, 78.6)]
+    hueco = C.poly(curva(hueco_pts, n=6))
+    lab_sup = C.poly(curva([(47, 78.6), (53, 72.4), (60, 70.2), (67, 69.6), (74, 70.8), (80, 74.4), (82.5, 79.4),
+                            (77.5, 75.4), (71, 73), (64, 72.6), (57, 73.6), (52, 76)], n=6)) & ~hueco
+    lab_inf = C.poly(curva([(50, 80.4), (55, 78.4), (60, 77.4), (66, 76.8), (72, 77.4), (79, 80.8),
+                            (74, 82), (67, 81.4), (60, 81.6), (54, 82.2)], n=6)) & ~hueco
+    for lab, n0 in ((lab_sup, -0.7), (lab_inf, -0.35)):
+        tl = np.clip((C.yy - (75.5 if lab is lab_sup else 79.3)) / 2.6, -1, 1)
+        Il = C._I(np.zeros_like(tl) - 0.2, tl + n0 * 0.3, np.sqrt(np.clip(1 - tl * tl, 0, 1)) + 0.25, spec=0.1)
+        C.pieza(lab, C.color(np.clip(Il * 0.9, 0, 1), ROCA, dither=0.3))
+    # el hueco: negro al fondo, con el labio de arriba echándole sombra y algo de luz rebotada abajo
+    C.pieza(hueco, plano_color(C, "#3a3228"))
+    C.rgb[hueco & (ndimage.shift(hueco.astype(float), (1, 0), order=0) > 0) & (ndimage.shift(hueco.astype(float), (-1, 0), order=0) > 0)] = rgb("#14100c")
+    C.rgb[hueco & (ndimage.shift(hueco.astype(float), (1, 0), order=0) == 0)] = rgb("#0c0806")
+    sup_ar = lab_sup & (ndimage.shift(lab_sup.astype(float) + hueco, (1, 0), order=0) == 0)
+    C.rgb[sup_ar & (C.xx < 72)] = rgb(ROCA[1]); C.rgb[sup_ar & (C.xx >= 72)] = rgb(ROCA[4])
+    inf_ar = lab_inf & ndimage.binary_dilation(hueco)
+    C.rgb[inf_ar & (C.xx < 70)] = rgb(ROCA[0]); C.rgb[inf_ar & (C.xx >= 70)] = rgb(ROCA[3])
+    inf_ab = lab_inf & (ndimage.shift(lab_inf.astype(float), (-1, 0), order=0) == 0)
+    C.rgb[inf_ab] = rgb(ROCA[8])
+    C.oscurece(ndimage.binary_dilation(lab_inf, iterations=1) & ~lab_inf & ~hueco & roca & (C.yy > 80), 0.72)
+    for pts in [[(80.5, 79.5), (84, 82), (85, 85)], [(49.5, 79.5), (46, 82)]]:            # la grieta sigue por las comisuras
+        C.trazo(pts, ROCA[9], solo=roca); C.trazo([(x - 1, y) for x, y in pts], ROCA[2], solo=roca)
     # musgo arriba: mata con hebras, y una ramita
     for k in range(30):
         x = 44 + rnd.uniform(0, 38); y = 28 + abs(x - 62) * 0.18 + rnd.uniform(-1, 2)
@@ -208,9 +258,27 @@ def piedrecita():
         x = 46 + rnd.uniform(0, 34); y = 30 + abs(x - 62) * 0.2
         mechon(C, x, y, math.pi / 2 + rnd.uniform(-0.4, 0.4), rnd.uniform(3, 8), 1.4, MUSGO, MUSGO[6])
     C.trazo([(64, 24), (66, 16), (63, 12)], MADERA[4]); C.px([(66, 16), (68, 14)], MUSGO[1])
-    # guijarros a los pies
-    for x, y, r in [(4, 92, 3), (122, 91, 3.4), (14, 94, 2), (112, 94, 2.2)]:
-        C.pieza(C.elipse(x, y, r * 1.3, r), C.color(C.I_esfera(x - 1, y - 1, r * 1.3, r, spec=0.3), ROCA, dither=0.1), perfil=ROCA[9])
+    # gravilla suelta, sin simetría: un guijarro medio enterrado contra el pie y dos chinitas apartadas
+    for x, y, r in [(25, 91.6, 3.2), (101, 92.4, 2.0), (123, 92.6, 1.5)]:
+        g = C.elipse(x, y, r * 1.35, r) & (C.yy < y + r * 0.45)
+        C.pieza(g, C.color(C.I_esfera(x - 0.8, y - 0.8, r * 1.35, r, spec=0.25), ROCA, dither=0.1), perfil=ROCA[9])
+    # sombra de contacto en el suelo: densa bajo la roca y deshecha hacia los lados
+    fin = C.final
+
+    def final(sombras=True):
+        img = fin(sombras)
+        bay = BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4]
+        d = np.sqrt(((C.xx - 66) / 62) ** 2 + ((C.yy - 92) / 3.6) ** 2)
+        dens = np.clip(1.25 - d * 1.1, 0, 1) ** 1.1
+        for x, y, r in [(25, 91.6, 3.2), (101, 92.4, 2.0), (123, 92.6, 1.5)]:
+            dd = np.sqrt(((C.xx - x - 1) / (r * 1.6)) ** 2 + ((C.yy - y - 1.2) / 1.2) ** 2)
+            dens = np.maximum(dens, np.clip(1.15 - dd, 0, 1) * 0.85)
+        on = bay < dens
+        a = np.where(dens > 0.6, 170, np.where(dens > 0.3, 120, 80)) * on
+        h = (img[..., 3] == 0) & (a > 0)
+        img[h, :3] = INK; img[h, 3] = a[h].astype(np.uint8)
+        return img
+    C.final = final
     return C
 
 
