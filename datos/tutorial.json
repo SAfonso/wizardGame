@@ -24,11 +24,11 @@
   "monstruos": [
     {
       "id": "TUT1",
-      "n": "Pompón volador",
+      "n": "Trasgo del molinillo",
       "alt": "Alto",
-      "look": "Bolita de pelo rosa con dos alitas de mariposa, revoloteando muy por encima de tu cabeza",
-      "say": "¡Bzz, bzz! Desde aquí te veo la coronilla. ¿A que no llegas hasta las nubes?",
-      "fallo": "«¡Ji, ji! Eso me ha pasado muy por debajo de las alas.»"
+      "look": "Trasgo gris y pequeño, con sonrisa de pillo, que vuela sobre tu cabeza con un gorro de molinillo de hojas que gira y las piernas colgando",
+      "say": "¡Je, je! Desde aquí veo los tejados de la plaza… ¡y tu coronilla!",
+      "fallo": "«¡Ji, ji! Eso me ha pasado por debajo de los pies. ¡Ni me ha rozado las suelas!»"
     },
     {
       "id": "TUT2",
@@ -43,7 +43,7 @@
       "n": "Topito dormilón",
       "alt": "Bajo",
       "look": "Topito pequeño con gorro de dormir que asoma la cabeza de un agujero en el suelo",
-      "say": "¡Psst! Estoy entre la hierba, a ras de tus zapatos. ¿A que no me encuentras?",
+      "say": "¡Psst! Estoy entre los adoquines, a ras de tus zapatos. ¿A que no me encuentras?",
       "fallo": "«¡Fiu! Eso me ha pasado por encima del gorro.»"
     }
   ],
