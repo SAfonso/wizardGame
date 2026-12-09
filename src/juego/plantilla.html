@@ -328,18 +328,94 @@ function plat(g,cx,cy,rx,ry){ // plataforma ovalada, como en los combates de los
   g.fillStyle="#17121f"; for(let x=-rx;x<=rx;x++){const h=Math.round(ry*Math.sqrt(1-(x/rx)**2)); g.fillRect(cx+x,cy+h,1,1); g.fillRect(cx+x,cy-h,1,1)}
 }
 // Fondos por fase (assets/sprites/hd/fondos/F1…F4.png, ya con las dos plataformas): 1–10 la pradera, 11–25 el bosque
-// viejo, 26–55 el paso helado, 56 en adelante las ruinas. El tutorial va en la pradera. Al cambiar, funde del uno al otro.
+// viejo, 26–55 el paso helado, 56 en adelante las ruinas. El tutorial va en la plaza (F0). Al cambiar, funde del uno al otro.
 const faseDe = n => n <= 10 ? 1 : n <= 25 ? 2 : n <= 55 ? 3 : 4;
 const FIN_FASE = {10: 1, 25: 2, 55: 3};          // villano que cierra cada fase → fase superada (cartel)
 let fondo = {n: 1, prev: null, t: 0};
 function ponFondo(n, funde = false){ if (fondo.n !== n) fondo = {n, prev: funde && !QUIETO ? fondo.n : null, t: performance.now()}; }
 const numV = () => tut ? 0 : (V[st.i].num || st.i + 1);
+// Animación de los fondos según assets/sprites/hd/fondos/anim.json (el artista; la clave «como» explica cada parte y la
+// clase Sim de src/arte/fondos_anim.py es la referencia): capas que se mecen, recortes animados, pulsos de luz, sprites
+// fijos y partículas. Se pinta a tamaño real (320×288, coordenadas del PNG) en un lienzo aparte, a ~25 fps, y el bucle
+// de siempre lo copia de una vez. Se para con la pestaña oculta y con la rueda abierta (la tapa). Con
+// prefers-reduced-motion, o con #dev en la dirección (las pruebas, para que las capturas sean deterministas), el fondo
+// queda quieto; window.__animFondo(true/false) la enciende o la apaga.
+const FA = __FONDOS_ANIM__;
+const faImg = {}; for (const k in FA.imgs){ const im = new Image(); im.src = FA.imgs[k]; faImg[k] = im; }
+let animFondo = !QUIETO && !location.hash.startsWith("#dev");
+const FCV = document.createElement("canvas"); FCV.width = 320; FCV.height = 288;
+const fg = FCV.getContext("2d"); fg.imageSmoothingEnabled = false;
+let fsim = null, fCoste = {ms: 0, n: 0};
+const fsem = {s: 12345}, frnd = () => (fsem.s = (fsem.s * 16807) % 2147483647) / 2147483647, fu = (a, b) => a + (b - a) * frnd();
+function faNace(p, edad){
+  const z = p.zona, vida = fu(p.vida[0], p.vida[1]);
+  return {x: z[0] + frnd() * z[2], y: z[1] + frnd() * z[3], vx: p.vel[0] + fu(-1, 1) * p.vel_azar[0], vy: p.vel[1] + fu(-1, 1) * p.vel_azar[1],
+    vida, edad: edad ? frnd() * vida : 0, f0: p.primer_fotograma === 0 ? 0 : Math.floor(frnd() * p.fotogramas), fase: frnd()};
+}
+function faSim(n){                                   // estado de la animación de un fondo: arranca ya poblado
+  const d = FA.datos["F" + n]; if (!d) return null;
+  fsem.s = 12345 + n;
+  return {n, d, t0: performance.now(), t: 0, ult: -1, parts: d.particulas.map(p => Array.from({length: p.cantidad}, () => faNace(p, true)))};
+}
+const listo = im => im && im.complete && im.naturalWidth > 0;
+function faFot(im, w, h, i, x, y){ fg.drawImage(im, i * w, 0, w, h, x, y, w, h); }
+function pintaAnim(S, dt){
+  const c0 = performance.now(), d = S.d, t = S.t, g = fg, B = imgs["F" + S.n];
+  g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, 320, 288);
+  if (listo(B)) g.drawImage(B, 0, 0);
+  for (const rc of d.recortes){ const im = faImg[rc.archivo]; if (!listo(im)) continue;
+    const u = t / rc.seg, i = Math.floor(u) % rc.fotogramas;
+    faFot(im, rc.w, rc.h, i, rc.x, rc.y);
+    if (rc.modo === "fundido"){ g.globalAlpha = u - Math.floor(u); faFot(im, rc.w, rc.h, (i + 1) % rc.fotogramas, rc.x, rc.y); g.globalAlpha = 1; } }
+  for (const c of d.capas){ const im = faImg[c.archivo]; if (!listo(im)) continue;
+    const s = Math.sin(2 * Math.PI * (t / c.periodo + c.desfase)); g.drawImage(im, Math.round(c.amplitud[0] * s), Math.round(c.amplitud[1] * s)); }
+  g.globalCompositeOperation = "lighter";
+  for (const pu of d.pulsos){ const im = faImg[pu.sprite]; if (!listo(im)) continue;
+    g.globalAlpha = pu.alfa[0] + (pu.alfa[1] - pu.alfa[0]) * (0.5 + 0.5 * Math.sin(2 * Math.PI * (t / pu.periodo + pu.desfase)));
+    g.drawImage(im, pu.x - (im.width >> 1), pu.y - (im.height >> 1)); }
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  for (const fj of d.fijos){ const im = faImg[fj.sprite]; if (!listo(im)) continue;
+    const sq = fj.secuencia, i = sq[Math.floor(t / fj.seg) % sq.length]; if (i < 0) continue;
+    let x = fj.x, y = fj.y;
+    if (fj.deriva){ const a = 2 * Math.PI * t / fj.deriva.periodo; x += fj.deriva.radio[0] * Math.sin(a); y += fj.deriva.radio[1] * Math.sin(2 * a); }
+    x = Math.round(x); y = Math.round(y);
+    if (fj.espejo){ g.save(); g.translate(x + fj.w, y); g.scale(-1, 1); faFot(im, fj.w, fj.h, i, 0, 0); g.restore(); }
+    else faFot(im, fj.w, fj.h, i, x, y); }
+  const [ex, ey, erx, ery] = FA.datos.evita_villano, em = Math.max(erx, ery) / 12;
+  d.particulas.forEach((p, k) => { const im = faImg[p.sprite], L = S.parts[k];
+    for (let j = 0; j < L.length; j++){ let q = L[j];
+      q.edad += dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      if (q.edad > q.vida || !(q.y > -20 && q.y < 308 && q.x > -20 && q.x < 340)) q = L[j] = faNace(p, false);
+      if (!listo(im)) continue;
+      let al = p.alfa * Math.min(1, q.edad / p.fundido, (q.vida - q.edad) / p.fundido), x = q.x;
+      if (p.vaiven) x += p.vaiven[0] * Math.sin(2 * Math.PI * (t / p.vaiven[1] + q.fase));
+      if (p.evita) al *= Math.min(1, Math.max(0, (Math.hypot((x - ex) / erx, (q.y - ey) / ery) - 1) * em));
+      if (al <= 0.02) continue;
+      g.globalAlpha = Math.min(1, al);
+      faFot(im, p.w, p.h, (q.f0 + Math.floor(q.edad / p.seg)) % p.fotogramas, Math.round(x - p.w / 2), Math.round(q.y - p.h / 2)); } });
+  g.globalAlpha = 1;
+  fCoste.ms += performance.now() - c0; fCoste.n++;
+}
+function fondoVivo(n){                               // el lienzo del fondo animado, al día; null si va quieto
+  if (!animFondo || !FA.datos["F" + n] || !listo(imgs["F" + n])) return null;
+  if (!fsim || fsim.n !== n) fsim = faSim(n);
+  const ahora = performance.now();
+  const parado = document.hidden || $("wheelBox").classList.contains("on");
+  if (fsim.ult < 0 || (!parado && ahora - fsim.ult >= 40)){
+    const dt = fsim.ult < 0 ? 0 : Math.min(0.1, (ahora - fsim.ult) / 1000);
+    fsim.t += dt; fsim.ult = ahora; pintaAnim(fsim, dt);
+  } else if (parado) fsim.ult = ahora;               // al volver, sigue sin dar un salto
+  return FCV;
+}
+window.__animFondo = on => { animFondo = !!on && !QUIETO; fsim = null; return animFondo; };
+window.__fondoCoste = () => ({ms: fCoste.n ? fCoste.ms / fCoste.n : 0, n: fCoste.n});
 function pintaFondo(g){
   const F = imgs["F" + fondo.n];
   if (!F?.complete) return false;
-  const k = fondo.prev ? Math.min(1, (performance.now() - fondo.t) / 800) : 1;
+  const k = fondo.prev != null ? Math.min(1, (performance.now() - fondo.t) / 800) : 1;
   if (k < 1 && imgs["F" + fondo.prev]?.complete) dib(g, imgs["F" + fondo.prev], 0, 0); else fondo.prev = null;
-  g.globalAlpha = k; dib(g, F, 0, 0); g.globalAlpha = 1;
+  const vivo = fondoVivo(fondo.n);
+  g.globalAlpha = k; if (vivo) g.drawImage(vivo, 0, 0, 160, 144); else dib(g, F, 0, 0); g.globalAlpha = 1;
   return true;
 }
 function draw(){
@@ -387,11 +463,14 @@ function tinte(im, color){            // silueta de un color, para el destello d
   tintes.set(k, c); return c;
 }
 const escalas = new Map();
+// Sprites con un segundo fotograma (k_b): el Trasgo del molinillo alterna TUT1 y TUT1_b a 8 fps para que gire la hélice.
+// Con prefers-reduced-motion, quieto en el primero.
+function imgV(id){ const b = imgs[id + "_b"]; return !QUIETO && b?.complete && Math.floor(performance.now() / 125) % 2 ? b : imgs[id]; }
 function vImg(){                      // el sprite del villano, estirado si la mutación lo deforma, o convertido en otro material
   if (an.mut) return an.mut;
-  const im = imgs[v().id], k = Math.round(an.esc * 20) / 20;
+  const im = imgV(v().id), k = Math.round(an.esc * 20) / 20;
   if (k === 1 || !im.complete) return im;
-  const key = v().id + "@" + k; if (escalas.has(key)) return escalas.get(key);
+  const key = (im === imgs[v().id] ? v().id : v().id + "_b") + "@" + k; if (escalas.has(key)) return escalas.get(key);
   const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
   c.hd = im.hd; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); c.dataset.k = key;
   escalas.set(key, c); return c;
@@ -1006,7 +1085,7 @@ async function tutorial(){
   modo = "tut"; enCurso = false; aJuego(); $("caseEl").classList.add("enTut", "sinVillano", "sinDlg");
   tut = {m: null, k: -1, baston: false, caido: null, vacio: true, entra: null, tiempo: false, resuelve: null};
   an.mdx = an.mdy = an.vdx = an.vdy = 0; an.esc = 1; an.mut = null; st.gone = false; ocupado = false;
-  ponFondo(1); banner(""); $("lblTxt").textContent = "Tutorial"; $("nVill").textContent = ""; $("goBtn").textContent = "Preparar ataque"; $("goBtn").onclick = openWheel;
+  ponFondo(imgs.F0 ? 0 : 1); banner(""); $("lblTxt").textContent = "Tutorial"; $("nVill").textContent = ""; $("goBtn").textContent = "Preparar ataque"; $("goBtn").onclick = openWheel;
   draw(); scrollTo({top: 0});
   await wait(400); if (!sigue()) return;
   await hadaDice(P.hola); if (!sigue()) return;
@@ -1146,7 +1225,7 @@ function quitaCartel(){ cartelFin?.(); }
 window.__cartel = n => cartelFase(n);
 window.__textos = () => TT;
 window.__fondo = n => ponFondo(n);                  // para las pruebas
-window.__tut = () => tut && {k: tut.k, id: tut.m?.id, alt: tut.m?.alt, baston: tut.baston, caido: !!tut.caido};
+window.__tut = () => tut && {k: tut.k, id: tut.m?.id, alt: tut.m?.alt, pos: tut.m?.pos, img: tut.m && vImg() === imgs[tut.m.id + "_b"] ? "b" : "a", baston: tut.baston, caido: !!tut.caido};
 window.__estado = () => ({modo, num: numV(), fondo: fondo.n, cartel: $("cartel").classList.contains("on"), hada: $("hada").classList.contains("on") ? $("hada").querySelector(".hadaTxt").textContent : null});
 
 // ---------- interfaz
@@ -1157,7 +1236,7 @@ function show(){
   quitaCartel(); hadaCalla(); $("cogerBtn").classList.remove("on");
   $("caseEl").classList.remove("enTut", "sinVillano", "sinDlg"); $("lblTxt").textContent = "Villano";
   const vi = v(); st.gone=false; an.esc = 1; an.mut = null;
-  ponFondo(faseDe(numV()));
+  ponFondo(faseDe(numV()), fondo.n === 0);          // al salir de la plaza del tutorial, funde a la pradera
   $("nVill").textContent = vi.num || st.i+1; $("score").textContent = st.score; $("best").textContent = best;
   $("vName").textContent = vi.n; $("vLook").textContent = vi.look; $("vSay").textContent = "«" + vi.say + "»";
   $("tip").textContent = vi.tip || (st.i===0 ? "Mira al villano y lee lo que dice. Cuando sepas su debilidad, pulsa Preparar ataque." : "");

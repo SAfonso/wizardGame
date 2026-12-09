@@ -23,11 +23,23 @@ for k, f in fuentes.items():
     if rutas.sprite_hd(k).exists(): d[k] = b64(rutas.sprite_hd(k)); hd.append(k)
     else: d[k] = b64(rutas.sprite_1x(f))
 # tutorial, fondos e interfaz: todo opcional; si falta un dibujo, el juego pone un marcador
-for k in ["BASTON", "TUT1", "TUT2", "TUT3", "MAGO_SIN_BASTON"]:
+for k in ["BASTON", "TUT1", "TUT1_b", "TUT2", "TUT3", "MAGO_SIN_BASTON"]:
     if rutas.sprite_hd(k).exists(): d[k] = b64(rutas.sprite_hd(k)); hd.append(k)
-for n in range(1, 5):
+for n in range(0, 5):                                    # F0 la plaza (solo el tutorial), F1–F4 las fases
     f = rutas.SPRITES_HD / "fondos" / f"F{n}.png"
     if f.exists(): d[f"F{n}"] = b64(f); hd.append(f"F{n}")
+# animación de los fondos (assets/sprites/hd/fondos/anim.json, del artista): el JSON sin «como» y las imágenes que usa
+FONDOS = rutas.SPRITES_HD / "fondos"
+FA = {"datos": {}, "imgs": {}}
+if (FONDOS / "anim.json").exists():
+    FA["datos"] = {k: x for k, x in json.loads((FONDOS / "anim.json").read_text()).items() if k != "como"}
+    for k, x in FA["datos"].items():
+        if not k.startswith("F"): continue
+        for parte in x.values():
+            for e in parte:
+                r = e.get("archivo") or e.get("sprite")
+                if r and r not in FA["imgs"] and (FONDOS / r).exists(): FA["imgs"][r] = b64(FONDOS / r)
+s = s.replace("__FONDOS_ANIM__", json.dumps(FA))
 UI = {}
 for k in ["portada", "boton", "boton_pulsado", "cartel_papel", "cartel_rollo", "cartel_sello", "cartel_cintas", "cartel_chispas", "cartel_fase", "ico_jugar", "ico_tutorial"]:
     f = rutas.RAIZ / "assets" / "ui" / f"{k}.png"
@@ -38,4 +50,4 @@ s = s.replace("__TUTORIAL__", json.dumps(json.loads(tut.read_text()), ensure_asc
 rutas.BUILD.mkdir(exist_ok=True)
 (rutas.BUILD / "index.html").write_text(s.replace("__UI__", json.dumps(UI)).replace("__IMGS__", json.dumps(d)).replace("__HDK__", json.dumps(hd)))
 shutil.copy(rutas.FX_JS, rutas.BUILD / "pfx.js")
-print(f"build/index.html montado; a doble resolución: {len(hd)} imágenes; interfaz: {len(UI)} piezas; tutorial: {'datos/tutorial.json' if tut.exists() else 'marcadores'}")
+print(f"build/index.html montado; a doble resolución: {len(hd)} imágenes; interfaz: {len(UI)} piezas; tutorial: {'datos/tutorial.json' if tut.exists() else 'marcadores'}; fondos animados: {len([k for k in FA['datos'] if k.startswith('F')])}")

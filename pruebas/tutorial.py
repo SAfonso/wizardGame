@@ -1,6 +1,7 @@
 # Recorre la portada y el tutorial entero como un jugador nuevo: Jugar → hola → cae el bastón → Coger → rueda → los tres
 # monstruos (con un fallo en el primero y con el haz explicado la primera vez) → fin → villano 1 con el consejo de los
 # elementos. Después comprueba que, con el tutorial ya visto, Jugar va directo al villano 1 y el consejo no se repite.
+# Comprueba también que el tutorial va en la plaza (F0) y que el Trasgo del molinillo vuela y mueve la hélice.
 # Saca la tira de los pasos en build/revision/tutorial.png.
 import rutas
 import asyncio, json
@@ -68,6 +69,13 @@ async def main():
         for k, m in enumerate(M):
             await espera(pg, f"window.__tut() && window.__tut().k === {k} && document.getElementById('vName').textContent !== ''", que=f"aparece el monstruo {k + 1}")
             comprueba(await pg.evaluate("window.__tut().alt") == m["alt"], f"monstruo {k + 1} ({m['n']}) se vence {m['alt']}")
+            if k == 0:
+                comprueba(await pg.evaluate("window.__estado().fondo") == 0, "el tutorial va en la plaza (F0)")
+                comprueba(await pg.evaluate("window.__tut().pos") == "A", f"{m['n']} vuela (pos A)")
+                vistos = set()
+                for _ in range(12):
+                    vistos.add(await pg.evaluate("window.__tut().img")); await pg.wait_for_timeout(60)
+                comprueba(vistos == {"a", "b"}, f"{m['n']}: alterna TUT1 y TUT1_b (hélice) ({sorted(vistos)})")
             if k == 0:
                 await hada_dice(pg, "lee", P); await foto(pg, "lee: la pista del monstruo"); await toca_hada(pg)
             await hada_dice(pg, f"m{k + 1}", P)
