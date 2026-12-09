@@ -1,0 +1,50 @@
+# Cómo se dibuja un villano
+
+La escena es de 320×288 y los villanos miden unos 128 px (el doble de la rejilla lógica de 160×144 en la que se mueve el juego). El modelo aprobado es el cíclope ([`img/referencia_ciclope.png`](img/referencia_ciclope.png)): **cualquier parte que se vea lleva el mismo trabajo que la más cuidada.**
+
+## Las siete reglas
+
+1. **Detalle parejo.** Boca, orejas, manos, pies, cinturón y accesorios tienen el mismo nivel que el ojo. Nada se resuelve con una línea o un palo.
+2. **Piezas integradas, no capas.** La tinta (`#17121f`) solo rodea la silueta completa. Donde una pieza tapa a otra, la de atrás recibe sombra de contacto (abajo a la derecha) y la de delante un perfil en su tono más oscuro. Patas, brazos y cuellos nacen tapados por el cuerpo; un brazo o una pierna es una sola pieza, sin juntas de muñeco. Lo que sale de dentro (paja, pelo, humo) se pinta **antes** que lo que lo contiene, para que asome por la abertura.
+3. **Volumen por forma real.** Cilindros para tubos, patas y palos; esferas para remaches, ojos y rodillas; masas redondeadas que se solapan para músculos, mejillas y mandíbula, insinuadas sobre el volumen del conjunto para que no parezcan globos. **Contornos curvos** (spline `curva`), nunca polígonos de lados rectos con sombreado plano, salvo en objetos que de verdad son rectos, y aun así con bordes gastados.
+4. **Lo que se agarra, se agarra.** Primero la palma, luego el objeto por delante y los dedos cerrados por encima, con nudillos.
+5. **Ojos que se leen.** Cuenca en sombra, globo o lente, iris con degradado y pupila, un brillo y párpados con grosor.
+6. **Texturas propias de cada material.** Pelaje y pelo en mechones con luz y sombra; metal con brillo especular y luz rebotada; roca porosa con aristas claras; cuero con costuras; madera con veta y nudos; tela que cuelga con pliegues; fuego en lenguas curvas con el núcleo caliente abajo y que ilumina lo que tiene cerca.
+7. **Siempre la misma luz.** Arriba a la izquierda, rampas de 6 a 10 tonos con cambio de matiz y un tramado suave. Nada de estilo cartoon: proporciones creíbles, sin ojitos ni naricitas.
+
+**Variantes de familia:** el mismo dibujo con otro material conserva su forma y su material base; cambia el matiz de sombras y reflejos y se le añaden encima los detalles del nuevo material (escarcha, cristales, baba, grietas de brasa). Nunca se recolorea el sprite entero.
+
+## Lista de comprobación del revisor
+
+Se responde mirando la imagen ampliada, sin leer el código. Cada «no» es un fallo que hay que corregir.
+
+- [ ] ¿Todas las partes visibles tienen el mismo nivel de detalle que la mejor? (mira boca, orejas, manos, pies, accesorios, bordes de objetos)
+- [ ] ¿Ninguna pieza parece pegada encima? (cabezas que son una bola sobre el cuello, mangas que son óvalos, paja o pelo puestos por encima en vez de salir de dentro)
+- [ ] ¿No hay bordes rectos que deberían ser curvos o gastados? (llamas, telas, cabezas, rocas, ladrillos, losas)
+- [ ] ¿Brazos, patas y cuellos nacen del cuerpo, tapados por él, con sombra de contacto?
+- [ ] ¿Lo que se sujeta está agarrado de verdad?
+- [ ] ¿Los ojos se leen como ojos?
+- [ ] ¿Cada material tiene su textura y la luz viene siempre de arriba a la izquierda?
+- [ ] ¿Se lee el material y la postura que piden su solución? (sus pistas visuales siguen ahí)
+- [ ] ¿Es reconocible como el mismo villano que antes? (no se cambia el diseño sin que lo pida Sergio)
+
+## Fallos que ya ha señalado Sergio
+
+- Llamas hechas con triángulos de lados rectos (diablillo).
+- Cara triangular donde antes era redonda; no cambiar rasgos que ya le gustaban.
+- Chimenea, losa y bordillo demasiado cuadrados.
+- Mangas que son óvalos con la paja encima; cabeza que es un círculo apoyado (espantapájaros).
+- Cuerpos y mangas con polígonos rectos (Señora de la Niebla).
+- Patas, cabeza y remaches superpuestos; boca del cañón como un círculo de Paint; ojos que no se entienden (primera versión del cañón y la tortuga).
+- Cinturón que era un palo; boca, orejas, manos y pies con menos detalle que el ojo (primera versión del cíclope).
+- El sombrero del mago de espaldas no lleva la hebilla a la vista: la hebilla va delante.
+- Recolorear una variante entera (cañón violeta, cañón verde) queda feo.
+
+## Herramientas
+
+Todo está en `src/arte/` y en la cabecera de `src/personajes/hd/villanos_hd.py`:
+
+- `Comp` (en `hd2.py`): lienzo por piezas. `pieza(máscara, color, perfil)` pinta encima de lo anterior; `final()` añade sombras de contacto, perfiles interiores y la tinta de la silueta.
+- Máscaras: `elipse`, `poly`, `capsula`; `curva(puntos)` convierte unos pocos puntos de control en un contorno suave.
+- Sombreado: `I_esfera`, `I_cil`, `I_cil_h`, `I_cil_v`, `I_borde`, `union_I` (masas que se solapan), `tela` (pliegues), y `color(I, rampa)` con tramado.
+- Detalles: `mechon`, `dedos`, `ojo`, `lengua` (fuego), `grietas_ardientes`, `hoja`.

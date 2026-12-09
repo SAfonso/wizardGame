@@ -1,0 +1,87 @@
+# Tareas
+
+Una línea por sprite. Estados: `pendiente` → `en curso` → `en revisión de Sergio` → `aprobado` (solo lo cambia Sergio). Si el revisor no lo aprueba en 3 vueltas: `necesita a Sergio`. Las devoluciones de Sergio se copian tal cual.
+
+## Prioridad
+
+1. **T01 Diablillo**: Sergio lo devolvió: la chimenea, la losa y el bordillo son demasiado cuadrados. Bordes gastados, desconchones, losa con canto irregular.
+2. Pasar por el revisor los del tutorial hechos en la primera tanda (T03, T04, T05, T07, T08, T10, T12) antes de enseñárselos otra vez a Sergio.
+3. Seguir por la lección de tipos (26–30) y luego del 13 al 55.
+
+## Personajes
+
+| # | ID | Personaje | Estado |
+|---|----|-----------|--------|
+| — | MAGO | El mago (de espaldas) | en revisión de Sergio (2x, sin hebilla a la vista) |
+| 1 | T01 | Diablillo de la chimenea | devuelto — chimenea, losa y bordillo demasiado cuadrados |
+| 2 | T02 | Espantapájaros de paja | en revisión de Sergio (rehecho) |
+| 3 | T03 | Monstruo de hojarasca | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 4 | T04 | Juguete de cuerda | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 5 | T05 | Piedrecita gruñona | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 6 | T06 | Gota de gelatina | aprobado |
+| 7 | T07 | Cazo con patas | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 8 | T08 | Murciélago de escarcha | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 9 | J01 | Señora de la Niebla | en revisión de Sergio (rehecho) |
+| 10 | T10 | Raíz carnívora | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 11 | T11 | Bandido de niebla | en revisión de Sergio (rehecho) |
+| 12 | T12 | Escarabajo de hojalata | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 13 | B_POLILLA | Polilla de papel | pendiente |
+| 14 | B_SETA | Seta del bosque | pendiente |
+| 15 | B_CICLOPE | Cíclope pastor | aprobado |
+| 16 | B_ANGUILA | Anguila de tormenta | pendiente |
+| 17 | B_MEDUSA | Medusa flotante | pendiente |
+| 18 | B_TOPO | Topo autómata | pendiente |
+| 19 | V_MURC_BRASAS | Murciélago de brasas | pendiente |
+| 20 | V_CUBITO | Piedrecita helada | pendiente |
+| 21 | B_OJO | Ojo volador | pendiente |
+| 22 | V_ESC_CRISTAL | Escarabajo de cristal | pendiente |
+| 23 | V_LIMO | Limo de la ciénaga | pendiente |
+| 24 | B_GIGANTE | Gigante de piedra | pendiente |
+| 25 | V_CAZO_COBRE | Cazo de cobre | pendiente |
+| 26 | C26 | Ascua vigía | pendiente |
+| 27 | C27 | Enjambre de luciérnagas de chispa | pendiente |
+| 28 | C28 | Cañoncito de hierro | aprobado |
+| 29 | C29 | Caracol de escarcha | pendiente |
+| 30 | C30 | Sapo de roca | pendiente |
+| 31 | B_TORTUGA | Tortuga de brasas | aprobado |
+| 32 | B_NUBE | Nube de tormenta | pendiente |
+| 33 | B_TORRE | Hechicero de humo en su torre | pendiente |
+| 34 | V_AVISPAS | Enjambre de avispas mecánicas | pendiente |
+| 35 | B_CANGREJO | Cangrejo de roca | pendiente |
+| 36 | B_MIMO | Mimo de espejos | pendiente |
+| 37 | V_SAPO_GEL | Rey sapo baboso | pendiente |
+| 38 | V_CANON_HIELO | Cañoncito de hielo | pendiente |
+| 39 | V_VIGIA_GEL | Gota vigía | pendiente |
+| 40 | V_CARACOL_HOJ | Caracol de hojalata | pendiente |
+| 41 | V_MOSCAS | Enjambre de moscas de hollín | pendiente |
+| 42 | V_CICLOPE_HONDA | Cíclope hondero | pendiente |
+| 43 | V_SAPO_BRASAS | Sapo de brasas | pendiente |
+| 44 | V_SETAS | Corro de setas | pendiente |
+| 45 | V_VIGIA_PIEDRA | Piedra vigía | pendiente |
+| 46 | V_MURC_HOJALATA | Murciélago de hojalata | pendiente |
+| 47 | V_TROPA | Tropa de soldaditos de cuerda | pendiente |
+| 48 | V_ANGUILA_R | Anguila relámpago | pendiente |
+| 49 | V_ESC_HIELO | Escarabajo de escarcha | pendiente |
+| 50 | V_CANON_CRISTAL | Cañoncito de cristal | pendiente |
+| 51 | V_OJO_PRESUMIDO | Ojo presumido | pendiente |
+| 52 | V_TOPOS | Topos autómatas | pendiente |
+| 53 | B_HIDRA | Hidra de cristal | pendiente |
+| 54 | V_BANDIDO_ARENA | Bandido de arena | pendiente |
+| 55 | V_MEDUSA_CH | Medusa de chispas | pendiente |
+
+## Hadas (cinemáticas)
+
+| ID | Hada | Estado |
+|----|------|--------|
+| HADA_ELEMENTOS | El Hada de los Elementos | pendiente (sigue a la resolución antigua) |
+| HADA_AMOR | El Hado del Amor | pendiente (sigue a la resolución antigua) |
+| HADA_HELADA | El Hada Helada | pendiente (sigue a la resolución antigua) |
+| HADA_SABORES | El Hado de los Sabores | pendiente (sigue a la resolución antigua) |
+| HADA_SOMBRAS | El Hado Oscuro | pendiente (sigue a la resolución antigua) |
+| HADA_MANTIUM | El Hada Mantium | pendiente (sigue a la resolución antigua) |
+
+## Otras
+
+- Efectos que no admiten tamaño (chispas de impacto, salpicaduras, carga del bastón) se ven pequeños a 2x: ajustarlos uno a uno.
+- Fondo de la escena y bola de barro siguen a la resolución antigua.
+- Variantes de familia (`V_*`): rehacerlas a 2x a partir de su dibujo base, con matiz y detalles encima (ver `docs/estilo.md`).

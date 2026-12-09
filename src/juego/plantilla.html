@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mago · prototipo</title>
+<meta name="claude:search" content="Prototipo jugable de un juego de deducción en pixel art: un mago se enfrenta uno a uno a los villanos del tutorial y debe descubrir su debilidad por su aspecto y lo que dicen. Se juega con una rueda de anillos donde se elige altura, elemento y tipo de hechizo, y se mezclan elementos para descubrir hechizos nuevos, contra un haz de luz que marca el tiempo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Silkscreen&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un cartucho de juego de los de antes, sobrio y nocturno.
+   IDEA: la carcasa de una consola portátil: pantalla arriba, diálogo y un único botón debajo.
+   PICTURE: la escena pixel art (mago a la izquierda, villano a la derecha) ocupa la parte de arriba.
+   COLOUR and TYPE: noche morada de la paleta del juego, tinta #17121f, acento dorado de hada; Pixelify Sans y Silkscreen.
+   LAYOUT: una columna de 480px como máximo; en móvil, a lo ancho. */
+:root{color-scheme:dark;--bg:#0c0a18;--case:#1b1734;--panel:#241f44;--ink:#ecebf5;--dim:#a6a1c4;--gold:#ffd84a;--red:#ff5a50;--line:#17121f}
+:root[data-theme=light]{color-scheme:light;--bg:#d9d5ea}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Pixelify Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.case{max-width:480px;margin:0 auto;min-height:100dvh;background:var(--case);display:flex;flex-direction:column;border-inline:4px solid var(--line)}
+.top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font:12px/1 Silkscreen,monospace;color:var(--dim);gap:8px}
+.top b{color:var(--ink);font-weight:400}
+.screen{position:relative;border-block:4px solid var(--line);background:#07060d}
+.screen canvas{display:block;width:100%;aspect-ratio:160/144;image-rendering:pixelated}
+.banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--line);color:var(--gold);padding:6px 12px;font:13px/1.2 Silkscreen,monospace;white-space:nowrap;display:none}
+.banner.on{display:block}
+.cine{position:absolute;left:0;right:0;bottom:0;padding:18px 12px 10px;text-align:center;background:linear-gradient(transparent,rgba(7,6,13,.92) 30%);display:none}
+.cine.on{display:block;animation:sube .5s ease-out}
+@keyframes sube{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.cine p{margin:0}.cine1{font:12px Silkscreen,monospace;color:var(--gold)}.cine2{font-size:22px;font-weight:600;line-height:1.1;margin:2px 0 2px}.cine3{font-size:14px;color:var(--dim)}
+.cine button{margin-top:8px;padding:8px 18px;border:3px solid var(--line);background:var(--gold);color:var(--line);font-weight:600;min-height:44px}
+.verHadas{padding:0 16px 18px;font-size:13px;color:var(--dim);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.verHadas button{padding:6px 10px;border:2px solid var(--line);background:var(--panel);font-size:13px;min-height:36px}
+</style>
+<div class="case">
+  <div class="top"><span>Villano <b id="nVill">1</b></span><span>Puntos <b id="score">0</b></span><span>Récord <b id="best">0</b></span></div>
+  <div class="screen"><canvas id="cv" width="320" height="288"></canvas><div class="banner" id="banner"></div>
+    <div class="cine" id="cine"><p class="cine1">¡Nueva hada!</p><p class="cine2" id="cineNombre"></p><p class="cine3" id="cineTexto"></p><button id="cineBtn">Continuar</button></div></div>
+
+<style>
+.dlg{padding:14px 16px 6px;display:grid;gap:8px}
+.name{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.name h1{font-size:22px;line-height:1.05;margin:0;font-weight:600}
+.tries{display:flex;gap:6px}.tries i{width:12px;height:12px;background:var(--gold);border:2px solid var(--line)}.tries i.off{background:#3a3458}
+.say{background:var(--panel);border:3px solid var(--line);padding:12px 14px;font-size:17px;min-height:4.4em}
+.look{font-size:14px;color:var(--dim);margin:0}
+.msg{min-height:2.9em;font-size:15px;color:var(--gold);margin:0}
+.tip{font-size:14px;color:#9bdcff;margin:0}
+.go{margin:6px 16px 18px;padding:14px;font-size:19px;font-weight:600;background:var(--gold);color:var(--line);border:4px solid var(--line);box-shadow:0 5px 0 var(--line);min-height:56px}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 var(--line)}
+.go[disabled]{opacity:.4;cursor:default}
+.legend{padding:0 16px 18px;font-size:12px;color:var(--dim)}
+</style>
+  <div class="dlg">
+    <div class="name"><h1 id="vName">…</h1><div class="tries" id="tries" aria-label="intentos"></div></div>
+    <p class="look" id="vLook"></p>
+    <div class="say" id="vSay"></div>
+    <p class="tip" id="tip"></p>
+    <p class="msg" id="msg" aria-live="polite"></p>
+  </div>
+  <button class="go" id="goBtn">Preparar ataque</button>
+  <div class="verHadas">Ver al hada desbloqueada: <button data-h="0">El Hada de los Elementos</button><button data-h="1">El Hado del Amor</button><button data-h="2">El Hada Helada</button><button data-h="3">El Hado de los Sabores</button><button data-h="4">El Hado Oscuro</button><button data-h="5">El Hada Mantium</button></div>
+  <div class="verHadas">Modo desarrollador: empezar en <select id="devSel" style="font:inherit;padding:6px;border:2px solid var(--line);background:var(--panel);color:inherit;max-width:60vw"></select><button id="devGo">Empezar aquí</button></div>
+  <p class="legend">Prototipo: del villano 1 al 55, hasta el Hada Helada, en orden fijo (en el juego, fuera del tutorial y la lección de tipos, salen al azar). Pensar es libre; al abrir la rueda corre el haz de luz. Efectos de <a href="https://github.com/patch-gg/pixelfx" style="color:inherit">pixelfx</a> (licencia MIT), que adapta los de Sprite Fusion.</p>
+</div>
+
+<style>
+.wheelBox{position:fixed;inset:0;background:rgba(7,6,13,.82);display:none;place-items:center;z-index:5;padding:12px}
+.wheelBox.on{display:grid}
+.wheelIn{width:min(94vw,440px);display:grid;gap:10px;justify-items:center}
+#wheel{width:100%;aspect-ratio:1;touch-action:manipulation}
+#wheel text{font-family:Silkscreen,monospace;pointer-events:none}
+.seg{cursor:pointer;stroke:#17121f;stroke-width:2}
+.sel{font-size:16px;text-align:center;min-height:1.5em}
+.wbtns{display:flex;gap:10px}
+.wbtns button{padding:10px 18px;border:3px solid var(--line);background:var(--panel);min-height:48px}
+</style>
+<div class="wheelBox" id="wheelBox" role="dialog" aria-label="Rueda de hechizos">
+  <div class="wheelIn">
+    <svg id="wheel" viewBox="-200 -200 400 400"></svg>
+    <div class="sel" id="selTxt"></div>
+    <div class="wbtns"><button id="cancelBtn">Cerrar sin lanzar</button></div>
+  </div>
+</div>
+
+<script src="pfx.js"></script>
+<script>
+{
+const IMG = __IMGS__;
+const V = [
+ {id:"T01",n:"Diablillo de la chimenea",el:"Agua",dir:"—",alt:["Barro","Hielo"],ep:"Tormenta",say:"¡No me tires agua! ¡Agua no, que me apago!",look:"Diablillo de hollín y llamas que asoma por una chimenea",cura:"Fuego",pos:"M"},
+ {id:"T02",n:"Espantapájaros de paja",el:"Fuego",dir:"—",alt:["Lava","Rayo"],ep:"Ventisca",say:"Soy de paja seca y crujiente… ¡ni una chispa cerca de mí, eh!",look:"Paja y palos, sombrero de ala ancha",cura:"Agua",pos:"M"},
+ {id:"T03",n:"Monstruo de hojarasca",el:"Aire",dir:"—",alt:["Fuego","Lava"],ep:"Ventisca",say:"Que nadie abra la ventana, ¿eh? Me ha costado toda la tarde amontonarme.",look:"Montón de hojas secas con dos ojos y una boca que cruje",cura:"",pos:"B"},
+ {id:"T04",n:"Juguete de cuerda",el:"Barro",dir:"—",alt:["Arena","Agua"],ep:"Pantano",say:"¡Tic, tac! Mientras nadie me atasque los engranajes con agua y tierra…",look:"Soldadito de cuerda con la llave girando en la espalda",cura:"",pos:"M",tip:"Novedad: toca dos elementos seguidos para mezclarlos. Lo que descubras se queda en la rueda."},
+ {id:"T05",n:"Piedrecita gruñona",el:"Lava",dir:"—",alt:["Agua","Hielo"],ep:"Magma",say:"Soy dura como una roca. Solo el fuego que sale de la tierra podría fundirme.",look:"Roca pequeña con cejas enfadadas",cura:"Tierra",pos:"B"},
+ {id:"T06",n:"Gota de gelatina",el:"Hielo",dir:"—",alt:["Arena","Fuego"],ep:"Escarcha",say:"¡Soy blandita y me escurro! Con agua y viento frío me quedaría tiesa…",look:"Gelatina verde que tiembla",cura:"Agua",pos:"B"},
+ {id:"T07",n:"Cazo con patas",el:"Rayo",dir:"—",alt:["Lava","Agua"],ep:"Imán",say:"¡Soy de hierro! Cuando el fuego sube al cielo y truena, me escondo.",look:"Cazo de hierro con patitas y la tapa como sombrero",cura:"",pos:"M"},
+ {id:"T08",n:"Murciélago de escarcha",el:"Fuego",dir:"Alto",alt:["Lava","Vapor"],ep:"Géiser",say:"¡Desde aquí arriba no me alcanzas!",look:"Murciélago con alas de hielo, vuela",cura:"Hielo",pos:"A",tip:"Novedad: aparece el anillo de alturas, en el centro. Elige primero la altura y luego el elemento."},
+ {id:"J01",n:"Señora de la Niebla",el:"Aire",dir:"Alto",alt:["Hielo"],ep:"Ventisca",say:"En mi niebla todos se pierden. Ningún viento ha llegado nunca hasta mi corona.",look:"Dama gigante de niebla con corona de humo. Primer jefe",cura:"Vapor",pos:"J"},
+ {id:"T10",n:"Raíz carnívora",el:"Fuego",dir:"Bajo",alt:["Lava","Rayo"],ep:"Ventisca",say:"Te espero aquí abajo, bien enterradita.",look:"Planta con dientes que asoma del suelo",cura:"Agua",pos:"B"},
+ {id:"T11",n:"Bandido de niebla",el:"Aire",dir:"Medio",alt:["Hielo"],ep:"Ventisca",say:"Tu bolsa o tu vida. Y mírame a la cara, que estoy aquí delante.",look:"Capa y sombrero sobre un cuerpo de niebla",cura:"Vapor",pos:"M"},
+ {id:"T12",n:"Escarabajo de hojalata",el:"Rayo",dir:"Bajo",alt:["Lava","Agua"],ep:"Imán",say:"Clic, clac, por el suelo voy, brillando como una olla.",look:"Escarabajo de hojalata que corretea",cura:"",pos:"B"},
+ // tramo Aprender, 13-25 (en el juego, al azar; aquí en orden). El 24 es el jefe del Hado del Amor
+ {"id": "B_POLILLA", "num": 13, "n": "Polilla de papel", "el": "Aire", "dir": "Alto", "alt": ["Fuego", "Lava"], "ep": "Ventisca", "say": "Vivo entre libros viejos, revoloteando. Lo único que temo es una buena corriente.", "look": "Polilla con alas de páginas arrancadas de un libro, revoloteando por encima de ti", "cura": "", "pos": "A", "tip": "Desde aquí, el tramo «Aprender»: en el juego salen al azar; en el prototipo van en orden."},
+ {"id": "B_SETA", "num": 14, "n": "Seta del bosque", "el": "Fuego", "dir": "Bajo", "alt": ["Lava", "Rayo"], "ep": "Ventisca", "say": "Crezco a ras de suelo, donde nadie mira. Con un poco de lluvia, me pongo más grande.", "look": "Una seta grande que asoma del suelo, con ojos bajo el sombrero", "cura": "Agua", "pos": "B"},
+ {"id": "B_CICLOPE", "num": 15, "n": "Cíclope pastor", "el": "Arena", "dir": "Medio", "alt": ["Barro", "Vapor"], "ep": "Siroco", "say": "Con este ojo veo cada oveja del valle. ¿Quién va a pillarme por sorpresa?", "look": "Pastor robusto de un solo ojo enorme, con su cayado", "cura": "", "pos": "M"},
+ {"id": "B_ANGUILA", "num": 16, "n": "Anguila de tormenta", "el": "Tierra", "dir": "Medio", "alt": ["Barro", "Arena"], "ep": "Obsidiana", "say": "¡Bzzt! Mientras no me toque nada que venga de la tierra, sigo cargadita.", "look": "Anguila azul con rayas que chisporrotean, flotando a tu altura", "cura": "Rayo", "pos": "M"},
+ {"id": "B_MEDUSA", "num": 17, "n": "Medusa flotante", "el": "Hielo", "dir": "Alto", "alt": ["Arena", "Fuego"], "ep": "Escarcha", "say": "Floto, floto… Soy blandita y fresquita, pero no tanto como para quedarme tiesa.", "look": "Medusa de gelatina violeta que flota por encima de ti", "cura": "Agua", "pos": "A"},
+ {"id": "B_TOPO", "num": 18, "n": "Topo autómata", "el": "Barro", "dir": "Bajo", "alt": ["Arena", "Agua"], "ep": "Pantano", "say": "Cavo, cavo, nunca paro. Mis engranajes, siempre limpios… de momento.", "look": "Topo de latón con taladro y engranajes, que asoma de un montón de tierra", "cura": "", "pos": "B"},
+ {"id": "V_MURC_BRASAS", "num": 19, "n": "Murciélago de brasas", "el": "Agua", "dir": "Alto", "alt": ["Barro", "Hielo"], "ep": "Aguacero", "say": "¡Desde aquí arriba lo quemo todo! Ojalá no llueva esta noche.", "look": "Murciélago con alas de ascuas que vuela soltando chispas", "cura": "Fuego", "pos": "A"},
+ {"id": "V_CUBITO", "num": 20, "n": "Piedrecita helada", "el": "Fuego", "dir": "Bajo", "alt": ["Lava", "Vapor"], "ep": "Magma", "say": "Grrr. Aquí abajo, fresquito, nadie me molesta.", "look": "Piedrecita cubierta de hielo y escarcha, con cara de pocos amigos, en el suelo", "cura": "Hielo", "pos": "B"},
+ {"id": "B_OJO", "num": 21, "n": "Ojo volador", "el": "Arena", "dir": "Alto", "alt": ["Barro", "Vapor"], "ep": "Siroco", "say": "Te veo. Te veo. Nunca parpadeo, nunca.", "look": "Un ojo enorme con alas de murciélago que te vigila desde arriba", "cura": "", "pos": "A"},
+ {"id": "V_ESC_CRISTAL", "num": 22, "n": "Escarabajo de cristal", "el": "Vapor", "dir": "Bajo", "alt": ["Tierra"], "ep": "Géiser", "say": "Mira qué transparente soy. Lo que no soporto es que me empañen.", "look": "Escarabajo con el caparazón lleno de cristales violeta, que corretea por el suelo", "cura": "", "pos": "B"},
+ {"id": "V_LIMO", "num": 23, "n": "Limo de la ciénaga", "el": "Hielo", "dir": "Bajo", "alt": ["Arena", "Fuego"], "ep": "Escarcha", "say": "Blop. Me escurro por el suelo y me cuelo por cualquier rendija.", "look": "Gelatina turbia del pantano, con ramitas y barro dentro", "cura": "Agua", "pos": "B"},
+ {"id": "B_GIGANTE", "num": 24, "n": "Gigante de piedra", "el": "Lava", "dir": "Alto", "alt": ["Agua", "Hielo"], "ep": "Magma", "say": "¿Quién anda ahí abajo? A mí no me rasca nada… salvo lo que arde en las entrañas de la tierra.", "look": "Gigante de bloques de piedra con la cabeza entre las nubes. Jefe del Hado del Amor", "cura": "Tierra", "pos": "J"},
+ {"id": "V_CAZO_COBRE", "num": 25, "n": "Cazo de cobre", "el": "Rayo", "dir": "Medio", "alt": ["Lava", "Agua"], "ep": "Imán", "say": "Qué bien brillo, ¿eh? Cuando hay tormenta, me escondo debajo de la mesa.", "look": "Cazo de cobre con patitas y verdín en las juntas", "cura": "", "pos": "M"},
+ // lección de tipos: del 26 al 30, en orden fijo, un tipo de hechizo cada uno
+ {id:"C26",num:26,n:"Ascua vigía",el:"Agua",dir:"Medio",tipo:"Disparo",alt:["Barro","Hielo"],ep:"Aguacero",say:"Yo me quedo aquí al fondo, bien lejos de ti. No sé lanzar nada… pero ¿para qué iba a acercarme?",look:"Una ascua grande con ojos, quieta al fondo, a lo lejos",cura:"Fuego",pos:"M",tip:"Novedad: el anillo de tipos, por fuera. Elige altura, elemento y tipo: al tocar el tipo, el hechizo sale. Disparo: para los que se quedan lejos y no te atacan desde allí."},
+ {id:"C27",num:27,n:"Enjambre de luciérnagas de chispa",el:"Tierra",dir:"Alto",tipo:"Explosión",alt:["Barro"],ep:"Imán",say:"¡Bzzt! ¡Bzzt! Ninguna va sola: si te metes con una, te metes con todas.",look:"Una nube de bichitos que chisporrotean en azul y vuelan todos juntos",cura:"Rayo",pos:"A",tip:"Explosión: para los que son muchos y van juntos."},
+ {id:"C28",num:28,n:"Cañoncito de hierro",el:"Rayo",dir:"Medio",tipo:"Escudo",alt:["Lava","Agua"],ep:"Imán",say:"¡Pum! ¡Pum! Tengo balas de sobra para ti. Lo único que me da miedo son las tormentas.",look:"Un cañón de hierro con patas cortas, de pie frente a ti, cargado hasta la boca",cura:"",pos:"M",tip:"Escudo: para los que te lanzan proyectiles. Se los devuelves."},
+ {id:"C29",num:29,n:"Caracol de escarcha",el:"Fuego",dir:"Bajo",tipo:"Golpe",alt:["Lava","Vapor"],ep:"Magma",say:"Me meto en mi concha y aquí no entra nadie. Yo voy por el suelo, despacito.",look:"Caracol de hielo con una concha gruesa y helada, pegado al suelo",cura:"Hielo",pos:"B",tip:"Golpe: rompe caparazones, conchas y costras."},
+ {id:"C30",num:30,n:"Sapo de roca",el:"Lava",dir:"Medio",tipo:"Mutación",alt:["Agua","Hielo"],ep:"Magma",say:"¡Croac! ¡Mírame bien! ¿Has visto alguna vez una roca tan redonda, tan grande y tan perfecta?",look:"Un sapo de piedra muy hinchado, de pie, que no para de presumir",cura:"Tierra",pos:"M",tip:"Mutación: para los que presumen de su tamaño o de su forma. Lo transforma."},
+ // tramo Combinar, 31-55 (en el juego, al azar). El 53 es el jefe del Hada Helada
+ {"id": "B_TORTUGA", "num": 31, "n": "Tortuga de brasas", "el": "Agua", "dir": "Bajo", "tipo": "Golpe", "alt": ["Barro", "Hielo"], "ep": "Aguacero", "say": "Me arrastro despacito y calentita. Mi caparazón no lo atraviesa nadie.", "look": "Tortuga con una concha de roca negra agrietada de brasas, a ras de suelo", "cura": "Fuego", "pos": "B", "tip": "Desde aquí, el tramo «Combinar»: cuentan las tres piezas."},
+ {"id": "B_NUBE", "num": 32, "n": "Nube de tormenta", "el": "Tierra", "dir": "Alto", "tipo": "Escudo", "alt": ["Barro", "Arena"], "ep": "Obsidiana", "say": "¡Toma, y toma, y toma! ¿Te gustan mis rayos? Tengo muchos más.", "look": "Nube negra con ojos de relámpago que lanza rayos desde arriba", "cura": "Rayo", "pos": "A"},
+ {"id": "B_TORRE", "num": 33, "n": "Hechicero de humo en su torre", "el": "Aire", "dir": "Alto", "tipo": "Disparo", "alt": ["Hielo"], "ep": "Ventisca", "say": "Desde aquí no me alcanzas. Y yo de hechizos a distancia no sé nada, así que aquí me quedo.", "look": "Un hechicero de humo asomado a lo alto de una torre lejana", "cura": "Vapor", "pos": "M"},
+ {"id": "V_AVISPAS", "num": 34, "n": "Enjambre de avispas mecánicas", "el": "Barro", "dir": "Alto", "tipo": "Explosión", "alt": ["Arena", "Agua"], "ep": "Pantano", "say": "¡Bzzz! ¡Somos legión! Y nuestros engranajes giran como la seda.", "look": "Avispas de latón con engranajes, volando en grupo", "cura": "", "pos": "A"},
+ {"id": "B_CANGREJO", "num": 35, "n": "Cangrejo de roca", "el": "Lava", "dir": "Bajo", "tipo": "Golpe", "alt": ["Agua", "Hielo"], "ep": "Magma", "say": "Clac, clac. Acércate, que mi caparazón no lo rompe ni el mar.", "look": "Cangrejo con caparazón de piedra y percebes, pegado al suelo", "cura": "Tierra", "pos": "B"},
+ {"id": "B_MIMO", "num": 36, "n": "Mimo de espejos", "el": "Vapor", "dir": "Medio", "tipo": "Mutación", "alt": ["Tierra"], "ep": "Géiser", "say": "Mírame bien: soy la figura más perfecta que has visto. Puedo ser cualquiera… incluso tú.", "look": "Mimo hecho de trozos de espejo, posando sin parar", "cura": "", "pos": "M"},
+ {"id": "V_SAPO_GEL", "num": 37, "n": "Rey sapo baboso", "el": "Hielo", "dir": "Medio", "tipo": "Mutación", "alt": ["Arena", "Fuego"], "ep": "Escarcha", "say": "¡Croac! ¡Soy el más grande y el más bonito del pantano! Y esta baba tan fresquita me sienta de maravilla.", "look": "Sapo con corona, chorreando baba verde, muy hinchado", "cura": "Agua", "pos": "M"},
+ {"id": "V_CANON_HIELO", "num": 38, "n": "Cañoncito de hielo", "el": "Fuego", "dir": "Medio", "tipo": "Escudo", "alt": ["Lava", "Vapor"], "ep": "Magma", "say": "¡Pum! ¡Bolazo de nieve! Tengo munición para todo el invierno.", "look": "Cañón con patas cubierto de escarcha, que dispara bolas de nieve", "cura": "Hielo", "pos": "M"},
+ {"id": "V_VIGIA_GEL", "num": 39, "n": "Gota vigía", "el": "Hielo", "dir": "Medio", "tipo": "Disparo", "alt": ["Arena", "Fuego"], "ep": "Escarcha", "say": "Yo te miro desde aquí, que de lejos se tiembla más tranquilo.", "look": "Gota de gelatina verde quieta al fondo, sobre una loma", "cura": "Agua", "pos": "M"},
+ {"id": "V_CARACOL_HOJ", "num": 40, "n": "Caracol de hojalata", "el": "Rayo", "dir": "Bajo", "tipo": "Golpe", "alt": ["Lava", "Agua"], "ep": "Imán", "say": "Dentro de mi concha no me alcanza nadie. Bueno… salvo los días de tormenta.", "look": "Caracol con una concha de hojalata remachada, pegado al suelo", "cura": "", "pos": "B"},
+ {"id": "V_MOSCAS", "num": 41, "n": "Enjambre de moscas de hollín", "el": "Aire", "dir": "Alto", "tipo": "Explosión", "alt": ["Hielo"], "ep": "Ventisca", "say": "Bzzz… Somos muchas y vamos juntas. Ni se te ocurra abrir la ventana.", "look": "Nube de moscas de hollín que vuelan todas juntas", "cura": "Vapor", "pos": "A"},
+ {"id": "V_CICLOPE_HONDA", "num": 42, "n": "Cíclope hondero", "el": "Arena", "dir": "Medio", "tipo": "Escudo", "alt": ["Barro", "Vapor"], "ep": "Siroco", "say": "¡Fiu, fiu! Con este ojo no fallo ni una pedrada.", "look": "Pastor de un solo ojo que gira una honda cargada de piedras", "cura": "", "pos": "M"},
+ {"id": "V_SAPO_BRASAS", "num": 43, "n": "Sapo de brasas", "el": "Agua", "dir": "Medio", "tipo": "Mutación", "alt": ["Barro", "Hielo"], "ep": "Aguacero", "say": "¡Croac! ¡Mira qué buche tan grande y tan rojo! Soy el sapo más bonito del volcán.", "look": "Sapo de carbón con grietas de fuego y el buche al rojo", "cura": "Fuego", "pos": "M"},
+ {"id": "V_SETAS", "num": 44, "n": "Corro de setas", "el": "Fuego", "dir": "Bajo", "tipo": "Explosión", "alt": ["Lava", "Rayo"], "ep": "Ventisca", "say": "Donde sale una, salimos todas. Somos familia.", "look": "Tres setas que asoman juntas del suelo", "cura": "Agua", "pos": "B"},
+ {"id": "V_VIGIA_PIEDRA", "num": 45, "n": "Piedra vigía", "el": "Lava", "dir": "Medio", "tipo": "Disparo", "alt": ["Agua", "Hielo"], "ep": "Magma", "say": "Llevo mil años aquí, mirando de lejos. No pienso moverme ni para tirarte nada.", "look": "Una roca con ojos, quieta al fondo sobre una loma", "cura": "Tierra", "pos": "M"},
+ {"id": "V_MURC_HOJALATA", "num": 46, "n": "Murciélago de hojalata", "el": "Rayo", "dir": "Alto", "tipo": "Escudo", "alt": ["Lava", "Agua"], "ep": "Imán", "say": "¡Clinc, clinc! ¡Toma tuerca! Y otra, y otra.", "look": "Murciélago de hojalata que te tira tuercas desde arriba", "cura": "", "pos": "A"},
+ {"id": "V_TROPA", "num": 47, "n": "Tropa de soldaditos de cuerda", "el": "Barro", "dir": "Medio", "tipo": "Explosión", "alt": ["Arena", "Agua"], "ep": "Pantano", "say": "¡Un, dos! ¡Un, dos! Ninguno se queda atrás. Tic, tac.", "look": "Tres soldaditos de cuerda marchando juntos", "cura": "", "pos": "M"},
+ {"id": "V_ANGUILA_R", "num": 48, "n": "Anguila relámpago", "el": "Tierra", "dir": "Medio", "tipo": "Mutación", "alt": ["Barro", "Arena"], "ep": "Obsidiana", "say": "¿Has visto alguna vez una anguila tan larga y tan brillante? ¡Bzzt! Soy perfecta.", "look": "Anguila de luz azul y blanca, estirada y presumida", "cura": "Rayo", "pos": "M"},
+ {"id": "V_ESC_HIELO", "num": 49, "n": "Escarabajo de escarcha", "el": "Fuego", "dir": "Bajo", "tipo": "Golpe", "alt": ["Lava", "Vapor"], "ep": "Magma", "say": "Mi caparazón es duro y frío como el invierno.", "look": "Escarabajo con el caparazón cubierto de escarcha, que corretea por el suelo", "cura": "Hielo", "pos": "B"},
+ {"id": "V_CANON_CRISTAL", "num": 50, "n": "Cañoncito de cristal", "el": "Vapor", "dir": "Medio", "tipo": "Escudo", "alt": ["Tierra"], "ep": "Géiser", "say": "¡Pum! ¡Esquirlas para ti! Y mira qué cristales tan limpios me salen.", "look": "Cañón al que le brotan cristales violeta, que dispara esquirlas", "cura": "", "pos": "M"},
+ {"id": "V_OJO_PRESUMIDO", "num": 51, "n": "Ojo presumido", "el": "Arena", "dir": "Alto", "tipo": "Mutación", "alt": ["Barro", "Vapor"], "ep": "Siroco", "say": "¿Has visto pestañas más bonitas? Mírame bien, que yo te miro sin pestañear.", "look": "Ojo volador con pestañas largas que no para de presumir", "cura": "", "pos": "A"},
+ {"id": "V_TOPOS", "num": 52, "n": "Topos autómatas", "el": "Barro", "dir": "Bajo", "tipo": "Explosión", "alt": ["Arena", "Agua"], "ep": "Pantano", "say": "¡Cavamos en equipo! Clanc, clanc, los engranajes siempre a punto.", "look": "Tres topos de latón que salen juntos de la tierra", "cura": "", "pos": "B"},
+ {"id": "B_HIDRA", "num": 53, "n": "Hidra de cristal", "el": "Vapor", "dir": "Alto", "tipo": "Explosión", "alt": ["Tierra"], "ep": "Géiser", "say": "¡Córtame una cabeza y saldrán dos! Somos muchas, y todas igual de transparentes.", "look": "Hidra gigante de cristal con cuatro cabezas. Jefe del Hada Helada", "cura": "", "pos": "J"},
+ {"id": "V_BANDIDO_ARENA", "num": 54, "n": "Bandido de arena", "el": "Aguacero", "dir": "Medio", "tipo": "Escudo", "alt": ["Agua"], "ep": "Pantano", "say": "¡Arena a los ojos! El polvo del desierto no lo para nadie… salvo un buen chaparrón.", "look": "Bandido con poncho y cuerpo de arena que te tira puñados de polvo", "cura": "Arena", "pos": "M"},
+ {"id": "V_MEDUSA_CH", "num": 55, "n": "Medusa de chispas", "el": "Tierra", "dir": "Alto", "tipo": "Disparo", "alt": ["Barro", "Arena"], "ep": "Obsidiana", "say": "Floto aquí arriba, lejos y tranquilita. Yo no sé tirar rayos… solo los llevo puestos.", "look": "Medusa de electricidad que flota lejos, por encima de ti", "cura": "Rayo", "pos": "A"},
+];
+const RECIPES = {"Agua+Fuego":"Vapor","Fuego+Tierra":"Lava","Aire+Fuego":"Rayo","Agua+Tierra":"Barro","Agua+Aire":"Hielo","Aire+Tierra":"Arena",
+ "Arena+Fuego":"Cristal","Agua+Lava":"Obsidiana","Barro+Fuego":"Cerámica","Agua+Rayo":"Tormenta","Aire+Hielo":"Ventisca","Tierra+Vapor":"Géiser",
+ "Agua+Vapor":"Aguacero","Fuego+Lava":"Magma","Aire+Lava":"Ceniza","Rayo+Tierra":"Imán","Agua+Barro":"Pantano","Agua+Hielo":"Granizo",
+ "Hielo+Tierra":"Escarcha","Aire+Arena":"Siroco","Agua+Arena":"Arenas movedizas","Cristal+Rayo":"Luz"};
+const COL = {Fuego:"#f2701f",Agua:"#36a2e0",Tierra:"#8e6638",Aire:"#c8f0e8",Vapor:"#bcb8cc",Lava:"#cc3a1a",Rayo:"#ffd23c",Barro:"#6a421e",Hielo:"#58b4ec",Arena:"#dcc8a2",
+ Cristal:"#c684ff",Obsidiana:"#2c1a4a",Cerámica:"#b8705a",Tormenta:"#3f8cff",Ventisca:"#d8f4ff",Géiser:"#78ccf4",Aguacero:"#1c76bc",Magma:"#ff8c2a",Ceniza:"#5c5664",
+ Imán:"#9aa6ba",Pantano:"#3f6a2c",Granizo:"#d0d8e6",Escarcha:"#b4e4ff",Siroco:"#ffae35","Arenas movedizas":"#927a58",Luz:"#fff09a"};
+const SHORT = {"Arenas movedizas":"Movedizas",Obsidiana:"Obsidia.",Cerámica:"Cerámi."};
+const TIMES = [15,11,8];          // segundos del haz por intento
+const PTS = {perfecta:100,alternativa:40,epica:300,primera:50};
+const HADA_EN = {10: 0, 25: 1};   // índice del villano → hada que se desbloquea justo antes: tras el villano 10 y tras el 25. El Hada Helada, tras el 55
+const TIPOS = ["Disparo","Explosión","Escudo","Golpe","Mutación"];
+const COLT = {Disparo:"#4a5aa0",Explosión:"#a04050",Escudo:"#3a7a90",Golpe:"#8a6038",Mutación:"#4f8a4a"};
+
+const $ = id => document.getElementById(id);
+const cv = $("cv"), cx = cv.getContext("2d"); cx.imageSmoothingEnabled = false;
+const HDK = new Set(__HDK__);   // sprites dibujados a doble resolución (los demás, a la de antes, se ven al doble)
+const imgs = {}; for (const k in IMG){const im = new Image(); im.src = IMG[k]; im.onload = draw; im.hd = HDK.has(k); imgs[k] = im;}
+const den = im => im.hd ? 2 : 1;                         // píxeles del sprite por píxel lógico de la escena
+function dib(g, im, x, y){ g.drawImage(im, x, y, im.width / den(im), im.height / den(im)); }
+
+let st = {i:0, tries:0, score:0, ckI:0, ckScore:0, known:["Fuego","Agua","Tierra","Aire"], over:false, gone:false};
+let best = 0; try{best = +localStorage.getItem("mago-proto-best") || 0}catch(e){}
+const v = () => V[st.i];
+
+// ---------- escena
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const STARS = Array.from({length:40},()=>[Math.floor(rnd()*160),Math.floor(rnd()*54)]);
+function plat(g,cx,cy,rx,ry){ // plataforma ovalada, como en los combates de los Pokémon originales
+  for(let y=-ry;y<=ry;y++){const w=Math.round(rx*Math.sqrt(1-(y/ry)**2)); g.fillStyle=y<-ry/3?"#4a4470":y<ry/3?"#3a3458":"#2e2a40"; g.fillRect(cx-w,cy+y,w*2,1)}
+  g.fillStyle="#17121f"; for(let x=-rx;x<=rx;x++){const h=Math.round(ry*Math.sqrt(1-(x/rx)**2)); g.fillRect(cx+x,cy+h,1,1); g.fillRect(cx+x,cy-h,1,1)}
+}
+function draw(){
+  const g = cx; g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false; g.clearRect(0,0,160,144);
+  if (cine) return drawCine(g);
+  ["#07060d","#0c0a18","#131026","#1b1734"].forEach((c,k)=>{g.fillStyle=c; g.fillRect(0,k*16,160,16)});
+  g.fillStyle="#3a3458"; STARS.forEach(([x,y])=>g.fillRect(x,y,1,1));
+  g.fillStyle="#e8e4f8"; g.fillRect(22,12,9,9); g.fillStyle="#bcb8cc"; g.fillRect(28,12,3,9); g.fillRect(22,19,9,2);
+  g.fillStyle="#2f2956"; for(let x=0;x<160;x++){const h=7+Math.round(5*Math.sin(x/15)+2*Math.sin(x/6)); g.fillRect(x,64-h,1,h)}
+  g.fillStyle="#1c1a2a"; g.fillRect(0,64,160,80);
+  g.fillStyle="#24213a"; for(let y=68;y<144;y+=8) for(let x=(y*7)%13;x<160;x+=19) g.fillRect(x,y,3,1);
+  plat(g,116,86,36,8);                      // la del villano, al fondo a la derecha
+  plat(g,38,141,42,10);                     // la del mago, delante a la izquierda
+  const vi = v(), im0 = imgs[vi.id];
+  if (im0?.complete && !st.gone){
+    const im = vImg();
+    const bx = vBox();
+    g.save();
+    if (an.hunde) { g.beginPath(); g.rect(0, 0, 160, bx.y + bx.h); g.clip(); }     // se hunde en el suelo
+    dib(g, an.vFlash > 0 ? tinte(im, "#ffffff") : im, bx.x + Math.round(an.vdx), bx.y + Math.round(an.vdy));
+    g.restore();
+  }
+  if (an.bola && imgs.BOLA?.complete){                                       // bola de barro en vuelo con su rastro de goterones
+    an.rastro.forEach((p, k) => { if (k % 2 === 0){ g.fillStyle = k < 3 ? "#5e4026" : "#7e5a36"; g.fillRect(Math.round(p.x), Math.round(p.y) + 2, 2, 2); } });
+    g.drawImage(imgs.BOLA, Math.round(an.bola.x) - 6, Math.round(an.bola.y) - 6);
+  }
+  if (imgs.MAGO?.complete){
+    if (an.estela > 0){ g.globalAlpha = 0.3; dib(g, tinte(imgs.MAGO, "#9bdcff"), 12 + Math.round(an.ex || 0), 82 + Math.round(an.ey || 0)); g.globalAlpha = 1; }   // estela de la esquiva o del golpe
+    dib(g, an.mFlash > 0 ? tinte(imgs.MAGO, "#ff5a50") : imgs.MAGO, 12 + Math.round(an.mdx), 82 + Math.round(an.mdy));   // de espaldas y cortado por abajo
+  }
+}
+const tintes = new Map();
+function tinte(im, color){            // silueta de un color, para el destello de golpe
+  const k = (im.src ? im.src.slice(-40) : im.dataset.k) + color; if (tintes.has(k)) return tintes.get(k);
+  const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+  c.hd = im.hd; const g = c.getContext("2d"); g.drawImage(im, 0, 0); g.globalCompositeOperation = "source-atop"; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+  tintes.set(k, c); return c;
+}
+const escalas = new Map();
+function vImg(){                      // el sprite del villano, estirado si la mutación lo deforma, o convertido en otro material
+  if (an.mut) return an.mut;
+  const im = imgs[v().id], k = Math.round(an.esc * 20) / 20;
+  if (k === 1 || !im.complete) return im;
+  const key = v().id + "@" + k; if (escalas.has(key)) return escalas.get(key);
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+  c.hd = im.hd; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); c.dataset.k = key;
+  escalas.set(key, c); return c;
+}
+function vBox(){
+  const vi = v(), base = imgs[vi.id], im = vImg(), w = Math.round(im.width / den(im)), h = Math.round(im.height / den(im));
+  let y = 88 - h; if (vi.pos==="A") y = 14 + Math.round((base.height / den(base) - h) / 2);
+  return {x: Math.round(116 - w/2), y: Math.max(0, y), w, h};
+}
+
+// ---------- efectos (pixelfx, MIT; adapta los efectos de Sprite Fusion)
+const F = PFX, frame = F.createFrame(320, 288), ESC = 2;
+const an = {bola:null, rastro:[], vdx:0, vdy:0, mdx:0, mdy:0, vFlash:0, mFlash:0, shake:0, amp:0, estela:0, hunde:false, esc:1};
+let VIVOS = [], tPrev = performance.now();
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function lanza(nombre, o, vida){                       // pone un efecto en escena; vida = segundos antes de apagarlo
+  for (const k in o) if (o[k] === undefined) delete o[k];
+  for (const k of ["x","y","radius","height","length","reach","width"]) if (typeof o[k] === "number") o[k] *= ESC;   // la escena va a doble resolución
+  const fx = F.createFx(F.FX[nombre], o); const e = {fx, edad:0, vida, mov:null}; VIVOS.push(e); return e;
+}
+function mueve(e, de, a, seg, arco){ e.mov = {de, a, seg, t:0, arco}; }
+async function anima(campos, seg){                     // lleva varios desplazamientos a un valor, suave
+  const ini = {}; for (const k in campos) ini[k] = an[k];
+  const t0 = performance.now();
+  while (true){ const k = Math.min(1, (performance.now() - t0) / (seg * 1000)), e = 1 - (1 - k) * (1 - k);
+    for (const c in campos) an[c] = ini[c] + (campos[c] - ini[c]) * e; if (k >= 1) break; await wait(16); }
+}
+const actores = new Map();
+function actorDe(im){                                  // la silueta y los colores de un sprite, para los efectos que los usan
+  if (actores.has(im)) return actores.get(im);
+  const w = im.width, h = im.height, c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, w, h), px32 = new Uint32Array(d.data.buffer), mask = new Uint8Array(w * h), pixels = new Uint32Array(w * h);
+  for (let i = 0; i < w * h; i++) if (d.data[i * 4 + 3] > 0){ mask[i] = 1; pixels[i] = (px32[i] | 0xff000000) >>> 0; }
+  const a = {mask: {w, h, data: mask}, pixels, x: -Math.floor(w / 2), y: -h, w, h, k: 2, head: [0, -h], chest: [0, -Math.round(h * 0.55)]};
+  actores.set(im, a); return a;
+}
+const pieV = () => { const b = vBox(); return {x: Math.round(b.x + b.w / 2), y: b.y + b.h}; };
+function bucle(now){
+  const dt = Math.min(0.05, (now - tPrev) / 1000); tPrev = now;
+  for (const e of VIVOS){
+    try { e.fx.update(dt); } catch (err) { console.error(err); e.roto = true; continue; }
+    e.edad += dt;
+    if (e.mov){ e.mov.t = Math.min(1, e.mov.t + dt / e.mov.seg); const k = e.mov.t; e.fx.options.x = Math.round(ESC * (e.mov.de.x + (e.mov.a.x - e.mov.de.x) * k)); e.fx.options.y = Math.round(ESC * (e.mov.de.y + (e.mov.a.y - e.mov.de.y) * k - 4 * (e.mov.arco || 0) * k * (1 - k))); }
+    if (e.vida != null && e.edad > e.vida) e.fx.stop();
+  }
+  VIVOS = VIVOS.filter(e => !e.roto && !e.fx.done());
+  for (const k of ["vFlash","mFlash","shake","estela"]) an[k] = Math.max(0, an[k] - dt);
+  draw();
+  if (VIVOS.length){
+    const id = cx.getImageData(0, 0, 320, 288), fondo = new Uint32Array(id.data.buffer.slice(0));
+    F.clearFrame(frame); for (const e of VIVOS){ try { e.fx.draw(frame); } catch (err) { console.error(err); e.roto = true; } }
+    F.composite(frame, id.data, fondo); cx.putImageData(id, 0, 0);
+  }
+  if (cine?.vista) drawHada(cx);
+  const z = cv.clientWidth / 160, sx = an.shake > 0 ? Math.round((Math.random() * 2 - 1) * an.amp) : 0, sy = an.shake > 0 ? Math.round((Math.random() * 2 - 1) * an.amp) : 0;
+  cv.style.transform = `translate(${sx * z}px,${sy * z}px)`;
+  requestAnimationFrame(bucle);
+}
+requestAnimationFrame(bucle);
+async function tween(k, valores, seg){                 // mueve un desplazamiento por una lista de valores
+  for (const x of valores){ an[k] = x; await wait(seg * 1000 / valores.length); } an[k] = 0;
+}
+
+// paletas de oscuro a claro para recolorear los efectos
+const PAL = {
+  lava: ["#1a0806","#4a1210","#8a1f17","#c9281f","#f2561d","#ff8a2a","#ffc23d","#ffe26b","#fff3a6"],
+  aire: ["#0e1a1a","#1a3030","#2a4a48","#3e6a66","#5a8e88","#82b4ac","#b4dcd4","#e8fff8"],
+  vapor: ["#141221","#2a2838","#4a4858","#6e6c7c","#9a98a8","#c4c2d0","#e8e6f0","#ffffff"],
+  barro: ["#140c08","#2a1a10","#46301e","#5e4026","#7e5a36","#a07a4c","#c4a070","#e6cca0"],
+  arena: ["#1e1408","#3e2c14","#6a4e26","#927036","#b8944e","#d8b86c","#f0d896","#fff4cc"],
+  iman: ["#100e1a","#22203a","#3c3a5c","#5c5a80","#8482a8","#aeb0cc","#d6dae8","#ffffff"],
+  pantano: ["#0a0e06","#18200c","#2a3612","#3e4e1a","#56682a","#728640","#98a85c","#c4d08a"],
+  cristal: ["#140a26","#2b1252","#481c88","#6b2cc0","#9a48ec","#c684ff","#ecc8ff","#ffffff"],
+  obsidiana: ["#06040a","#100c18","#1c1628","#2a2238","#3c3250","#54486c","#7a6c94","#b0a4cc"],
+  ceramica: ["#1a0c08","#3a1c12","#5e2e1e","#84442c","#a85a3a","#c8764e","#e09a70","#f4c4a0"],
+  ceniza: ["#0c0b10","#1c1a22","#2e2c36","#44424e","#5e5c68","#7c7a86","#a2a0aa","#cccad2"],
+  agua: ["#06142a","#0c2a52","#14467e","#1e66a8","#3a8ad0","#64b0ec","#a0d8ff","#e4f6ff"],
+};
+const BASTON = {x:57, y:88};
+PAL.piedra = ["#120c0c","#251917","#3b2a24","#553d31","#715440","#8f6e52","#b8966e","#e6d0a8"];
+PAL.rayo = ["#0a0a26","#141a52","#1e3488","#2c5cc8","#4a90f0","#84c4ff","#c8ecff","#ffffff"];
+PAL.hielo = ["#151a3d","#212f6b","#2c58aa","#3a8bd8","#62c8f4","#a6ecff","#dcfbff","#ffffff"];
+// Cada elemento tiene un ataque por altura: alto cae del cielo, medio se lanza de frente, bajo sale del suelo.
+// m: proy (vuela del bastón, o del cielo con desde:"cielo"), chorro (sale del bastón apuntando), aqui (en el punto),
+//    pie (a los pies del villano), linea (recorre el suelo hasta él). fin: cómo cae el villano si aciertas.
+const HECHIZO = {
+  Fuego: {fin:"fuego",
+    Alto:  {m:"proy", fx:"fireball", o:{radius:4}, desde:"cielo", cuerpo:["burning", {}, 1.4]},
+    Medio: {m:"proy", fx:"fireball", o:{radius:4}, imp:["hitSpark", {}, 0.5]},
+    Bajo:  {m:"pie", fx:"flamePillar", o:{height:56}, vida:1.6}},
+  Agua: {fin:"agua",
+    Alto:  {m:"pie", fx:"stormCloud", o:{palette:PAL.agua}, vida:1.8},
+    Medio: {m:"chorro", fx:"waterJet", largo:"length", vida:0.9, imp:["splash", {}, 1.3]},
+    Bajo:  {m:"pie", fx:"waveCrash", vida:1.8}},
+  Tierra: {fin:"tierra",
+    Alto:  {m:"proy", fx:"iceLance", o:{length:22, palette:PAL.piedra}, desde:"cielo", imp:["hitSpark", {palette:PAL.piedra}, 0.5]},
+    Medio: {m:"proy", fx:"iceLance", o:{length:22, palette:PAL.piedra}, imp:["hitSpark", {palette:PAL.piedra}, 0.5]},
+    Bajo:  {m:"pie", fx:"earthSpike", o:{height:34}, vida:1.8}},
+  Aire: {fin:"aire",
+    Alto:  {m:"brisa", fx:"frostBreath", o:{palette:PAL.aire, power:0.8}, vida:1.1},
+    Medio: {m:"chorro", fx:"frostBreath", o:{palette:PAL.aire}, vida:1.0},
+    Bajo:  {m:"pie", fx:"tornado", o:{height:40, palette:PAL.aire}, vida:1.6}},
+  Rayo: {fin:"rayo",
+    Alto:  {m:"pie", fx:"lightningStrike", vida:1.5, cuerpo:["electrified", {}, 1.2, 350]},
+    Medio: {m:"chorro", fx:"arcaneBeam", o:{palette:PAL.rayo}, oy:34, vida:0.8, imp:["zapHit", {}, 0.9]},
+    Bajo:  {m:"pie", fx:"thunderclap", o:{reach:40}, actor:1, vida:1.6}},
+  Hielo: {fin:"hielo",
+    Alto:  {m:"proy", fx:"iceLance", o:{length:26}, desde:"cielo", cuerpo:["frozen", {}, 1.3]},
+    Medio: {m:"proy", fx:"iceLance", o:{length:26}, imp:["hitSpark", {palette:PAL.hielo}, 0.5]},
+    Bajo:  {m:"linea", fx:"iceSpikes", o:{height:30}, vida:2.0}},
+  Vapor: {fin:"vapor",
+    Alto:  {m:"chorro", fx:"fireBreath", o:{palette:PAL.vapor}, desde:"cielo", vida:1.0},
+    Medio: {m:"chorro", fx:"fireBreath", o:{palette:PAL.vapor}, vida:1.0},
+    Bajo:  {m:"pie", fx:"geyser", o:{height:50, palette:PAL.vapor}, vida:1.8}},
+  Lava: {fin:"fuego",
+    Alto:  {m:"proy", fx:"fireball", o:{radius:6, palette:PAL.lava}, desde:"cielo", cuerpo:["burning", {palette:PAL.lava}, 1.4]},
+    Medio: {m:"proy", fx:"fireball", o:{radius:5, palette:PAL.lava}, imp:["splash", {palette:PAL.lava}, 1.3]},
+    Bajo:  {m:"pie", fx:"geyser", o:{height:50, palette:PAL.lava}, vida:1.9}},
+  Barro: {fin:"barro",
+    Alto:  {m:"bola", arco:40, seg:0.7, cuerpo:["poisoned", {palette:PAL.barro}, 1.4]},
+    Medio: {m:"bola", arco:12, seg:0.5, cuerpo:["poisoned", {palette:PAL.barro}, 1.4]},
+    Bajo:  {m:"pie", fx:"toxicPuddle", o:{width:30, palette:PAL.barro}, vida:1.8}},
+  Arena: {fin:"barro",
+    Alto:  {m:"brisa", fx:"frostBreath", o:{palette:PAL.arena, power:0.8}, vida:1.1},
+    Medio: {m:"chorro", fx:"frostBreath", o:{palette:PAL.arena}, vida:1.0},
+    Bajo:  {m:"pie", fx:"poisonCloud", o:{palette:PAL.arena, spread:0.5}, vida:1.8}},
+  // combinaciones raras: un ataque propio, el mismo a cualquier altura
+  Cristal:   {fin:"cristal", todos:{m:"pie", fx:"iceCrystal", o:{height:28, palette:PAL.cristal}, vida:1.7}},
+  Obsidiana: {fin:"tierra", todos:{m:"pie", fx:"earthSpike", o:{height:40, palette:PAL.obsidiana}, vida:1.8}},
+  "Cerámica":{fin:"fuego", todos:{m:"proy", fx:"fireball", o:{radius:5, palette:PAL.ceramica}, imp:["hitSpark", {palette:PAL.ceramica}, 0.5]}},
+  Tormenta:  {fin:"rayo", todos:{m:"aqui", fx:"stormCloud", vida:1.8, extra:["lightningStrike", {}, 1.4, 500]}},
+  Ventisca:  {fin:"hielo", todos:{m:"pie", fx:"blizzardVortex", o:{height:52}, vida:1.8}},
+  "Géiser":  {fin:"agua", todos:{m:"pie", fx:"geyser", o:{height:60}, vida:1.9}},
+  Aguacero:  {fin:"agua", todos:{m:"pie", fx:"stormCloud", o:{palette:PAL.agua}, vida:1.8, extra:["splash", {}, 1.2, 600]}},
+  Magma:     {fin:"fuego", todos:{m:"pie", fx:"meteor", vida:2.2}},
+  Ceniza:    {fin:"vapor", todos:{m:"pie", fx:"smokeBomb", o:{palette:PAL.ceniza}, vida:1.8}},
+  "Imán":    {fin:"rayo", todos:{m:"misil", fx:"magicMissile", o:{palette:PAL.iman}, imp:["hitSpark", {palette:PAL.iman}, 0.6]}},
+  Pantano:   {fin:"barro", todos:{m:"pie", fx:"toxicPuddle", o:{width:30, palette:PAL.pantano}, vida:1.8, extra:["acidSplash", {palette:PAL.pantano}, 1.4, 200]}},
+  Granizo:   {fin:"hielo", todos:{m:"aqui", fx:"icicleFall", vida:1.8}},
+  Escarcha:  {fin:"hielo", todos:{m:"pie", fx:"frostNova", o:{reach:42}, actor:1, vida:1.9}},
+  Siroco:    {fin:"aire", todos:{m:"pie", fx:"tornado", o:{height:46, palette:PAL.arena}, vida:1.8}},
+  "Arenas movedizas": {fin:"barro", todos:{m:"pie", fx:"whirlpool", o:{palette:PAL.arena}, vida:1.8}},
+  Luz:       {fin:"luz", todos:{m:"pie", fx:"holyPillar", vida:2.0}},
+};
+function punto(dir){                                   // dónde golpea: arriba, en medio o abajo del villano
+  const b = vBox(), f = dir==="Alto" ? 0.22 : dir==="Bajo" ? 0.88 : 0.5;
+  return {x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h * f)};
+}
+function rampa(hex){                                  // de casi negro al color y a blanco, para la carga del bastón
+  const c = parseInt(hex.slice(1), 16), r = c >> 16, g = (c >> 8) & 255, b = c & 255, out = [];
+  for (let k = 0; k < 8; k++){
+    const t = k / 7, m = t < 0.7 ? t / 0.7 : 1, w = t < 0.7 ? 0 : (t - 0.7) / 0.3;
+    const f = x => Math.round((x * m * (1 - w) + 255 * w) * (0.15 + 0.85 * Math.max(m, w)));
+    out.push("#" + [f(r), f(g), f(b)].map(x => Math.min(255, x).toString(16).padStart(2, "0")).join(""));
+  }
+  return out;
+}
+// El tipo de hechizo decide la forma: disparo = el ataque del elemento tal cual; explosión = estalla en área al llegar;
+// golpe = el mago se acerca y golpea de cerca; escudo = para el proyectil del villano y se lo devuelve; mutación = lo transforma.
+async function animaHechizo(el, dir, tipo, acierta){
+  if (tipo === "Golpe") return animaGolpe(el, dir);
+  if (tipo === "Escudo") return animaEscudo(el, dir);
+  await animaElemento(el, dir, tipo === "Explosión" || tipo === "Mutación" ? 0.35 : 1);
+  const T = punto(dir), pal = rampa(COL[el] || "#c684ff");
+  if (tipo === "Explosión"){                            // estalla en área: un fogonazo y estallidos por todo el villano
+    const b = vBox(), c = {x: b.x + b.w / 2, y: b.y + b.h / 2};
+    lanza("sunburst", {x: c.x, y: c.y, palette: pal, light: 0.6}, 0.45);
+    lanza("collectBurst", {x: c.x, y: c.y + 30, palette: pal}, 1.0);
+    an.shake = 0.45; an.amp = 2; an.vFlash = 0.15;
+    const puntos = [[0.2, 0.3], [0.8, 0.25], [0.5, 0.55], [0.15, 0.8], [0.85, 0.75], [0.5, 0.15], [0.35, 0.9], [0.7, 0.5]];
+    for (const [fx_, fy_] of puntos){
+      lanza("hitSpark", {x: Math.round(b.x + b.w * fx_), y: Math.round(b.y + b.h * fy_), palette: pal, flip: fx_ > 0.5}, 0.45);
+      await wait(70);
+    }
+    await wait(700);
+  } else if (tipo === "Mutación"){                      // el villano brilla y se deforma
+    const b = vBox();
+    lanza("spellCharge", {x: b.x + b.w / 2, y: b.y + b.h, palette: pal}, 1.2);
+    for (const e of [1.18, 0.82, 1.12, 0.88, 1.06, 0.94, 1]){ an.esc = e; an.vFlash = 0.06; await wait(130); }
+    await wait(200);
+  }
+}
+async function animaGolpe(el, dir){                     // se lanza hacia el villano con el bastón cargado y golpea de cerca
+  const pal = rampa(COL[el] || "#c684ff"), b = vBox(), T = punto(dir);
+  lanza("spellCharge", {x:BASTON.x - 4, y:BASTON.y + 8, palette: pal}, 0.5);
+  await wait(420);
+  const dx = Math.min(70, b.x - BASTON.x + 4), dy = Math.max(-46, Math.min(0, T.y - BASTON.y));
+  an.estela = 0.6; an.ex = 0; an.ey = 0;
+  await anima({mdx: dx, mdy: dy}, 0.22);
+  const H = HECHIZO[el] || {}, h = H.todos || H[dir] || H.Medio || {}, imp = h.imp || ["hitSpark", {palette: pal}, 0.5];
+  lanza("sunburst", {x: T.x - 6, y: T.y, palette: pal, light: 0.5}, 0.3);       // fogonazo del impacto
+  lanza("hitSpark", {x: T.x - 4, y: T.y, palette: pal}, 0.5);
+  lanza("collectBurst", {x: T.x, y: T.y + 30, palette: pal}, 0.9);
+  lanza(imp[0], {x: T.x, y: T.y, ...imp[1]}, imp[2]);
+  if (h.cuerpo) lanza(h.cuerpo[0], {...pieV(), actor: actorDe(vImg()), ...h.cuerpo[1]}, Math.min(1, h.cuerpo[2]));
+  an.vFlash = 0.1; an.shake = 0.25; an.amp = 2;
+  tween("vdx", [3, 6, 5, 3, 1], 0.3);
+  await wait(550);
+  await anima({mdx: 0, mdy: 0}, 0.35); an.estela = 0;
+  await wait(500);
+}
+const VIOLETA = ["#0c0618","#1c0a30","#3a1870","#6b2cc0","#9a48ec","#c684ff","#ecc8ff","#ffffff"];
+function proyDe(el){                                   // el proyectil de cada elemento, para el rebote del escudo
+  const P = {Fuego:["fireball",{radius:4}], Lava:["fireball",{radius:5, palette:PAL.lava}], Magma:["fireball",{radius:6, palette:PAL.lava}],
+    "Cerámica":["fireball",{radius:5, palette:PAL.ceramica}], Tierra:["iceLance",{length:22, palette:PAL.piedra}], Hielo:["iceLance",{length:26}],
+    Obsidiana:["iceLance",{length:24, palette:PAL.obsidiana}], Escarcha:["iceLance",{length:24}], Granizo:["iceLance",{length:20}],
+    Cristal:["iceLance",{length:22, palette:PAL.cristal}], Agua:["fireball",{radius:4, palette:PAL.agua}], Rayo:["fireball",{radius:4, palette:PAL.rayo}],
+    Tormenta:["fireball",{radius:5, palette:PAL.rayo}], Aire:["fireball",{radius:4, palette:PAL.aire}], Vapor:["fireball",{radius:5, palette:PAL.vapor}],
+    Arena:["fireball",{radius:4, palette:PAL.arena}], Ceniza:["fireball",{radius:5, palette:PAL.ceniza}], "Imán":["fireball",{radius:4, palette:PAL.iman}],
+    Pantano:["fireball",{radius:5, palette:PAL.pantano}]};
+  return P[el] || ["fireball", {radius:4, palette: rampa(COL[el] || "#c684ff")}];
+}
+async function animaEscudo(el, dir){                    // el villano te ataca, el escudo para la bola, rebota y se convierte en tu elemento
+  const pal = rampa(COL[el] || "#c684ff"), b = vBox(), T = punto(dir), ang = (p, q) => Math.atan2(q.y - p.y, q.x - p.x);
+  const de = {x: b.x + 2, y: Math.round(b.y + b.h * 0.45)}, S = {x: 64, y: 102};
+  lanza("spellCharge", {x: de.x, y: de.y + 8, palette: VIOLETA}, 0.6);          // el villano carga su ataque
+  await tween("vdx", [1, 2, 3, 3], 0.45);
+  lanza("divineShield", {x: 46, y: 140, radius: 30, actor: actorDe(imgs.MAGO), palette: pal}, 2.0);
+  const bala = lanza("fireball", {x: de.x, y: de.y, angle: ang(de, S), radius: 5, palette: VIOLETA}, null);
+  tween("vdx", [-4, -2, 0], 0.2);
+  mueve(bala, de, S, 0.6, 2); await wait(600); bala.fx.stop();
+  lanza("hitSpark", {x: S.x, y: S.y, palette: pal, flip: true}, 0.5);           // choca contra el escudo
+  lanza("sunburst", {x: S.x, y: S.y, palette: pal, light: 0.4}, 0.3);
+  an.shake = 0.2; an.amp = 1; await wait(160);
+  const mid = {x: Math.round(S.x + (T.x - S.x) * 0.35), y: Math.round(S.y + (T.y - S.y) * 0.35)};
+  const rebote = lanza("fireball", {x: S.x, y: S.y, angle: ang(S, T), radius: 5, palette: VIOLETA}, null);
+  mueve(rebote, S, mid, 0.22); await wait(220); rebote.fx.stop();
+  lanza("collectBurst", {x: mid.x, y: mid.y + 30, palette: pal}, 0.9);         // se convierte en tu elemento
+  lanza("sunburst", {x: mid.x, y: mid.y, palette: pal, light: 0.5}, 0.35);
+  if (el === "Barro" || el === "Arenas movedizas"){                               // la bola de barro dibujada a mano
+    const t0 = performance.now(); an.rastro = [];
+    while (true){ const k = Math.min(1, (performance.now() - t0) / 350);
+      an.bola = {x: mid.x + (T.x - mid.x) * k, y: mid.y + (T.y - mid.y) * k}; an.rastro.push({...an.bola}); if (an.rastro.length > 6) an.rastro.shift();
+      if (k >= 1) break; await wait(16); }
+    an.bola = null; an.rastro = [];
+  } else {
+    const [fx, o] = proyDe(el), e = lanza(fx, {x: mid.x, y: mid.y, angle: ang(mid, T), ...o}, null);
+    mueve(e, mid, T, 0.35); await wait(350); e.fx.stop();
+  }
+  const H = HECHIZO[el] || {}, h = H.todos || H[dir] || H.Medio || {}, imp = h.imp || ["hitSpark", {palette: pal}, 0.5];
+  lanza(imp[0], {x: T.x, y: T.y, ...imp[1]}, imp[2]);
+  if (h.cuerpo) lanza(h.cuerpo[0], {...pieV(), actor: actorDe(vImg()), ...h.cuerpo[1]}, h.cuerpo[2]);
+  an.vFlash = 0.1; an.shake = 0.2; an.amp = 1;
+  await wait(900);
+}
+async function animaElemento(el, dir, cola = 1, sinCarga = false){
+  const H = HECHIZO[el] || HECHIZO.Fuego, h = H.todos || H[dir] || H.Medio;
+  const T = punto(dir), pie = pieV(), o = h.o || {};
+  const espera = ms => wait(ms * cola);                // la explosión y la mutación siguen enseguida, sin pausa final
+  if (!sinCarga){ lanza("spellCharge", {x:BASTON.x - 4, y:BASTON.y + 8, palette: rampa(COL[el] || "#c684ff")}, 0.5); await wait(450); }
+  const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+  if (h.m === "proy"){
+    const de = h.desde === "cielo" ? {x: T.x - 34, y: -8} : BASTON, seg = h.seg || 0.5;
+    const e = lanza(h.fx, {x:de.x, y:de.y, angle: h.arco ? 0 : ang(de, T), ...o}, null);
+    mueve(e, de, T, seg, h.arco); await wait(seg * 1000); e.fx.stop();
+    if (h.imp) lanza(h.imp[0], {x:T.x, y:T.y, ...h.imp[1]}, h.imp[2]);
+    if (h.cuerpo) lanza(h.cuerpo[0], {...pieV(), actor: actorDe(vImg()), ...h.cuerpo[1]}, h.cuerpo[2]);
+    await espera(900);
+  } else if (h.m === "chorro"){
+    const extra = h.largo ? {[h.largo]: Math.round(Math.hypot(T.x - BASTON.x, T.y - BASTON.y))} : {};
+    const de = h.desde === "cielo" ? {x: T.x - 50, y: T.y - 44} : BASTON;
+    const a = ang(de, T), dy = h.oy || 0;               // oy: el efecto dibuja el chorro por encima de su origen
+    lanza(h.fx, {x: Math.round(de.x - Math.sin(a) * dy), y: Math.round(de.y + Math.cos(a) * dy), angle:a, ...extra, ...o}, h.vida);
+    await wait(500);
+    if (h.imp) lanza(h.imp[0], {x:T.x, y:T.y, ...h.imp[1]}, h.imp[2]);
+    await espera(800);
+  } else if (h.m === "bola"){                          // bola de barro dibujada a mano, lanzada en arco
+    const t0 = performance.now(), seg = h.seg || 0.5; an.rastro = [];
+    while (true){
+      const k = Math.min(1, (performance.now() - t0) / (seg * 1000));
+      an.bola = {x: BASTON.x + (T.x - BASTON.x) * k, y: BASTON.y + (T.y - BASTON.y) * k - 4 * h.arco * k * (1 - k)};
+      an.rastro.push({...an.bola}); if (an.rastro.length > 6) an.rastro.shift();
+      if (k >= 1) break; await wait(16);
+    }
+    an.bola = null; an.rastro = [];
+    lanza("hitSpark", {x:T.x, y:T.y, palette:PAL.barro}, 0.5); an.shake = 0.12; an.amp = 1;
+    if (h.cuerpo) lanza(h.cuerpo[0], {...pieV(), actor: actorDe(vImg()), ...h.cuerpo[1]}, h.cuerpo[2]);
+    await espera(900);
+  } else if (h.m === "misil"){
+    lanza(h.fx, {x:BASTON.x - 2, y:BASTON.y + 26, height:26, reach:Math.round(Math.hypot(T.x - BASTON.x, T.y - BASTON.y)), angle:ang(BASTON, T), ...o}, null);
+    await wait(1250);
+    lanza(h.imp[0], {x:T.x, y:T.y, ...h.imp[1]}, h.imp[2]);
+    await espera(500);
+  } else if (h.m === "linea"){                        // recorre el suelo de izquierda a derecha hasta el villano
+    lanza(h.fx, {x: pie.x - 46, y: pie.y, reach: 70, ...o}, h.vida);
+    await espera(1300);
+  } else if (h.m === "brisa"){
+    const b = vBox(), y = Math.round(b.y + b.h * 0.25);
+    lanza(h.fx, {x: 176, y, flip: true, ...o}, h.vida);            // entra desde fuera de la pantalla: solo se ve la ráfaga
+    await espera(1300);
+  } else if (h.m === "pantalla"){                     // cruza toda la escena: ventisca, tormenta de arena, aguacero
+    lanza(h.fx, {x: 80, y: 140, ...o}, h.vida);
+    if (h.extra){ await wait(h.extra[3]); lanza(h.extra[0], {...pie, ...h.extra[1]}, h.extra[2]); }
+    await espera(1300);
+  } else {
+    const P_ = h.m === "pie" ? pie : T;
+    lanza(h.fx, {...P_, ...(h.actor ? {actor: actorDe(vImg())} : {}), ...o}, h.vida);
+    if (h.cuerpo){ await wait(h.cuerpo[3] || 0); lanza(h.cuerpo[0], {...pie, actor: actorDe(vImg()), ...h.cuerpo[1]}, h.cuerpo[2]); }
+    if (h.extra){ await wait(h.extra[3]); lanza(h.extra[0], {...P_, ...h.extra[1]}, h.extra[2]); }
+    await espera(1100);
+  }
+}
+// Mutación: el villano entero se convierte en el material de tu elemento y luego se deshace como ese material.
+const MATERIA = {
+  Fuego:  {pal:"ceniza", fin:"viento"},   Agua:  {pal:"agua", fin:"charco"},   Tierra: {pal:"piedra", fin:"rompe"},
+  Hielo:  {pal:"hielo", fin:"rompe"},     Lava:  {pal:"lava", fin:"charco"},   Rayo:   {pal:"rayo", fin:"chispa"},
+  Barro:  {pal:"barro", fin:"charco"},    Arena: {pal:"arena", fin:"cae"},     Aire:   {pal:"aire", fin:"viento"},
+  Vapor:  {pal:"vapor", fin:"viento"},    Cristal: {pal:"cristal", fin:"rompe"}, Obsidiana: {pal:"obsidiana", fin:"rompe"},
+  "Cerámica": {pal:"ceramica", fin:"rompe"}, Magma: {pal:"lava", fin:"charco"}, Pantano: {pal:"pantano", fin:"charco"},
+  Aguacero: {pal:"agua", fin:"charco"},  Ceniza: {pal:"ceniza", fin:"viento"}, Escarcha: {pal:"hielo", fin:"rompe"},
+  Granizo: {pal:"hielo", fin:"rompe"},   Ventisca: {pal:"hielo", fin:"rompe"}, Siroco: {pal:"arena", fin:"cae"},
+  "Arenas movedizas": {pal:"arena", fin:"charco"}, Tormenta: {pal:"rayo", fin:"chispa"}, "Imán": {pal:"iman", fin:"rompe"},
+  "Géiser": {pal:"vapor", fin:"viento"}, Luz: {pal:null, fin:"chispa"},
+};
+function convierte(im, pal){                           // repinta el sprite con la paleta del material, por brillo, sin tocar la tinta
+  const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+  const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), px = d.data, cols = pal.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+  let lo = 255, hi = 0; const L = i => px[i] * .3 + px[i + 1] * .59 + px[i + 2] * .11, tinta = i => px[i] === 0x17 && px[i + 1] === 0x12 && px[i + 2] === 0x1f;
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] && !tinta(i)){ const l = L(i); lo = Math.min(lo, l); hi = Math.max(hi, l); }
+  for (let i = 0; i < px.length; i += 4){
+    if (!px[i + 3] || tinta(i)) continue;
+    const t = (L(i) - lo) / Math.max(1, hi - lo), k = Math.min(cols.length - 1, Math.max(1, Math.round(1 + t * (cols.length - 2))));
+    [px[i], px[i + 1], px[i + 2]] = cols[k];
+  }
+  g.putImageData(d, 0, 0); c.dataset.k = "mut-" + v().id + "-" + pal[3]; c.hd = im.hd; return c;
+}
+async function animaVictoria(el, tipo){
+  if (tipo === "Mutación"){                             // se convierte entero en tu elemento, se queda así un momento y se deshace
+    const M = MATERIA[el] || {pal:null, fin:"chispa"}, pal = M.pal ? PAL[M.pal] : rampa(COL[el] || "#c684ff");
+    an.esc = 1; an.vFlash = 0.2; await wait(200);
+    an.mut = convierte(imgs[v().id], pal);
+    const b0 = vBox(), P0 = pieV();
+    lanza("collectBurst", {x: P0.x, y: b0.y + b0.h / 2 + 30, palette: pal}, 0.9);
+    an.shake = 0.15; an.amp = 1;
+    await wait(900);                                     // el villano, convertido en piedra, en agua, en ceniza…
+    const actor = actorDe(an.mut), b = vBox(), P_ = pieV();
+    const con = (nombre, o = {}, vida = 3.0) => lanza(nombre, {...P_, actor, ...o}, vida);
+    if (M.fin === "rompe"){ st.gone = true; con("shatterDeath", {palette: pal}); await wait(2300); }
+    else if (M.fin === "charco"){
+      lanza("toxicPuddle", {...P_, width: Math.round(b.w / 2), palette: pal}, 2.0);
+      an.hunde = true; await anima({vdy: b.h}, 1.1); st.gone = true; an.hunde = false; an.vdy = 0; await wait(400);
+    }
+    else if (M.fin === "viento"){ con("disintegrate", {palette: pal, wind: 1}); await wait(550); st.gone = true; await wait(1450); }   // sin parpadeo al empezar
+    else if (M.fin === "cae"){ con("disintegrate", {palette: pal}); await wait(550); st.gone = true; await wait(1450); }
+    else { con("electrified", {}, 0.7); await wait(600); con("disintegrate", {palette: pal}); await wait(550); st.gone = true; await wait(1250); }
+    an.mut = null;
+    return;
+  }
+  const fin = (HECHIZO[el] || {}).fin, actor = actorDe(vImg()), P_ = pieV(), b = vBox();
+  const con = (nombre, o = {}, vida = 3.0) => lanza(nombre, {...P_, actor, ...o}, vida);
+  an.shake = 0.2; an.amp = 1;
+  if (fin === "fuego"){ st.gone = true; con("dissolveBurn"); await wait(2300); }                    // arde de los pies a la cabeza
+  else if (fin === "hielo"){ st.gone = true; con("shatterDeath"); await wait(2300); }                // se congela y se rompe
+  else if (fin === "cristal"){ st.gone = true; con("shatterDeath", {palette: PAL.cristal}); await wait(2300); }
+  else if (fin === "tierra"){ st.gone = true; con("petrified"); await wait(2600); }                  // se vuelve piedra y se desmorona
+  else if (fin === "rayo"){ con("electrified", {}, 0.8); await wait(700); st.gone = true; con("disintegrate", {palette: PAL.rayo}); await wait(1800); }
+  else if (fin === "luz"){ st.gone = true; con("disintegrate", {palette: ["#2a1a06","#5a3a0c","#9a6a14","#d8a428","#ffd84a","#ffe9a0","#fff6d8","#ffffff"]}); await wait(2000); }
+  else if (fin === "vapor"){ st.gone = true; con("disintegrate", {palette: PAL.vapor}); await wait(2000); }   // se deshace en vapor
+  else if (fin === "aire"){                                                                           // el viento lo dispersa hacia atrás
+    st.gone = true; con("disintegrate", {palette: PAL.aire, wind: 1}); await wait(2000);
+  }
+  else if (fin === "agua"){                                                                           // se empapa y desaparece en la nube
+    con("poisoned", {palette: PAL.agua}, 1.0); await wait(900);
+    lanza("poof", {x: b.x + b.w / 2, y: b.y + b.h - 4}, 1.2); await wait(250); st.gone = true; await wait(700);
+  }
+  else if (fin === "barro"){                                                                          // se hunde en el barro
+    lanza("toxicPuddle", {...P_, width: Math.round(b.w / 2), palette: el === "Arena" || el === "Arenas movedizas" ? PAL.arena : PAL.barro}, 2.0);
+    an.hunde = true; await anima({vdy: b.h}, 1.2); st.gone = true; an.hunde = false; an.vdy = 0; await wait(400);
+  }
+  else {
+    lanza("hitFlash", {...P_, actor, side: -1}, 0.7); await wait(650);
+    lanza("poof", {x: b.x + b.w / 2, y: b.y + b.h - 4}, 1.2); await wait(250); st.gone = true; await wait(700);
+  }
+}
+async function animaContraataque(golpe){
+  await tween("vdx", [-2, 2, -2, 2, -1, 1, 0], 0.5);                    // el villano se ríe
+  const b = vBox(), de = {x: b.x + 6, y: b.y + b.h * 0.5}, a = {x: 52, y: 104};
+  lanza("magicMissile", {x: de.x, y: de.y + 26, flip: true, reach: Math.round(de.x - a.x), height: 26,
+                         angle: Math.atan2(a.y - de.y, de.x - a.x) * -1}, null);
+  if (golpe === 0){                                    // esquiva: salta a un lado justo antes del impacto y deja una estela
+    await wait(780); an.estela = 0.5;
+    await anima({mdx: -30, mdy: -8}, 0.18); await anima({mdy: 2}, 0.12);
+    await wait(450); await anima({mdx: 0, mdy: 0}, 0.35);
+  } else if (golpe === 1){                             // escudo de luz delante del mago
+    await wait(650);
+    const esc = lanza("divineShield", {x: 46, y: 140, radius: 30, actor: actorDe(imgs.MAGO)}, 1.1);
+    await wait(380); an.shake = 0.15; an.amp = 1;
+    lanza("hitSpark", {x: 70, y: 100, palette: ["#2a1a06","#9a6a14","#d8a428","#ffd84a","#ffe9a0","#fff6d8","#ffffff"], flip: true}, 0.5);
+    await wait(700);
+  } else {
+    await wait(1050);
+    lanza("hitFlash", {x: 40, y: 154, actor: actorDe(imgs.MAGO), side: 1}, 0.7); an.shake = 0.4; an.amp = 3; await wait(700);
+  }
+  await wait(300);
+}
+
+// ---------- hadas: animación de desbloqueo
+const HADAS = [
+  {id:"ELEMENTOS", nombre:"El Hada de los Elementos", extra:"orbes",
+   pal:["#0a1a1a","#143a3a","#1e6060","#2a9090","#5ac8b8","#a8ecd8","#e8fff4","#ffffff"]},
+  {id:"AMOR", nombre:"El Hado del Amor", extra:"plumas",
+   pal:["#2a0a14","#5a1428","#8a2040","#c83a5c","#f07090","#ffa8c0","#ffe0ea","#ffffff"]},
+  {id:"HELADA", nombre:"El Hada Helada", extra:"copos",
+   pal:["#151a3d","#212f6b","#2c58aa","#3a8bd8","#62c8f4","#a6ecff","#dcfbff","#ffffff"]},
+  {id:"SABORES", nombre:"El Hado de los Sabores", extra:"confeti",
+   pal:["#2a1408","#5a2c14","#a0503a","#e8708c","#ffa4c4","#b4f0d0","#fff4d8","#ffffff"]},
+  {id:"SOMBRAS", nombre:"El Hado Oscuro", extra:"niebla",
+   sol:["#07040c","#0c0618","#140a26","#2b1252","#3a1870","#481c88","#6b2cc0","#9a48ec"],
+   pal:["#07040c","#140a26","#2b1252","#481c88","#6b2cc0","#9a48ec","#c684ff","#ecc8ff"]},
+  {id:"MANTIUM", nombre:"El Hada Mantium", extra:"chispas",
+   pal:["#101218","#22283a","#3a4256","#566078","#7c889e","#aab6c8","#dce4f0","#ffffff"]},
+];
+let cine = null;
+const ESTRELLAS = Array.from({length:60}, () => [Math.floor(rnd() * 160), Math.floor(rnd() * 120), rnd() * 6]);
+function drawCine(g){
+  const t = (performance.now() - cine.t0) / 1000, H = cine.hada;
+  ["#07060d","#0c0a18","#110e22","#161230","#1b1638","#201a40"].forEach((c,k) => { g.fillStyle = c; g.fillRect(0, k * 24, 160, 24); });
+  for (const [x, y, f] of ESTRELLAS){ const b = Math.sin(t * 3 + f) > 0.6; g.fillStyle = b ? "#e8e4f8" : "#3a3458"; g.fillRect(x, y, 1, 1); }
+}
+function drawHada(g){                                     // el hada va delante de la luz
+  const t = (performance.now() - cine.t0) / 1000, H = cine.hada;
+  {
+    const cuerpo = imgs["HADA_" + H.id], ala = imgs["HADA_" + H.id + (Math.floor(t / 0.13) % 2 ? "_alaA" : "_alaB")];
+    const sube = Math.sin(t * 2.2) * 2, x = Math.round(80 - cuerpo.width / 2), y = Math.round(56 - cuerpo.height / 2 + sube);
+    const tv = (performance.now() - cine.tVista) / 1000;
+    const orbes = H.extra === "orbes" ? [["#f2701f",0],["#36a2e0",1.57],["#8e6638",3.14],["#c8f0e8",4.71]].map(([c, f]) => {
+      const a = t * 2 + f; return {c, x: 80 + Math.cos(a) * 30, y: 60 + Math.sin(a) * 9, delante: Math.sin(a) > 0};
+    }) : [];
+    const orbe = o => { g.fillStyle = "#17121f"; g.fillRect(Math.round(o.x) - 2, Math.round(o.y) - 2, 5, 5); g.fillStyle = o.c; g.fillRect(Math.round(o.x) - 1, Math.round(o.y) - 1, 3, 3); g.fillStyle = "#ffffff"; g.fillRect(Math.round(o.x) - 1, Math.round(o.y) - 1, 1, 1); };
+    orbes.filter(o => !o.delante).forEach(orbe);
+    const blanco = tv < 0.18;                                   // aparece con un destello
+    g.drawImage(blanco ? tinte(ala, "#ffffff") : ala, x, y);
+    g.drawImage(blanco ? tinte(cuerpo, "#ffffff") : cuerpo, x, y);
+    orbes.filter(o => o.delante).forEach(orbe);
+  }
+}
+async function desbloqueaHada(n){
+  const H = HADAS[n]; ocupado = true; $("goBtn").disabled = true;
+  VIVOS = []; banner(""); $("cine").classList.remove("on");
+  cine = {hada: H, t0: performance.now(), vista: false};
+  lanza("magicCircleCast", {x: 80, y: 136, palette: H.pal}, 3.9);
+  await wait(1750);
+  lanza("collectBurst", {x: 80, y: 70, palette: H.pal}, 1.3);
+  const sol = lanza("sunburst", {x: 80, y: 56, palette: H.sol || H.pal, light: H.sol ? 0.25 : 0.5}, null);
+  cine.vista = true; cine.tVista = performance.now(); an.shake = 0.15; an.amp = 1;
+  if (H.extra === "plumas") lanza("featherBurst", {x: 80, y: 46, palette: H.pal}, 3);
+  if (H.extra === "copos") lanza("snowflakeBurst", {x: 80, y: 82}, 3);
+  if (H.extra === "confeti") lanza("confetti", {x: 80, y: 140}, 3.4);
+  if (H.extra === "niebla"){
+    lanza("poisonCloud", {x: 80, y: 136, palette: H.pal, spread: 0.8}, 3.5);
+    for (const w of [200, 900, 1600, 2400]) setTimeout(() => cine && lanza("hitSpark", {x: 96, y: 58, palette: H.pal}, 0.4), w);   // chasquidos en la mano
+  }
+  if (H.extra === "chispas") for (const [x, y, w] of [[62, 50, 0], [98, 44, 250], [70, 72, 500]]) setTimeout(() => lanza("hitSpark", {x, y, palette: H.pal}, 0.5), w);
+  await wait(800);
+  $("cineNombre").textContent = H.nombre;
+  $("cineTexto").textContent = "Guarda tu partida aquí y trae un cuento nuevo para tu libro.";
+  $("cine").classList.add("on");
+  await new Promise(r => { $("cineBtn").onclick = r; });
+  sol.fx.stop(); $("cine").classList.remove("on"); cine = null; VIVOS = [];
+  ocupado = false; $("goBtn").disabled = false;
+}
+document.querySelectorAll(".verHadas button").forEach(b => b.onclick = async () => { if (ocupado) return; await desbloqueaHada(+b.dataset.h); draw(); });
+window.__hada = n => desbloqueaHada(n);
+$("devSel").innerHTML = V.map((x, k) => `<option value="${k}">${x.num || k + 1} · ${x.n}</option>`).join("");
+$("devGo").onclick = () => { if (ocupado) return; closeWheel(); const k = +$("devSel").value;
+  const base = ["Fuego","Agua","Tierra","Aire"], mezclas = ["Vapor","Lava","Rayo","Barro","Hielo","Arena"];
+  st = {i:k, tries:0, score:0, ckI:k, ckScore:0, known: k >= 3 ? base.concat(mezclas) : base.slice(), over:false, gone:false};
+  show(); scrollTo({top:0, behavior:"smooth"}); };
+
+// ---------- interfaz
+function setTries(){ $("tries").innerHTML = [0,1,2].map(k=>`<i class="${k<st.tries?'off':''}"></i>`).join("") }
+function banner(t){ const b=$("banner"); b.textContent=t; b.classList.toggle("on",!!t) }
+function show(){
+  const vi = v(); st.gone=false; an.esc = 1; an.mut = null;
+  $("nVill").textContent = vi.num || st.i+1; $("score").textContent = st.score; $("best").textContent = best;
+  $("vName").textContent = vi.n; $("vLook").textContent = vi.look; $("vSay").textContent = "«" + vi.say + "»";
+  $("tip").textContent = vi.tip || (st.i===0 ? "Mira al villano y lee lo que dice. Cuando sepas su debilidad, pulsa Preparar ataque." : "");
+  $("msg").textContent = ""; setTries(); banner(""); draw();
+  $("goBtn").textContent = "Preparar ataque"; $("goBtn").disabled = false; $("goBtn").onclick = openWheel;
+}
+const hasDir = () => st.i >= 7;    // el anillo de alturas aparece en el villano 8
+const hasTipo = () => (v().num || 0) >= 26;   // el anillo de tipos aparece en el villano 26
+
+// ---------- rueda y haz de luz
+const R0 = {c:46, d0:50, d1:96, e1:190}, R3 = {c:40, d0:44, d1:80, e1:144, t0:148, t1:196};
+let R = R0;
+let sel = {dir:null, el:null, tipo:null}, raf = 0, t0 = 0, dur = 0;
+function arc(r0,r1,a0,a1){
+  const p=(r,a)=>[(r*Math.sin(a)).toFixed(2),(-r*Math.cos(a)).toFixed(2)], big=a1-a0>Math.PI?1:0;
+  const [x0,y0]=p(r1,a0),[x1,y1]=p(r1,a1),[x2,y2]=p(r0,a1),[x3,y3]=p(r0,a0);
+  return `M${x0} ${y0}A${r1} ${r1} 0 ${big} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${big} 0 ${x3} ${y3}Z`;
+}
+function ink(hex){const n=parseInt(hex.slice(1),16);return ((n>>16)*.3+((n>>8)&255)*.59+(n&255)*.11)>140?"#17121f":"#ecebf5"}
+function wheelSVG(){
+  R = hasTipo() ? R3 : R0;
+  const e0 = hasDir()? R.d1+4 : R.c+4, els = st.known, n = els.length, step = 2*Math.PI/n;
+  let s = `<circle r="${(R.t1 || R.e1)+4}" fill="#17121f"/>`;
+  els.forEach((el,k)=>{
+    const a0=k*step, a1=(k+1)*step, am=(a0+a1)/2, rm=(e0+R.e1)/2, on = sel.el===el;
+    s += `<path class="seg" data-el="${el}" d="${arc(e0,R.e1,a0+.01,a1-.01)}" fill="${COL[el]}" ${on?'stroke="#ffd84a" stroke-width="5"':''}/>`;
+    s += `<text x="${(rm*Math.sin(am)).toFixed(1)}" y="${(-rm*Math.cos(am)+4).toFixed(1)}" text-anchor="middle" font-size="${n>12?10:12}" fill="${ink(COL[el])}">${SHORT[el]||el}</text>`;
+  });
+  if (hasDir()){
+    [["Alto",-Math.PI/3,Math.PI/3],["Medio",Math.PI/3,Math.PI],["Bajo",Math.PI,5*Math.PI/3]].forEach(([d,a0,a1])=>{
+      const am=(a0+a1)/2, rm=(R.d0+R.d1)/2, on = sel.dir===d;
+      s += `<path class="seg" data-dir="${d}" d="${arc(R.d0,R.d1,a0+.02,a1-.02)}" fill="${on?'#ffd84a':'#3a3458'}"/>`;
+      s += `<text x="${(rm*Math.sin(am)).toFixed(1)}" y="${(-rm*Math.cos(am)+4).toFixed(1)}" text-anchor="middle" font-size="12" fill="${on?'#17121f':'#ecebf5'}">${d}</text>`;
+    });
+  }
+  const ready = sel.el && (!hasDir() || sel.dir);
+  if (hasTipo()){                                       // anillo exterior: tocar un tipo lanza el hechizo
+    const st5 = 2*Math.PI/TIPOS.length, rm = (R.t0+R.t1)/2;
+    TIPOS.forEach((t,k)=>{
+      const a0=k*st5-st5/2, a1=a0+st5, am=(a0+a1)/2, on = sel.tipo===t;
+      s += `<path class="seg" data-tipo="${t}" d="${arc(R.t0,R.t1,a0+.015,a1-.015)}" fill="${on?'#ffd84a':COLT[t]}" opacity="${ready||on?1:.4}"/>`;
+      const gx = rm*Math.sin(am), gy = -rm*Math.cos(am), abajo = Math.cos(am) < -0.2, rot = am*180/Math.PI + (abajo ? 180 : 0);
+      s += `<text transform="translate(${gx.toFixed(1)} ${gy.toFixed(1)}) rotate(${rot.toFixed(1)})" y="4" text-anchor="middle" font-size="12" fill="${on?'#17121f':'#ecebf5'}" opacity="${ready||on?1:.5}">${t}</text>`;
+    });
+  }
+  s += `<circle id="beam" r="0" fill="none" stroke="#fff6c4" stroke-width="4" opacity=".9" pointer-events="none"/>`;
+  if (hasTipo()) s += `<circle id="cast" r="${R.c}" fill="${ready?'#ffd84a':'#241f44'}"/><text y="-2" text-anchor="middle" font-size="11" fill="${ready?'#17121f':'#6c6684'}">Elige</text><text y="11" text-anchor="middle" font-size="11" fill="${ready?'#17121f':'#6c6684'}">tipo</text>`;
+  else s += `<circle class="seg" id="cast" r="${R.c}" fill="${ready?'#ffd84a':'#241f44'}"/><text y="5" text-anchor="middle" font-size="14" fill="${ready?'#17121f':'#6c6684'}">Lanzar</text>`;
+  $("wheel").innerHTML = s;
+  $("selTxt").textContent = (hasDir()? (sel.dir||"¿Altura?") + " · " : "") + (sel.el || "¿Elemento?") + (hasTipo()? " · " + (sel.tipo || "¿Tipo?") : "");
+}
+function openWheel(){
+  sel = {dir:null, el:null, tipo:null}; wheelSVG(); $("wheelBox").classList.add("on");
+  dur = TIMES[st.tries]*1000; t0 = performance.now(); cancelAnimationFrame(raf); tick();
+}
+function closeWheel(){ cancelAnimationFrame(raf); $("wheelBox").classList.remove("on") }
+function tick(){
+  const fin = R.t1 || R.e1, r = R.c + (fin - R.c) * Math.min(1,(performance.now()-t0)/dur);
+  const b = document.getElementById("beam"); if (b) b.setAttribute("r", r.toFixed(1));
+  if (hasDir() && !sel.dir && r > R.d1) return timeout();     // un límite por anillo
+  if (hasTipo() && !sel.el && r > R.e1) return timeout();
+  if (r >= fin) return timeout();
+  raf = requestAnimationFrame(tick);
+}
+$("wheel").addEventListener("pointerdown", e=>{
+  const t = e.target.closest(".seg"); if (!t) return; e.preventDefault();
+  if (t.id==="cast"){ if (sel.el && (!hasDir()||sel.dir)) cast(); return; }
+  if (t.dataset.dir){ sel.dir = t.dataset.dir; wheelSVG(); return; }
+  if (t.dataset.tipo){
+    if (!sel.el || !sel.dir){ $("selTxt").textContent = "Primero la altura y el elemento"; return; }
+    sel.tipo = t.dataset.tipo; wheelSVG(); setTimeout(cast, 120); return;
+  }
+  const el = t.dataset.el;
+  if (sel.el === el){ sel.el = null; }
+  else if (sel.el){
+    const key = [sel.el, el].sort().join("+"), mix = RECIPES[key];
+    if (mix){
+      if (!st.known.includes(mix)){ st.known.push(mix); $("msg").textContent = "¡Has descubierto " + mix + "!"; }
+      sel.el = mix;
+    } else sel.el = el;
+  } else sel.el = el;
+  wheelSVG();
+});
+$("cancelBtn").onclick = ()=>{ closeWheel(); $("msg").textContent = "Guardas el hechizo y vuelves a pensar. El haz empezará de nuevo."; };
+
+// ---------- resolver
+let ocupado = false;
+async function cast(){
+  closeWheel(); if (ocupado) return; ocupado = true; $("goBtn").disabled = true;
+  const vi = v(), dirOK = vi.dir==="—" || sel.dir===vi.dir, el = sel.el, dir = hasDir() ? sel.dir : "Medio";
+  const tipo = hasTipo() ? sel.tipo : null, tipoOK = !vi.tipo || tipo===vi.tipo;
+  let kind = null;
+  if (dirOK && tipoOK){ if (el===vi.ep) kind="epica"; else if (el===vi.el) kind="perfecta"; else if (vi.alt.includes(el)) kind="alternativa"; }
+  const spell = el + (hasDir()? " " + sel.dir.toLowerCase() : "") + (tipo ? " · " + tipo.toLowerCase() : "");
+  $("msg").textContent = "¡" + spell + "!";
+  await animaHechizo(el, dir, tipo, !!kind);
+  if (kind){
+    await animaVictoria(el, tipo);
+    let pts = PTS[kind] + (st.tries===0 ? PTS.primera : 0);
+    st.score += pts;
+    banner(kind==="epica" ? "¡VICTORIA ÉPICA!" : kind==="perfecta" ? "¡Solución perfecta!" : "Vencido");
+    $("msg").textContent = `${spell}: +${pts} puntos` + (kind==="alternativa" ? ". Funciona, pero había una solución mejor." : kind==="epica" ? ". Has encontrado la combinación secreta." : ".")
+      + (st.tries===0 ? " Extra por acertar a la primera." : "");
+    $("score").textContent = st.score; ocupado = false; $("goBtn").disabled = false; next();
+    return;
+  }
+  let clue;
+  const elOK = [vi.el,vi.ep,...vi.alt].includes(el);
+  if (el === vi.cura) clue = "«¡Je! ¡Eso me ha curado!»";
+  else if (vi.tipo){                                    // desde el 26 cuentan las tres piezas
+    const n = (elOK?1:0) + (dirOK?1:0) + (tipoOK?1:0);
+    clue = n===2 ? "«¡Ay! Me ha dolido, pero poco.»" : n===1 ? "«¡Uf, me ha rozado!»" : "«¡Ja! Ni lo he notado.»";
+  }
+  else if (!dirOK && [vi.el,vi.ep,...vi.alt].includes(el)) clue = "«¡Uf, me ha rozado! Pero por ahí no me das.»";
+  else if (vi.dir!=="—" && dirOK) clue = "«Me has dado de lleno… pero ni cosquillas.»";
+  else clue = "«¡Ja! Ni lo he notado.»";
+  $("msg").textContent = spell + ". " + clue;
+  await fail(spell + ". " + clue);
+}
+async function timeout(){
+  closeWheel(); if (ocupado) return; ocupado = true; $("goBtn").disabled = true;
+  $("msg").textContent = "Se acaba el tiempo y el hechizo no sale. El villano se ríe.";
+  await fail("Se acaba el tiempo y el hechizo no sale. El villano se ríe.");
+}
+async function fail(text){
+  if (an.esc !== 1){ an.esc = 1; }
+  await animaContraataque(st.tries);
+  st.tries++; setTries(); ocupado = false; $("goBtn").disabled = false;
+  if (st.tries >= 3){
+    banner("Te ha alcanzado");
+    $("msg").textContent = text + " Su tercer ataque te alcanza.";
+    st.over = true; saveBest();
+    const fromHada = st.ckI > 0;
+    $("goBtn").textContent = fromHada ? "Volver al hada" : "Empezar de nuevo";
+    $("goBtn").onclick = ()=>{ st.i = st.ckI; st.score = st.ckScore; st.tries = 0; st.over = false; show(); };
+    return;
+  }
+  const dodge = ["El villano te ataca… ¡y lo esquivas por los pelos!","El villano te ataca… ¡y lo paras con un escudo de luz!"][st.tries-1];
+  $("msg").textContent = text + " " + dodge;
+}
+// para las pruebas: lanzar un hechizo concreto contra un villano concreto
+window.__remate = (i, el) => { st.i = i; st.tries = 0; show(); animaVictoria(el); };
+window.__fallo = (el) => { sel = {dir: "Medio", el, tipo: hasTipo() ? "Disparo" : null}; cast(); };
+window.__probarSol = () => { const x = v(); window.__prueba(st.i, x.el, x.dir === "—" ? "Medio" : x.dir, x.tipo); };
+window.__prueba = (i, el, dir, tipo) => { st.i = i; st.tries = 0; show(); if (!st.known.includes(el)) st.known.push(el); sel = {dir, el, tipo: tipo || null}; cast(); };
+function saveBest(){ if (st.score > best){ best = st.score; try{localStorage.setItem("mago-proto-best", best)}catch(e){} } $("best").textContent = best; }
+function next(){
+  const b = $("goBtn");
+  if (st.i === V.length-1){
+    saveBest(); b.textContent = "Ver el Hada Helada";
+    b.onclick = async ()=>{ await desbloqueaHada(2); draw(); fin(); };
+    return;
+  }
+  function fin(){
+    b.textContent = "Jugar otra vez";
+    $("tip").textContent = "¡Has llegado al Hada Helada! Aquí seguiría el tramo «Combinar» hasta el villano 75.";
+    b.onclick = ()=>{ st = {i:0,tries:0,score:0,ckI:0,ckScore:0,known:["Fuego","Agua","Tierra","Aire"],over:false,gone:false}; show(); };
+    return;
+  }
+  b.textContent = "Siguiente villano";
+  b.onclick = async ()=>{
+    st.i++; st.tries = 0;
+    const h = HADA_EN[st.i];
+    if (h !== undefined){ st.ckI = st.i; st.ckScore = st.score; await desbloqueaHada(h); }
+    show();
+    if (h === 0) $("tip").textContent = "Primera hada: si pierdes a partir de aquí, vuelves a este punto.";
+    if (h === 1) $("tip").textContent = "Segunda hada: si pierdes, vuelves aquí. " + (v().tip || "");
+  };
+}
+show();
+}
+</script>
+</body>
+</html>

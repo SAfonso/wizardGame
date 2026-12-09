@@ -1,0 +1,11 @@
+{
+  "name": "wizardgame-fx",
+  "private": true,
+  "description": "Empaqueta los efectos de pixelfx que usa el juego en assets/fx/pfx.js",
+  "scripts": {
+    "build": "esbuild entrada.js --bundle --format=iife --global-name=PFX --minify --outfile=../../assets/fx/pfx.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.10"
+  }
+}

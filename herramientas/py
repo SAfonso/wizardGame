@@ -1,0 +1,5 @@
+#!/bin/sh
+# Ejecuta un script de Python con las carpetas del proyecto en el PYTHONPATH.
+# Uso, desde la raíz del repo:  herramientas/py src/personajes/hd/villanos_hd.py T01
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+PYTHONPATH="$RAIZ/src/arte:$RAIZ/src/personajes/legado:$RAIZ/src/personajes/hd:$RAIZ/src/juego:$PYTHONPATH" exec python3 "$@"

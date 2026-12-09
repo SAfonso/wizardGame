@@ -1,0 +1,10 @@
+import * as P from "./vendor/pixelfx/src/core/index.js";
+import fs from "fs";
+const [,, path, t, optsJson] = process.argv;
+const mod = await import("./vendor/pixelfx/src/fx/" + path + ".js");
+const W = 200, H = 160, fr = P.createFrame(W, H);
+const fx = P.createFx(mod, { x: 100, y: 130, ...JSON.parse(optsJson || "{}") });
+for (let s = 0; s < +t; s += 1 / 60) fx.update(1 / 60);
+P.clearFrame(fr); fx.draw(fr);
+const out = new Uint8ClampedArray(W * H * 4); P.composite(fr, out, 0xff342a2a);
+fs.writeFileSync("/tmp/solo.raw", out);
