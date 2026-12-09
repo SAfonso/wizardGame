@@ -4,29 +4,42 @@ Juego de deducción en pixel art para Android (ver `README.md` y `docs/diseno.md
 
 ## Antes de tocar nada
 
-- Lee `docs/estilo.md` entero antes de dibujar o revisar un personaje. Es la norma; el cíclope (`docs/img/referencia_ciclope.png`) es el modelo de calidad.
-- Mira `TAREAS.md` para saber qué toca y en qué estado está cada sprite.
+- Mira `TAREAS.md`: está dividido en tres dominios (Arte, Historias, Jugabilidad) con el estado de cada tarea.
 - Todos los scripts se lanzan desde la raíz con `herramientas/py <script>` (pone `src/*` en el camino de Python).
 
-## Flujo de un sprite: diseño por bucles
+## Tres dominios, tres agentes
 
-Cada sprite es una tarea de `TAREAS.md`. La sesión principal hace de coordinadora y no dibuja ella misma:
+La sesión principal coordina y reparte; no dibuja, no escribe historias y no toca reglas ella misma. Cada agente es dueño de sus archivos y solo edita los suyos, así que pueden trabajar a la vez.
+
+| Agente | Dominio | Es dueño de |
+|--------|---------|-------------|
+| `artista` | Todo lo que se ve: mago, villanos, variantes, hadas, fondos, interfaz | `src/arte/`, `src/personajes/`, `assets/sprites/`, `assets/ui/`, `docs/estilo.md`, `docs/img/` |
+| `cuentacuentos` | Todo lo que se lee: frases y pistas de los villanos, libro de cuentos y leyendas, grimorio, textos de hadas | `datos/villanos_textos.json`, `docs/historias/` |
+| `jugabilidad` | Todo lo que se juega: reglas y soluciones, rueda, combate, dificultad, animaciones y efectos, uso de la app | `datos/villanos_reglas.json`, `src/juego/`, `src/fx/`, `assets/fx/`, `pruebas/`, `docs/diseno.md` |
+
+Más el `revisor`, que no tiene dominio propio: es el segundo par de ojos del artista y no edita nada.
+
+- **En paralelo:** si Sergio pide avanzar en varias cosas, lanza a la vez un agente por dominio, cada uno con su tarea de `TAREAS.md`. Dos tareas del mismo dominio, una detrás de otra (se pisarían los archivos).
+- **Peticiones entre dominios:** si un agente necesita algo de otro (un texto, un dibujo, una regla), no lo hace él: lo apunta en la sección del otro dominio con «(pide: …)». Al acabar la tanda, la sesión principal lanza esas peticiones.
+- Cada agente actualiza solo su sección de `TAREAS.md`.
+
+## Bucle de arte (artista + revisor)
 
 1. Marca la tarea como `en curso`.
-2. Lanza el agente **disenador** (`.claude/agents/disenador.md`) con el identificador del sprite y, si los hay, los comentarios de Sergio o del revisor. El diseñador dibuja en `src/personajes/hd/villanos_hd.py`, genera el PNG en `assets/sprites/hd/` y una vista ampliada en `build/revision/`.
-3. Lanza el agente **revisor** (`.claude/agents/revisor.md`) con el identificador y la ruta de la imagen ampliada, sin pasarle nada del razonamiento del diseñador. Devuelve `APROBADO` o una lista de fallos concretos.
-4. Si hay fallos, vuelve al paso 2 con esa lista. Máximo 3 vueltas: si a la tercera no está aprobado, marca la tarea `necesita a Sergio` con los fallos pendientes y sigue con la siguiente.
+2. Lanza al **artista** con el identificador y, si los hay, los comentarios de Sergio o del revisor. Dibuja, genera el PNG en `assets/sprites/hd/` y una vista ampliada en `build/revision/`.
+3. Lanza al **revisor** con el identificador y la ruta de la imagen, sin pasarle nada del razonamiento del artista. Devuelve `APROBADO` o fallos concretos.
+4. Si hay fallos, vuelve al paso 2 con esa lista. Máximo 3 vueltas; si a la tercera no está aprobado, marca `necesita a Sergio` con los fallos pendientes.
 5. Con el visto bueno del revisor, marca `en revisión de Sergio`. Solo Sergio pasa una tarea a `aprobado`.
 
-Al terminar una tanda:
+## Al terminar una tanda
 
-- `herramientas/py src/juego/ensambla.py` y las pruebas de `pruebas/` (que no haya errores y que cada villano caiga con su solución).
-- Una hoja con el antes y el después de la tanda para Sergio.
-- Commit con un mensaje que diga qué sprites cambian. Si hay herramienta de artefactos, publica `build/index.html` y `assets/fx/pfx.js` en el prototipo (enlace en `README.md`).
+- `herramientas/py src/juego/ensambla.py` y las pruebas de `pruebas/` (sin errores y cada villano cae con su solución).
+- Para Sergio: una hoja con el antes y el después de lo que haya cambiado y un resumen por dominio.
+- Commit con un mensaje que diga qué cambia en cada dominio. Si hay herramienta de artefactos, publica `build/index.html` y `assets/fx/pfx.js` en el prototipo (enlace en `README.md`).
 
 ## Reglas que no se negocian
 
-- No cambies el diseño de un villano (qué es, sus pistas, su solución) sin que lo pida Sergio. Redibujar es subir la calidad, no reinventar.
-- No marques nada como aprobado por Sergio. No des por terminado un sprite que el revisor no ha aprobado.
-- Si Sergio devuelve un sprite, copia su comentario a la tarea y añádelo a «Fallos que ya ha señalado Sergio» en `docs/estilo.md` si es un fallo que puede repetirse.
-- Cosas aparcadas a propósito (no hacer sin que lo pida): contador de 3 villanos antes de cada hada; nada parecido a Darth Vader, sables de luz ni martillos de Thor.
+- No cambies qué es un villano, sus pistas ni su solución sin que lo pida Sergio. Redibujar o reescribir es subir la calidad, no reinventar.
+- No marques nada como aprobado por Sergio.
+- Si Sergio devuelve algo, copia su comentario a la tarea; si es un fallo de arte que puede repetirse, añádelo a «Fallos que ya ha señalado Sergio» en `docs/estilo.md`.
+- Las propuestas y lo aparcado no se hacen sin que Sergio lo confirme. Nada parecido a Darth Vader, sables de luz ni martillos de Thor, ni nada con derechos de otros.

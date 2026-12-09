@@ -1,14 +1,20 @@
 # Tareas
 
-Una línea por sprite. Estados: `pendiente` → `en curso` → `en revisión de Sergio` → `aprobado` (solo lo cambia Sergio). Si el revisor no lo aprueba en 3 vueltas: `necesita a Sergio`. Las devoluciones de Sergio se copian tal cual.
+Tres dominios que pueden avanzar a la vez, cada uno con su agente: **Arte** (`artista`, con el `revisor`), **Historias** (`cuentacuentos`) y **Jugabilidad** (`jugabilidad`). Cada agente solo edita su sección.
 
-## Prioridad
+Estados: `pendiente` → `en curso` → `en revisión de Sergio` → `aprobado` (solo lo cambia Sergio). En arte, si el revisor no aprueba en 3 vueltas: `necesita a Sergio`. Las devoluciones de Sergio se copian tal cual. Las **propuestas** no se hacen hasta que Sergio las confirme.
+
+Peticiones entre dominios: se apuntan en la sección del dominio que tiene que hacerlas, con «(pide: artista / cuentacuentos / jugabilidad)».
+
+## Arte
+
+### Prioridad
 
 1. **T01 Diablillo**: Sergio lo devolvió: la chimenea, la losa y el bordillo son demasiado cuadrados. Bordes gastados, desconchones, losa con canto irregular.
 2. Pasar por el revisor los del tutorial hechos en la primera tanda (T03, T04, T05, T07, T08, T10, T12) antes de enseñárselos otra vez a Sergio.
 3. Seguir por la lección de tipos (26–30) y luego del 13 al 55.
 
-## Personajes
+### Personajes
 
 | # | ID | Personaje | Estado |
 |---|----|-----------|--------|
@@ -69,7 +75,7 @@ Una línea por sprite. Estados: `pendiente` → `en curso` → `en revisión de 
 | 54 | V_BANDIDO_ARENA | Bandido de arena | pendiente |
 | 55 | V_MEDUSA_CH | Medusa de chispas | pendiente |
 
-## Hadas (cinemáticas)
+### Hadas (cinemáticas)
 
 | ID | Hada | Estado |
 |----|------|--------|
@@ -80,8 +86,28 @@ Una línea por sprite. Estados: `pendiente` → `en curso` → `en revisión de 
 | HADA_SOMBRAS | El Hado Oscuro | pendiente (sigue a la resolución antigua) |
 | HADA_MANTIUM | El Hada Mantium | pendiente (sigue a la resolución antigua) |
 
-## Otras
+### Otras de arte
 
-- Efectos que no admiten tamaño (chispas de impacto, salpicaduras, carga del bastón) se ven pequeños a 2x: ajustarlos uno a uno.
-- Fondo de la escena y bola de barro siguen a la resolución antigua.
+- Fondo de la escena y bola de barro siguen a la resolución antigua: rediseñarlos a 2x (el fondo lo dibuja el código del juego: pedir a jugabilidad que lo conecte).
+- Interfaz: rueda de hechizos, botones y carteles con el mismo estilo (maquetas en `assets/ui/`).
 - Variantes de familia (`V_*`): rehacerlas a 2x a partir de su dibujo base, con matiz y detalles encima (ver `docs/estilo.md`).
+
+## Historias
+
+| Tarea | Estado |
+|-------|--------|
+| Escribir los 10 primeros cuentos y leyendas del libro (`docs/historias/cuentos.md`), uno por lección de los tramos 1–25 | pendiente |
+| Repasar las frases de los villanos 13–55: que la dificultad suba por tramos y ninguna regale la solución | pendiente |
+| Grimorio: nombres propios de los hechizos destacados (`docs/historias/grimorio.md`) | pendiente |
+| **Propuesta:** reacciones al fallar propias de cada villano (ahora son genéricas) | propuesta |
+
+## Jugabilidad
+
+| Tarea | Estado |
+|-------|--------|
+| Efectos que no admiten tamaño (chispas de impacto, salpicaduras, carga del bastón) se ven pequeños a 2x: ajustarlos uno a uno | pendiente |
+| Orden al azar por tramo, como dice el diseño (cada tramo es una bolsa); el modo desarrollador mantiene el orden fijo | pendiente |
+| **Propuesta:** que cada villano contraataque a su manera (ahora todos lanzan el mismo proyectil morado) | propuesta |
+| **Propuesta:** tres variantes de animación (alto, medio, bajo) para los elementos raros | propuesta |
+| **Aparcado:** contador arriba cuando falten 3 villanos para la siguiente hada | aparcado |
+| **Aparcado:** modo tranquilo sin el haz de luz | aparcado |

@@ -14,10 +14,15 @@ El prototipo se juega del villano 1 al 55, hasta la tercera hada, con animacione
 ```
 wizardGame/
 ├── CLAUDE.md                 instrucciones de trabajo para Claude (cualquier sesión las lee al empezar)
-├── TAREAS.md                 una línea por sprite: pendiente, en revisión, aprobado
+├── TAREAS.md                 tareas por dominio (arte, historias, jugabilidad) y su estado
+├── .claude/agents/           agentes: artista, revisor, cuentacuentos, jugabilidad
+├── datos/
+│   ├── villanos_reglas.json  orden y solución de cada villano (jugabilidad)
+│   └── villanos_textos.json  nombre, aspecto y frases de cada villano (cuentacuentos)
 ├── docs/
 │   ├── estilo.md             cómo se dibuja un villano: reglas y lista de comprobación
 │   ├── diseno.md             resumen del diseño del juego y enlace al documento completo
+│   ├── historias/            libro de cuentos y leyendas, grimorio
 │   └── img/                  referencias aprobadas (el cíclope es el modelo)
 ├── src/
 │   ├── arte/                 herramientas de dibujo: composición por piezas, sombreado, rutas
@@ -30,11 +35,18 @@ wizardGame/
 │   ├── sprites/hd/           sprites a doble resolución: si existe uno aquí, el juego usa este
 │   ├── sprites/1x/           sprites antiguos
 │   ├── sprites/mago_frontal/ el mago de frente, en 7 capas para skins
+│   ├── ui/                   maquetas de la interfaz
 │   └── fx/pfx.js             efectos ya empaquetados
 ├── herramientas/             ejecutor de scripts y vistas previas ampliadas
 ├── pruebas/                  pruebas que juegan el prototipo en un navegador sin pantalla
 └── build/                    (no se sube) prototipo montado y imágenes de revisión
 ```
+
+## Cómo se trabaja
+
+El proyecto se reparte en tres dominios, cada uno con su agente en `.claude/agents/`: el **artista** (todo lo que se ve, con un **revisor** que comprueba cada dibujo en bucle), el **cuentacuentos** (todo lo que se lee) y **jugabilidad** (todo lo que se juega). Cada uno es dueño de sus archivos, así que pueden avanzar a la vez. El detalle está en `CLAUDE.md`.
+
+Desde [claude.ai/code](https://claude.ai/code) (o la app del móvil) se abre una sesión sobre este repositorio y se pide, por ejemplo: «avanza una tarea de cada dominio de `TAREAS.md`».
 
 ## Cómo se usa
 

@@ -6,6 +6,7 @@ SPRITES_1X = RAIZ / "assets" / "sprites" / "1x"     # sprites a la resolución a
 SPRITES_HD = RAIZ / "assets" / "sprites" / "hd"     # sprites a doble resolución (320x288): estos mandan
 FX_JS = RAIZ / "assets" / "fx" / "pfx.js"           # efectos de pixelfx ya empaquetados
 JUEGO = RAIZ / "src" / "juego"
+DATOS = RAIZ / "datos"                              # datos del juego: villanos (reglas y textos)
 BUILD = RAIZ / "build"                              # prototipo montado (no se sube al repo)
 REVISION = RAIZ / "build" / "revision"              # imágenes ampliadas para revisar
 

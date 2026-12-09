@@ -1,12 +1,20 @@
 # Monta el prototipo jugable en build/index.html: la plantilla del juego con todos los sprites incrustados.
 # Si un sprite tiene versión a doble resolución en assets/sprites/hd/, se usa esa; si no, la antigua (se ve al doble).
-import base64, json, re, shutil
+import base64, json, shutil
 import rutas
 
 s = (rutas.JUEGO / "plantilla.html").read_text()
 b64 = lambda f: "data:image/png;base64," + base64.b64encode(open(f, "rb").read()).decode()
-ks = ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "J01", "T10", "T11", "T12", "C26", "C27", "C28", "C29", "C30"]
-ks += sorted(set(re.findall(r'id": ?"((?:B|V)_[A-Z_]+)"', s)))
+# los villanos: el orden y la solución son de jugabilidad; nombre, aspecto y frases, del cuentacuentos
+reglas = json.loads((rutas.DATOS / "villanos_reglas.json").read_text())
+textos = json.loads((rutas.DATOS / "villanos_textos.json").read_text())
+V = []
+for r in reglas:
+    t = textos.get(r["id"])
+    if t is None: raise SystemExit(f"Falta el texto del villano {r['id']} en datos/villanos_textos.json")
+    v = {k: x for k, x in r.items() if x is not None}; v.update(t); V.append(v)
+s = s.replace("__VILLANOS__", json.dumps(V, ensure_ascii=False))
+ks = [v["id"] for v in V]
 fuentes = {k: k for k in ks}; fuentes["MAGO"] = "MAGO_ESPALDA"; fuentes["BOLA"] = "BOLA_BARRO"
 for h in ["ELEMENTOS", "AMOR", "HELADA", "SABORES", "SOMBRAS", "MANTIUM"]:
     for suf in ["", "_alaA", "_alaB"]: fuentes["HADA_" + h + suf] = "HADA_" + h + suf
