@@ -703,6 +703,59 @@ function aro(r0, r1){                                    // aro de metal con run
 }
 const separador = r => `<g class="deco"><circle r="${r}" fill="none" stroke="${TINTA}" stroke-width="5"/><circle r="${r}" fill="none" stroke="#6c6490" stroke-width="1.5"/></g>`;
 function sale(am, dist){ return `transform="translate(${(dist*Math.sin(am)).toFixed(1)} ${(-dist*Math.cos(am)).toFixed(1)})"`; }
+// Haz eléctrico: anillo azul-blanco con cuerpo (resplandor ancho, cuerpo cian y núcleo blanco fino en el radio exacto,
+// que es lo que marca el tiempo y nunca se mueve). Azul y no dorado para no confundirlo con el reborde de lo elegido.
+// Casi siempre estable; a ratos (unas 2 de cada 3 veces cada 1,5 s) una sacudida de 0,2–0,35 s: zigzags cortos sobre
+// 2–4 tramos del anillo que cambian cada 60 ms y a veces un chispazo que salta hacia fuera o hacia dentro.
+// Todo sale de un azar fijo por tiempo (mismas sacudidas en cada partida y en las pruebas).
+// Con prefers-reduced-motion: solo el anillo con cuerpo, sin sacudidas ni respiración.
+const HAZ_QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const azar = n => { const x = Math.sin(n*127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function hazSVG(){
+  const r = beamR.toFixed(1);
+  return `<g class="deco" fill="none" stroke-linejoin="miter" stroke-linecap="round">`
+    + `<circle id="beamGlow" r="${r}" stroke="#3a9cff" stroke-width="24" opacity=".24"/>`
+    + `<circle id="beamSombra" r="${r}" stroke="#17121f" stroke-width="13" opacity=".35"/>`
+    + `<circle id="beamBody" r="${r}" stroke="#6ccfff" stroke-width="9" opacity=".8"/>`
+    + `<path id="beamArcG" d="" stroke="#3ab4ff" stroke-width="8" opacity=".6"/>`
+    + `<path id="beamArc" d="" stroke="#f2fdff" stroke-width="3"/>`
+    + `<circle id="beam" r="${r}" stroke="#ffffff" stroke-width="2.5"/></g>`;
+}
+function hazSacude(e){                                   // ¿hay sacudida en el instante e (ms desde que se abrió la rueda)?
+  const P = 1500, p = Math.floor(e / P);
+  if (azar(p + .3) < .33) return -1;                     // en algunos tramos no pasa nada
+  const ini = p*P + 200 + azar(p) * 1000, largo = 200 + azar(p + .5) * 150;
+  return e >= ini && e < ini + largo ? p : -1;
+}
+function hazRayo(r, e, p){                               // zigzags y chispazo de una sacudida, en un solo path
+  const s = Math.floor(e / 60) + p * 1000, pt = (q, a) => `${(q*Math.sin(a)).toFixed(1)} ${(-q*Math.cos(a)).toFixed(1)}`;
+  let d = "";
+  const n = 2 + Math.floor(azar(s) * 3);
+  for (let i = 0; i < n; i++){
+    const a0 = azar(s + i*7.1) * 2*Math.PI, tramo = .45 + azar(s + i*3.3) * .6, amp = 4 + azar(s + i*1.9) * 4;
+    const m = Math.max(3, Math.round(tramo * r / 8));     // un quiebro cada 8 px de anillo
+    d += "M" + pt(r, a0);
+    for (let k = 1; k < m; k++) d += "L" + pt(r + (k % 2 ? 1 : -1) * amp * (.4 + .6 * azar(s + i*11 + k*.37)), a0 + k * tramo / m);
+    d += "L" + pt(r, a0 + tramo);
+  }
+  if (azar(s + .77) < .55){                              // chispazo: un arco corto que salta del anillo
+    let a = azar(s + .91) * 2*Math.PI, q = r; const sg = azar(s + .13) < .6 ? 1 : -1;
+    d += "M" + pt(q, a);
+    for (let k = 0; k < 3; k++){ q += sg * (6 + azar(s + k*.71) * 5); a += (azar(s + k*.53) - .5) * 22 / r; d += "L" + pt(q, a); }
+  }
+  return d;
+}
+function hazTick(e){
+  const r = beamR.toFixed(1), el = id => document.getElementById(id);
+  for (const id of ["beam", "beamBody", "beamSombra", "beamGlow"]){ const b = el(id); if (b) b.setAttribute("r", r); }
+  const arc = el("beamArc"), arcG = el("beamArcG"), body = el("beamBody"), glow = el("beamGlow");
+  if (!arc || HAZ_QUIETO) return;
+  const p = hazSacude(e), d = p < 0 ? "" : hazRayo(beamR, e, p);
+  if (arc.getAttribute("d") !== d){ arc.setAttribute("d", d); arcG.setAttribute("d", d); }
+  const pulso = .5 + .5 * Math.sin(e / 180);              // respiración suave del cuerpo
+  body.setAttribute("stroke-width", p < 0 ? (8 + pulso*2).toFixed(1) : "12");
+  glow.setAttribute("opacity", p < 0 ? (.2 + pulso*.08).toFixed(2) : ".42");
+}
 function wheelSVG(){
   R = hasTipo() ? R3 : R0; nClip = 0;
   const e0 = hasDir()? R.d1+4 : R.c+4, els = st.known, n = els.length, step = 2*Math.PI/n, fin = R.t1 || R.e1;
@@ -743,8 +796,7 @@ function wheelSVG(){
   s += separador(hasDir() ? R.d0-2 : e0-2);
   s += aro(fin - (hasTipo() ? 8 : 9), Math.min(199, fin + 7));
   s += alzados.join("");
-  s += `<circle id="beamGlow" class="deco" r="${beamR}" fill="none" stroke="${ORO}" stroke-width="12" opacity=".22"/>`
-     + `<circle id="beam" class="deco" r="${beamR}" fill="none" stroke="#fff6c4" stroke-width="4" opacity=".95"/>`;
+  s += hazSVG();
   // el centro: una gema tallada que se enciende cuando el hechizo está listo
   const gc = R.c, oc = []; for (let k = 0; k < 8; k++){ const a = k*Math.PI/4 + Math.PI/8; oc.push((gc*.62*Math.sin(a)).toFixed(1) + " " + (-gc*.62*Math.cos(a)).toFixed(1)); }
   s += `<circle class="deco" r="${gc+1}" fill="${TINTA}"/>`;
@@ -768,7 +820,7 @@ function openWheel(){
 function closeWheel(){ cancelAnimationFrame(raf); $("wheelBox").classList.remove("on") }
 function tick(){
   const fin = R.t1 || R.e1, r = R.c + (fin - R.c) * Math.min(1,(performance.now()-t0)/dur);
-  beamR = r; for (const id of ["beam","beamGlow"]){ const b = document.getElementById(id); if (b) b.setAttribute("r", r.toFixed(1)); }
+  beamR = r; hazTick(performance.now() - t0);
   if (hasDir() && !sel.dir && r > R.d1) return timeout();     // un límite por anillo
   if (hasTipo() && !sel.el && r > R.e1) return timeout();
   if (r >= fin) return timeout();
