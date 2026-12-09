@@ -32,7 +32,7 @@ Se responde mirando la imagen ampliada, sin leer el código. Cada «no» es un f
 
 - Llamas hechas con triángulos de lados rectos (diablillo).
 - Cara triangular donde antes era redonda; no cambiar rasgos que ya le gustaban.
-- Chimenea, losa y bordillo demasiado cuadrados.
+- Chimenea, losa y bordillo demasiado cuadrados (diablillo). Vale para cualquier obra de piedra o ladrillo: esquinas comidas, desconchones, cantos con el borde irregular y la arista con la luz a trozos; ningún rectángulo limpio.
 - Mangas que son óvalos con la paja encima; cabeza que es un círculo apoyado (espantapájaros).
 - Cuerpos y mangas con polígonos rectos (Señora de la Niebla).
 - Patas, cabeza y remaches superpuestos; boca del cañón como un círculo de Paint; ojos que no se entienden (primera versión del cañón y la tortuga).
