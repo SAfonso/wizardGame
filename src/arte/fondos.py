@@ -436,6 +436,11 @@ def borde_claro(F, tapa, ny, c, f=1.0):
 
 VIL_ZONA = lambda x, y: (x - 232) ** 2 / 80 ** 2 + (y - 120) ** 2 / 70 ** 2 < 1      # detrás del villano
 MAGO_ZONA = lambda x, y: x < 150 and y > 160                                            # tapado por el mago
+V = None                                    # versión vertical (src/arte/fondos_v.py): pinta lo suyo en estos ganchos
+
+
+def _gancho(F, donde, loc):
+    return None if V is None else V(F, donde, loc)
 
 
 # ---------- F1: la pradera al atardecer (villanos 1-10)
@@ -478,7 +483,7 @@ def f1():
     # la pradera
     borde = 124 + ondas(xs, 21, [(1.2, 50), (0.6, 17)])
     suelo = YY >= borde[XX.astype(int)]
-    prof = np.clip((YY - 124) / 164, 0, 1)
+    prof = np.clip((YY - 124) / (H - 124), 0, 1)
     sol_suelo = np.exp(-(((XX - 40) / 220) ** 2)) * (1 - prof) ** 0.6
     t = 0.38 + 0.4 * sol_suelo - 0.15 * prof + 0.3 * (fractal(22) - 0.5) + 0.18 * (ruido2(23, 1.0) - 0.5)
     pasto = rampa("#28403e", "#2e5040", "#3a6442", "#4a7844", "#5e8c44", "#7a9e48", "#9cb04e", "#c2be5a", "#e6c868", n=10)
@@ -495,6 +500,8 @@ def f1():
     cam_c = 186 - 0.5 * (yv - 130) + 10 * np.sin(yv / 30)
     cam_w = 1 + 0.22 * (yv - 128)
     cam = suelo & (np.abs(XX + .5 - cam_c[YY.astype(int)]) < cam_w[YY.astype(int)] * (1 + 0.15 * ondas(YY, 5, [(1, 7)]))) & (YY > 134)
+    c_ = _gancho(F, "camino", locals())
+    if c_ is not None: cam = c_
     F.pinta(cam, rampa("#6a4a4a", "#8a6050", "#a87a5c", "#c8986a", "#e2b87c", n=6),
             0.55 - 0.3 * (XX - cam_c[YY.astype(int)]) / np.maximum(cam_w[YY.astype(int)], 1) + 0.25 * (ruido2(24, 0.9) - 0.5) + 0.2 * (1 - prof), 0.7)
     for _ in range(60):                                       # piedrecitas del camino
@@ -517,11 +524,12 @@ def f1():
     F.capas["copas"] = racimo(F, copa_bolas(26, 30, 46, 36, 61, (4, 8), 1.7), rampa("#1e3040", "#26443e", "#325a40", "#447244", "#5c8a46", "#7ca24a", "#a6b456", "#d8c264", "#ffd878", n=9),
            62, hojas=0.22, borde_luz=("#ffc870", 0.6), glob=0.3, oscura=0.08)
     # hierba, flores y polen
-    luz_h = lambda x, y: 0.45 + 0.5 * math.exp(-((x - 40) / 200) ** 2) * (1 - (y - 124) / 164) ** 0.4
+    luz_h = lambda x, y: 0.45 + 0.5 * math.exp(-((x - 40) / 200) ** 2) * max(0, 1 - (y - 124) / (H - 124)) ** 0.4
     hierba(F, suelo & ~rio & ~cam, rampa("#22383a", "#34583e", "#4e7a42", "#76a04a", "#b4c05c", "#f2d478", n=6), 24, 1500, (3, 8), 126,
            corros=0.35 + 0.65 * ruido2(26, 6), luz=luz_h)
     flores(F, suelo & ~rio & ~cam, [("#ff8ab0", "#ffe08a"), ("#ffd84a", "#e07a2a"), ("#f8f4ee", "#ffd84a"), ("#8ab6ff", "#f8f4ee"), ("#e46a8a", "#ffd0a0")],
-           25, 380, 130, evita=lambda x, y: VIL_ZONA(x, y) and y < 176)
+           25, 380, 130, evita=lambda x, y: VIL_ZONA(x, y) and y < VILLANO[1] + 4)
+    _gancho(F, "delante", locals())
     suaviza(F, f=0.6, bruma=("#e8a090", 0.12))
     chispas(F, 70, 27, YY < 280, "#fff2b0", "#ffcc70", 2.5, 0.35, evita=VIL_ZONA, grande=0.1)
     # plataformas: montículos de hierba con canto de tierra
@@ -544,6 +552,7 @@ def f1():
         if (cx, cy) == MAGO[:2]:
             flores(F, tapa, [("#ff8ab0", "#ffe08a"), ("#f8f4ee", "#ffd84a")], s + 5, 30, cy - ry)
         tinta(F, tapa | canto, "#1e1828")
+    _gancho(F, "fin", locals())
     return F
 
 
@@ -595,7 +604,7 @@ def f2():
     # el suelo: musgo, hojarasca y charcos de luz
     xs = np.arange(W, dtype=float); borde = 134 + ondas(xs, 41, [(1.5, 60)])
     suelo = YY >= borde[XX.astype(int)]
-    prof = np.clip((YY - 134) / 154, 0, 1)
+    prof = np.clip((YY - 134) / (H - 134), 0, 1)
     charco = np.exp(-(((XX - 110) / 70) ** 2 + ((YY - 196) / 34) ** 2)) * 0.9 + np.exp(-(((XX - 40) / 40) ** 2 + ((YY - 150) / 14) ** 2)) * 0.6
     t = 0.42 - 0.12 * prof + 0.35 * charco + 0.3 * (fractal(42) - 0.5) + 0.15 * (ruido2(43, 1.0) - 0.5)
     F.pinta(suelo, rampa("#1e2a3a", "#24383c", "#2c4a3e", "#386040", "#4a7644", "#628c48", "#80a24e", "#a6b85a", "#d0c46a", n=10), t, 0.8)
@@ -606,6 +615,8 @@ def f2():
     cam_c = 150 - 0.3 * (yv - 136) + 14 * np.sin(yv / 26)
     cam_w = 1 + 0.16 * (yv - 134)
     cam = suelo & (np.abs(XX + .5 - cam_c[YY.astype(int)]) < cam_w[YY.astype(int)] * (1 + 0.2 * ondas(YY, 5, [(1, 7)]))) & (YY > 138)
+    c_ = _gancho(F, "camino", locals())
+    if c_ is not None: cam = c_
     F.pinta(cam, rampa("#3a2c3a", "#54403e", "#705646", "#8e6e50", "#b08c60", n=5), 0.4 + 0.45 * charco + 0.25 * (ruido2(47, 0.9) - 0.5), 0.7)
     # rocas, matorrales, helechos, setas
     for (x, y, rx_, ry_, s) in [(30, 170, 10, 6, 51), (176, 156, 7, 4, 52), (300, 230, 14, 8, 53), (186, 262, 10, 6, 54)]:
@@ -618,10 +629,11 @@ def f2():
     hierba(F, suelo & ~cam, rampa("#1e2e3a", "#2a4a3e", "#3e6a44", "#5e8c4a", "#94b056", "#d0c86a", n=6), 46, 900, (3, 7), 134,
            corros=0.25 + 0.6 * ruido2(48, 6), luz=lambda x, y: 0.35 + 0.65 * min(1, math.exp(-(((x - 110) / 70) ** 2 + ((y - 196) / 34) ** 2)) * 0.9 + 0.2))
     flores(F, suelo & ~cam, [("#9ab0ff", "#e8eeff"), ("#c090ff", "#f0e0ff"), ("#f8f4ee", "#ffe080")], 49, 70, 138,
-           evita=lambda x, y: VIL_ZONA(x, y) and y < 176)
+           evita=lambda x, y: VIL_ZONA(x, y) and y < VILLANO[1] + 4)
     helecho_r = rampa("#142a30", "#2a5a3a", "#44803e", "#68a046", "#9cc254", "#d4dc6a", n=6)
     for (x, y, e, s) in [(160, 202, 1.1, 71), (16, 166, 1.0, 72), (292, 280, 1.7, 73), (176, 288, 1.5, 74), (308, 190, 1.2, 75), (100, 168, 0.8, 76)]:
         helecho(F, x, y, e, helecho_r, s)
+    _gancho(F, "delante", locals())
     suaviza(F, f=0.6, bruma=("#8a8ab0", 0.12))
     chispas(F, 60, 87, YY < 270, "#f4ffb0", "#c8f060", 4.0, 0.45, evita=VIL_ZONA, grande=0.2)
     # plataforma del villano: un tocón grande cortado a ras, con anillos, musgo y setas
@@ -645,7 +657,7 @@ def f2():
     perfil_tapa(F, tapa & ~musg, canto, "#4a3034")
     borde_claro(F, tapa, ny, "#ffe2a0", 0.8)
     tinta(F, tapa | canto, "#1a1424")
-    for (x, y, e, s) in [(166, 186, 1.2, 88), (172, 188, 0.8, 89), (298, 184, 1.0, 90)]:
+    for (x, y, e, s) in [(cx - 66, cy + 14, 1.2, 88), (cx - 60, cy + 16, 0.8, 89), (cx + 66, cy + 12, 1.0, 90)]:
         seta(F, x, y, e, rampa("#1e6a72", "#2a90a0", "#4ac0c8", "#8ae8e0", "#d4fff4", n=5), rampa("#9a9cae", "#c8ccd4", "#eef0f0", n=3), s,
              brilla=("#7af0e0", 8 * e), motas="#e8fff8")
     # la del mago: un montículo de musgo con raíces
@@ -663,6 +675,7 @@ def f2():
     hierba(F, tapa, rampa("#24403e", "#3e6c44", "#6e9a4e", "#b8c466", n=4), 58, 380, (2, 4), cy - ry, luz=lambda x, y: 0.8)
     borde_claro(F, tapa, ny, "#e8e0a0", 0.6)
     tinta(F, tapa | canto, "#1a1424")
+    _gancho(F, "fin", locals())
     return F
 
 
@@ -731,7 +744,7 @@ def f3(fase=None):
     F.plano(lago & ~np.roll(lago, 1, axis=0), "#e8f8ff")
     contorno_color(F, lago, "#1a2c58", "todo")
     # campo de nieve: ventisqueros con la cresta iluminada y la sombra azul y violeta detrás
-    prof = np.clip((YY - 126) / 162, 0, 1)
+    prof = np.clip((YY - 126) / (H - 126), 0, 1)
     duna = ruido2(67, (5, 22)) * 0.7 + ruido2(68, (2.5, 9)) * 0.3
     gy = np.gradient(duna, axis=0) * 30 * (0.4 + prof) - np.gradient(duna, axis=1) * 10
     t = 0.66 - 0.3 * prof + np.clip(-gy, -0.3, 0.3) * 0.7 + 0.12 * (duna - 0.5) + 0.05 * (ruido2(69, 0.8) - 0.5)
@@ -766,6 +779,7 @@ def f3(fase=None):
     for k in range(9):
         x, y = 196 - k * 7 + 2 * (k % 2), 286 - k * 6
         F.plano(elipse(x, y, 1.6, 1), "#3c4c8a"); F.px(x - 1, y - 1, "#2c3070")
+    _gancho(F, "delante", locals())
     suaviza(F, f=0.6, bruma=("#7aa0c8", 0.12))
     # plataformas: losa de roca con capa de nieve y canto de hielo con carámbanos
     for (cx, cy, rx, ry), gro, s in [(VILLANO, 9, 71), (MAGO, 11, 72)]:
@@ -795,6 +809,7 @@ def f3(fase=None):
         borde_claro(F, tapa, ny, "#ffffff", 0.85)
         tinta(F, cuerpo | bajo, "#141a3a")
     chispas(F, 140, 77, YY < 288, "#ffffff", "#c0e0ff", 2.0, 0.35, evita=lambda x, y: VIL_ZONA(x, y) and False, grande=0.25)
+    _gancho(F, "fin", locals())
     return F
 
 
@@ -898,7 +913,7 @@ def f4(fase=None):
     junta_h = np.abs(np.diff(np.pad(fila, ((1, 0), (0, 0)), mode="edge"), axis=0)) > 0
     nitidez = np.clip((YY - 140) / 40, 0, 1)
     hsh = np.sin(fila * 7.7 + np.floor(u) * 3.3)
-    prof = np.clip((YY - 128) / 160, 0, 1)
+    prof = np.clip((YY - 128) / (H - 128), 0, 1)
     luz_l = np.exp(-(((XX - 60) / 160) ** 2)) * (1 - prof) ** 0.5
     t = 0.5 + 0.25 * luz_l - 0.15 * prof + 0.14 * hsh * nitidez - 0.45 * (junta_v | junta_h) * nitidez + 0.1 * (ruido2(92, 1.0) - 0.5)
     F.pinta(suelo, rampa("#1e1030", "#2a163a", "#381e46", "#482852", "#5a345c", "#704466", "#8c566c", "#b07070", n=8), t, 0.6)
@@ -950,6 +965,7 @@ def f4(fase=None):
         cristales(F, x, y, e, rampa("#3a1a7a", "#6a2ab0", "#a050e0", "#e090ff", "#ffe0ff", n=5), s0, 4, brillo="#c060ff")
     hierba(F, suelo & (junta_v | junta_h) & (YY > 150), rampa("#1e2a36", "#2a4a3e", "#3e6446", "#6a8c56", n=4), 99, 300, (2, 5), 140,
            corros=ruido2(93, 3), luz=lambda x, y: 0.6)
+    _gancho(F, "delante", locals())
     suaviza(F, f=0.6, bruma=("#7a3a6a", 0.15))
     chispas(F, 45, 100, YY < 260, "#ffd090", "#ff6a40", 2.5, 0.4, evita=VIL_ZONA, grande=0.1)
     chispas(F, 45, 101, YY < 280, "#f0c8ff", "#a050ff", 3.5, 0.45, evita=VIL_ZONA, grande=0.2)
@@ -987,6 +1003,7 @@ def f4(fase=None):
     perfil_tapa(F, tapa, canto, "#2e1a3c")
     borde_claro(F, tapa, ny, "#f0b0c0", 0.55)
     tinta(F, tapa | canto, "#140a20")
+    _gancho(F, "fin", locals())
     return F
 
 
@@ -1128,7 +1145,7 @@ def f0(fase=None, combate=True):
     # la plaza: empedrado de adoquines de arenisca
     xs = np.arange(W, dtype=float)
     suelo = YY >= 127 + 0.5 * ondas(xs, 220, [(1, 30)])[XX.astype(int)]
-    prof = np.clip((YY - 128) / 160, 0, 1)
+    prof = np.clip((YY - 128) / (H - 128), 0, 1)
     luz_s = 0.3 * np.exp(-(((XX - 70) / 150) ** 2)) * (1 - prof) ** 0.4 - 0.12 * prof
     sombra_casas = 0.18 * np.clip(1 - (YY - 128) / 10, 0, 1)
     F.capas["_suelo"] = suelo
@@ -1176,6 +1193,7 @@ def f0(fase=None, combate=True):
         racimo(F, copa_bolas(x, y - 3, 4, 3, s, (1.6, 2.4)), rampa("#1e3a2e", "#2e5a3a", "#4a7a42", "#76a04a", "#b4c05c", n=5), s, hojas=0.2, ruido=0.05)
         for k in range(4): F.px(x - 3 + k * 2, y - 4 - (k % 2), ["#ff6a8a", "#ffd84a"][k % 2])
         tinta(F, mm, "#3a2026")
+    _gancho(F, "delante", locals())
     suaviza(F, f=0.55, bruma=("#e8dcc8", 0.12))
     chispas(F, 26, 229, (YY < 200) & (XX < 150), "#fffbe0", "#ffe8a0", 2.2, 0.3, evita=VIL_ZONA, grande=0.08)
     # plataformas: estrados redondos empedrados con bordillo de sillares
@@ -1199,6 +1217,7 @@ def f0(fase=None, combate=True):
         perfil_tapa(F, tapa, canto, piedra_b[1])
         borde_claro(F, tapa, ny, "#fff0d0", 0.8)
         tinta(F, tapa | canto, "#2a2030")
+    _gancho(F, "fin", locals())
     return F
 
 

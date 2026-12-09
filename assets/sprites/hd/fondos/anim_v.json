@@ -1,0 +1,1088 @@
+{
+ "como": {
+  "coordenadas": "En píxeles del PNG del fondo vertical (320x640), con el mismo criterio que anim.json: 1 px del PNG es 1 px del lienzo. Horizonte en y ≈ 260; plataforma del villano en (224, 330), la del mago en (84, 548).",
+  "orden": "fondo V*.png → recortes (tiras opacas) → capas que se mecen → pulsos → fijos → partículas → villano y todo lo demás.",
+  "capas": "PNG de 320x640 que se pinta en (dx, dy) = round(amplitud * sin(2π (t / periodo + desfase))). Va encima del fondo completo, así que al moverse no deja huecos.",
+  "recortes": "Tira de fotogramas opacos (w x h cada uno, en fila) que se pinta en (x, y) tapando ese trozo del fondo. modo 'bucle': cambia de fotograma cada 'seg' s. modo 'fundido': funde del fotograma i al i+1 en 'seg' s (globalAlpha) y vuelve a empezar.",
+  "pulsos": "Resplandor que se pinta centrado en (x, y) con globalCompositeOperation = 'lighter' y alfa = min + (max - min) * (0.5 + 0.5 sin(2π (t / periodo + desfase))).",
+  "fijos": "Sprite de tira (w x h por fotograma) con su esquina en (x, y). 'secuencia' = fotogramas en orden, cada uno 'seg' s; luego se repite. 'deriva' (si hay): se pasea en una elipse de radios [rx, ry] alrededor de (x, y) con ese periodo (con un poco de ocho: dy usa el doble de frecuencia). 'espejo': dibujar volteado en horizontal. Un -1 en la secuencia es «no se ve» (para destellos que salen de vez en cuando).",
+  "particulas": "Mantener 'cantidad' vivas. Cada una nace en un punto al azar de 'zona' [x, y, w, h], con velocidad 'vel' [vx, vy] px/s ± 'vel_azar', vive 'vida' [min, max] s (y muere si sale de la pantalla), aparece y se apaga en 'fundido' s, hace 'vaiven' [amplitud px, periodo s] en horizontal si lo tiene y pasa sus fotogramas cada 'seg' s (empezando en uno al azar, o en el 0 si 'primer_fotograma' es 0). Si 'evita' es true, su alfa se multiplica por 0 dentro de la elipse 'evita_villano' (y sube suave en un margen de 12 px). Posiciones redondeadas a píxel entero.",
+  "quieto": "Con prefers-reduced-motion no se anima nada: solo el V*.png."
+ },
+ "evita_villano": [
+  224,
+  240,
+  86,
+  104
+ ],
+ "V0": {
+  "capas": [
+   {
+    "archivo": "V0_copas.png",
+    "amplitud": [
+     1,
+     0
+    ],
+    "periodo": 5.0,
+    "desfase": 0.0
+   }
+  ],
+  "recortes": [
+   {
+    "archivo": "V0_fuente.png",
+    "x": 105,
+    "y": 230,
+    "w": 59,
+    "h": 57,
+    "fotogramas": 4,
+    "modo": "bucle",
+    "seg": 0.16
+   }
+  ],
+  "pulsos": [],
+  "fijos": [
+   {
+    "sprite": "anim/paloma.png",
+    "w": 16,
+    "h": 13,
+    "fotogramas": 4,
+    "x": 196,
+    "y": 402,
+    "secuencia": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     2,
+     1,
+     2,
+     1,
+     0,
+     0,
+     3,
+     3,
+     0,
+     0,
+     0,
+     0
+    ],
+    "seg": 0.22,
+    "espejo": false
+   },
+   {
+    "sprite": "anim/paloma.png",
+    "w": 16,
+    "h": 13,
+    "fotogramas": 4,
+    "x": 216,
+    "y": 414,
+    "secuencia": [
+     0,
+     0,
+     3,
+     3,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     2,
+     2,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "seg": 0.2,
+    "espejo": true
+   },
+   {
+    "sprite": "anim/mariposa.png",
+    "w": 11,
+    "h": 9,
+    "fotogramas": 4,
+    "x": 44,
+    "y": 272,
+    "secuencia": [
+     0,
+     1,
+     2,
+     1
+    ],
+    "seg": 0.12,
+    "deriva": {
+     "radio": [
+      12,
+      5
+     ],
+     "periodo": 7.0
+    }
+   },
+   {
+    "sprite": "anim/mariposa_azul.png",
+    "w": 11,
+    "h": 9,
+    "fotogramas": 4,
+    "x": 270,
+    "y": 540,
+    "secuencia": [
+     0,
+     1,
+     2,
+     1
+    ],
+    "seg": 0.14,
+    "deriva": {
+     "radio": [
+      10,
+      4
+     ],
+     "periodo": 8.0
+    }
+   }
+  ],
+  "particulas": [
+   {
+    "sprite": "anim/hoja.png",
+    "w": 8,
+    "h": 8,
+    "fotogramas": 4,
+    "tipo": "hoja",
+    "zona": [
+     4,
+     162,
+     76,
+     40
+    ],
+    "cantidad": 2,
+    "vel": [
+     5,
+     9
+    ],
+    "vel_azar": [
+     3,
+     2
+    ],
+    "vaiven": [
+     5,
+     2.6
+    ],
+    "vida": [
+     9,
+     14
+    ],
+    "fundido": 0.8,
+    "seg": 0.28,
+    "alfa": 1.0,
+    "evita": true
+   },
+   {
+    "sprite": "anim/mota_luz.png",
+    "w": 3,
+    "h": 3,
+    "fotogramas": 4,
+    "tipo": "mota de luz",
+    "zona": [
+     10,
+     172,
+     300,
+     360
+    ],
+    "cantidad": 12,
+    "vel": [
+     1.5,
+     -1.0
+    ],
+    "vel_azar": [
+     1.5,
+     1.5
+    ],
+    "vaiven": [
+     3,
+     5.0
+    ],
+    "vida": [
+     4,
+     7
+    ],
+    "fundido": 1.2,
+    "seg": 0.35,
+    "alfa": 0.8,
+    "evita": true
+   }
+  ]
+ },
+ "V1": {
+  "capas": [
+   {
+    "archivo": "V1_copas.png",
+    "amplitud": [
+     1,
+     0
+    ],
+    "periodo": 5.5,
+    "desfase": 0.0
+   }
+  ],
+  "recortes": [],
+  "pulsos": [],
+  "fijos": [
+   {
+    "sprite": "anim/mariposa.png",
+    "w": 11,
+    "h": 9,
+    "fotogramas": 4,
+    "x": 20,
+    "y": 264,
+    "secuencia": [
+     0,
+     1,
+     2,
+     1
+    ],
+    "seg": 0.12,
+    "deriva": {
+     "radio": [
+      10,
+      5
+     ],
+     "periodo": 6.5
+    }
+   },
+   {
+    "sprite": "anim/mariposa_azul.png",
+    "w": 11,
+    "h": 9,
+    "fotogramas": 4,
+    "x": 240,
+    "y": 426,
+    "secuencia": [
+     0,
+     1,
+     2,
+     1
+    ],
+    "seg": 0.14,
+    "deriva": {
+     "radio": [
+      12,
+      4
+     ],
+     "periodo": 8.0
+    }
+   },
+   {
+    "sprite": "anim/mariposa.png",
+    "w": 11,
+    "h": 9,
+    "fotogramas": 4,
+    "x": 296,
+    "y": 520,
+    "secuencia": [
+     0,
+     1,
+     2,
+     1
+    ],
+    "seg": 0.13,
+    "deriva": {
+     "radio": [
+      9,
+      4
+     ],
+     "periodo": 7.2
+    }
+   }
+  ],
+  "particulas": [
+   {
+    "sprite": "anim/polen.png",
+    "w": 3,
+    "h": 3,
+    "fotogramas": 4,
+    "tipo": "polen",
+    "zona": [
+     0,
+     232,
+     320,
+     330
+    ],
+    "cantidad": 18,
+    "vel": [
+     2.5,
+     -1.2
+    ],
+    "vel_azar": [
+     1.5,
+     1.2
+    ],
+    "vaiven": [
+     3,
+     4.5
+    ],
+    "vida": [
+     4,
+     8
+    ],
+    "fundido": 1.2,
+    "seg": 0.3,
+    "alfa": 0.85,
+    "evita": true
+   },
+   {
+    "sprite": "anim/hoja.png",
+    "w": 8,
+    "h": 8,
+    "fotogramas": 4,
+    "tipo": "hoja",
+    "zona": [
+     0,
+     90,
+     70,
+     60
+    ],
+    "cantidad": 2,
+    "vel": [
+     5,
+     9
+    ],
+    "vel_azar": [
+     2,
+     2
+    ],
+    "vaiven": [
+     5,
+     2.8
+    ],
+    "vida": [
+     9,
+     14
+    ],
+    "fundido": 0.8,
+    "seg": 0.28,
+    "alfa": 1.0,
+    "evita": true
+   }
+  ]
+ },
+ "V2": {
+  "capas": [
+   {
+    "archivo": "V2_copas.png",
+    "amplitud": [
+     1,
+     0
+    ],
+    "periodo": 6.0,
+    "desfase": 0.25
+   }
+  ],
+  "recortes": [],
+  "pulsos": [
+   {
+    "sprite": "anim/brillo_cian.png",
+    "x": 150,
+    "y": 342,
+    "alfa": [
+     0.15,
+     0.45
+    ],
+    "periodo": 3.5,
+    "desfase": 0.0
+   },
+   {
+    "sprite": "anim/brillo_cian.png",
+    "x": 298,
+    "y": 377,
+    "alfa": [
+     0.15,
+     0.45
+    ],
+    "periodo": 4.2,
+    "desfase": 0.4
+   },
+   {
+    "sprite": "anim/brillo_cian.png",
+    "x": 160,
+    "y": 341,
+    "alfa": [
+     0.15,
+     0.45
+    ],
+    "periodo": 3.8,
+    "desfase": 0.7
+   },
+   {
+    "sprite": "anim/brillo_cian.png",
+    "x": 44,
+    "y": 305,
+    "alfa": [
+     0.15,
+     0.45
+    ],
+    "periodo": 4.6,
+    "desfase": 0.2
+   },
+   {
+    "sprite": "anim/brillo_cian.png",
+    "x": 202,
+    "y": 432,
+    "alfa": [
+     0.15,
+     0.45
+    ],
+    "periodo": 4.0,
+    "desfase": 0.55
+   },
+   {
+    "sprite": "anim/brillo_cian.png",
+    "x": 244,
+    "y": 524,
+    "alfa": [
+     0.15,
+     0.45
+    ],
+    "periodo": 3.6,
+    "desfase": 0.3
+   },
+   {
+    "sprite": "anim/brillo_cian.png",
+    "x": 24,
+    "y": 390,
+    "alfa": [
+     0.15,
+     0.45
+    ],
+    "periodo": 4.4,
+    "desfase": 0.85
+   }
+  ],
+  "fijos": [],
+  "particulas": [
+   {
+    "sprite": "anim/mota_luz.png",
+    "w": 3,
+    "h": 3,
+    "fotogramas": 4,
+    "tipo": "mota en los haces de luz",
+    "zona": [
+     20,
+     142,
+     110,
+     120
+    ],
+    "cantidad": 9,
+    "vel": [
+     1.2,
+     2.0
+    ],
+    "vel_azar": [
+     1.0,
+     1.0
+    ],
+    "vaiven": [
+     2,
+     5.0
+    ],
+    "vida": [
+     5,
+     8
+    ],
+    "fundido": 1.5,
+    "seg": 0.35,
+    "alfa": 0.85,
+    "evita": true
+   },
+   {
+    "sprite": "anim/luciernaga.png",
+    "w": 9,
+    "h": 9,
+    "fotogramas": 4,
+    "tipo": "luciérnaga",
+    "zona": [
+     0,
+     272,
+     320,
+     300
+    ],
+    "cantidad": 14,
+    "vel": [
+     0,
+     -1.5
+    ],
+    "vel_azar": [
+     3,
+     2
+    ],
+    "vaiven": [
+     6,
+     3.5
+    ],
+    "vida": [
+     4,
+     7
+    ],
+    "fundido": 1.0,
+    "seg": 0.3,
+    "alfa": 1.0,
+    "evita": true
+   },
+   {
+    "sprite": "anim/hoja_otono.png",
+    "w": 8,
+    "h": 8,
+    "fotogramas": 4,
+    "tipo": "hoja",
+    "zona": [
+     0,
+     110,
+     320,
+     40
+    ],
+    "cantidad": 2,
+    "vel": [
+     4,
+     8
+    ],
+    "vel_azar": [
+     2,
+     2
+    ],
+    "vaiven": [
+     5,
+     2.8
+    ],
+    "vida": [
+     10,
+     16
+    ],
+    "fundido": 0.8,
+    "seg": 0.3,
+    "alfa": 1.0,
+    "evita": true
+   }
+  ]
+ },
+ "V3": {
+  "capas": [],
+  "recortes": [
+   {
+    "archivo": "V3_aurora.png",
+    "x": 0,
+    "y": 131,
+    "w": 200,
+    "h": 84,
+    "fotogramas": 6,
+    "modo": "fundido",
+    "seg": 1.6
+   }
+  ],
+  "pulsos": [
+   {
+    "sprite": "anim/brillo_azul.png",
+    "x": 296,
+    "y": 394,
+    "alfa": [
+     0.0,
+     0.35
+    ],
+    "periodo": 4.0,
+    "desfase": 0.0
+   },
+   {
+    "sprite": "anim/brillo_azul.png",
+    "x": 190,
+    "y": 364,
+    "alfa": [
+     0.0,
+     0.3
+    ],
+    "periodo": 5.0,
+    "desfase": 0.5
+   },
+   {
+    "sprite": "anim/brillo_azul.png",
+    "x": 276,
+    "y": 504,
+    "alfa": [
+     0.0,
+     0.35
+    ],
+    "periodo": 4.4,
+    "desfase": 0.25
+   }
+  ],
+  "fijos": [
+   {
+    "sprite": "anim/destello.png",
+    "w": 9,
+    "h": 9,
+    "fotogramas": 4,
+    "x": 294,
+    "y": 380,
+    "secuencia": [
+     0,
+     1,
+     2,
+     1,
+     0,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "seg": 0.12
+   },
+   {
+    "sprite": "anim/destello.png",
+    "w": 9,
+    "h": 9,
+    "fotogramas": 4,
+    "x": 182,
+    "y": 354,
+    "secuencia": [
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     0,
+     1,
+     2,
+     1,
+     0,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "seg": 0.12
+   },
+   {
+    "sprite": "anim/destello.png",
+    "w": 9,
+    "h": 9,
+    "fotogramas": 4,
+    "x": 300,
+    "y": 396,
+    "secuencia": [
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     0,
+     1,
+     2,
+     1,
+     0,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "seg": 0.12
+   },
+   {
+    "sprite": "anim/destello.png",
+    "w": 9,
+    "h": 9,
+    "fotogramas": 4,
+    "x": 106,
+    "y": 274,
+    "secuencia": [
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     0,
+     1,
+     2,
+     1,
+     0,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "seg": 0.12
+   },
+   {
+    "sprite": "anim/destello.png",
+    "w": 9,
+    "h": 9,
+    "fotogramas": 4,
+    "x": 274,
+    "y": 490,
+    "secuencia": [
+     -1,
+     -1,
+     -1,
+     0,
+     1,
+     2,
+     1,
+     0,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "seg": 0.12
+   }
+  ],
+  "particulas": [
+   {
+    "sprite": "anim/copo.png",
+    "w": 5,
+    "h": 5,
+    "fotogramas": 4,
+    "tipo": "copo",
+    "zona": [
+     0,
+     -10,
+     320,
+     20
+    ],
+    "cantidad": 40,
+    "vel": [
+     -3,
+     9
+    ],
+    "vel_azar": [
+     2,
+     3
+    ],
+    "vaiven": [
+     4,
+     4.0
+    ],
+    "vida": [
+     50,
+     75
+    ],
+    "fundido": 1.0,
+    "seg": 0.4,
+    "alfa": 0.85,
+    "evita": true
+   },
+   {
+    "sprite": "anim/destello.png",
+    "w": 9,
+    "h": 9,
+    "fotogramas": 4,
+    "tipo": "escarcha que brilla en la nieve",
+    "zona": [
+     0,
+     282,
+     320,
+     288
+    ],
+    "cantidad": 5,
+    "vel": [
+     0,
+     0
+    ],
+    "vel_azar": [
+     0,
+     0
+    ],
+    "vida": [
+     0.6,
+     0.6
+    ],
+    "fundido": 0.1,
+    "seg": 0.15,
+    "alfa": 0.9,
+    "evita": true,
+    "primer_fotograma": 0
+   }
+  ]
+ },
+ "V4": {
+  "capas": [],
+  "recortes": [
+   {
+    "archivo": "V4_llama.png",
+    "x": 130,
+    "y": 247,
+    "w": 25,
+    "h": 33,
+    "fotogramas": 4,
+    "modo": "bucle",
+    "seg": 0.14
+   }
+  ],
+  "pulsos": [
+   {
+    "sprite": "anim/brillo_ventana.png",
+    "x": 26,
+    "y": 212,
+    "alfa": [
+     0.1,
+     0.35
+    ],
+    "periodo": 5.0,
+    "desfase": 0.0
+   },
+   {
+    "sprite": "anim/brillo_azul.png",
+    "x": 140,
+    "y": 270,
+    "alfa": [
+     0.1,
+     0.3
+    ],
+    "periodo": 1.7,
+    "desfase": 0.0
+   },
+   {
+    "sprite": "anim/brillo_violeta.png",
+    "x": 306,
+    "y": 368,
+    "alfa": [
+     0.0,
+     0.4
+    ],
+    "periodo": 3.6,
+    "desfase": 0.0
+   },
+   {
+    "sprite": "anim/brillo_violeta.png",
+    "x": 214,
+    "y": 410,
+    "alfa": [
+     0.0,
+     0.4
+    ],
+    "periodo": 4.4,
+    "desfase": 0.5
+   },
+   {
+    "sprite": "anim/brillo_violeta.png",
+    "x": 16,
+    "y": 346,
+    "alfa": [
+     0.0,
+     0.4
+    ],
+    "periodo": 4.0,
+    "desfase": 0.25
+   },
+   {
+    "sprite": "anim/brillo_violeta.png",
+    "x": 122,
+    "y": 176,
+    "alfa": [
+     0.0,
+     0.4
+    ],
+    "periodo": 5.0,
+    "desfase": 0.7
+   },
+   {
+    "sprite": "anim/brillo_violeta.png",
+    "x": 262,
+    "y": 528,
+    "alfa": [
+     0.0,
+     0.4
+    ],
+    "periodo": 4.2,
+    "desfase": 0.35
+   },
+   {
+    "sprite": "anim/brillo_violeta.png",
+    "x": 196,
+    "y": 456,
+    "alfa": [
+     0.0,
+     0.4
+    ],
+    "periodo": 3.8,
+    "desfase": 0.8
+   },
+   {
+    "sprite": "anim/brillo_violeta.png",
+    "x": 318,
+    "y": 556,
+    "alfa": [
+     0.0,
+     0.4
+    ],
+    "periodo": 4.6,
+    "desfase": 0.15
+   }
+  ],
+  "fijos": [],
+  "particulas": [
+   {
+    "sprite": "anim/brasa.png",
+    "w": 5,
+    "h": 5,
+    "fotogramas": 4,
+    "tipo": "brasa",
+    "zona": [
+     0,
+     470,
+     320,
+     120
+    ],
+    "cantidad": 12,
+    "vel": [
+     1.5,
+     -10
+    ],
+    "vel_azar": [
+     2,
+     3
+    ],
+    "vaiven": [
+     4,
+     3.0
+    ],
+    "vida": [
+     5,
+     9
+    ],
+    "fundido": 1.0,
+    "seg": 0.4,
+    "alfa": 0.9,
+    "evita": true
+   },
+   {
+    "sprite": "anim/chispa_violeta.png",
+    "w": 7,
+    "h": 7,
+    "fotogramas": 4,
+    "tipo": "mota violeta",
+    "zona": [
+     0,
+     192,
+     320,
+     400
+    ],
+    "cantidad": 12,
+    "vel": [
+     0.5,
+     -2.5
+    ],
+    "vel_azar": [
+     1.5,
+     1.5
+    ],
+    "vaiven": [
+     3,
+     4.0
+    ],
+    "vida": [
+     3,
+     6
+    ],
+    "fundido": 1.0,
+    "seg": 0.25,
+    "alfa": 0.9,
+    "evita": true
+   }
+  ]
+ }
+}

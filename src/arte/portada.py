@@ -217,6 +217,7 @@ def camino_suelo(F, fo, cam, cam_c, cam_w, y_lejos, y_cerca, contraste, sem=90, 
             continue
         x0, x1 = int(x - tam - 2), int(x + tam + 3); y0, y1 = int(y - tam - 2), int(y + tam + 3)
         x0, y0 = max(0, x0), max(0, y0); x1, y1 = min(img.shape[1], x1), min(Hh, y1)
+        if x1 <= x0 or y1 <= y0: continue                                      # fuera del lienzo
         yy, xx = np.mgrid[y0:y1, x0:x1].astype(float) + 0.5
         nx, ny = (xx - x) / tam, (yy - y) / (tam * 0.78)
         an = np.arctan2(ny, nx); ph = r.uniform(6)
