@@ -19,9 +19,9 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 | # | ID | Personaje | Estado |
 |---|----|-----------|--------|
 | — | MAGO | El mago (de espaldas) | en revisión de Sergio (2x, sin hebilla a la vista) |
-| 1 | T01 | Diablillo de la chimenea | en curso (devuelto — chimenea, losa y bordillo demasiado cuadrados) |
+| 1 | T01 | Diablillo de la chimenea | en curso — Sergio (9-dic), sobre la vuelta 2: «lo de los dedos, las orejas y los cuernos no me parece tan relevante. De hecho, me gusta bastante así. Lo único que cambiaría es que en vez de ser recto se vea un poco la chimenea como en ángulo, con un poco de fondo, como si estuviese un poquito en diagonal y se viese un poquito el fondo de la chimenea.» |
 | 2 | T02 | Espantapájaros de paja | en revisión de Sergio (rehecho) |
-| 3 | T03 | Monstruo de hojarasca | necesita a Sergio (3 vueltas sin aprobar; mejorados contorno, ojos, ramitas, garganta y base. Pendiente según el revisor: hojas de arriba como tejas rectas sin nervio; mitad derecha tan oscura que parece barro; labios de hoja que no se leen; dientes en peine; párpados como barra recta; hueco rectangular entre los ojos; tramado mecánico en la sombra) |
+| 3 | T03 | Monstruo de hojarasca | en revisión de Sergio (vuelta 3) — Sergio (9-dic): «yo lo veo bastante bien así como está. Yo sí veo un montón de hojas, veo que está bien ese estilo.» |
 | 4 | T04 | Juguete de cuerda | en curso (primera tanda: repaso con el revisor) |
 | 5 | T05 | Piedrecita gruñona | en curso (primera tanda: repaso con el revisor) |
 | 6 | T06 | Gota de gelatina | aprobado |
