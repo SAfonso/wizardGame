@@ -10,7 +10,7 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 
 ### Prioridad
 
-1. **T01 Diablillo**: Sergio lo devolvió: la chimenea, la losa y el bordillo son demasiado cuadrados. Bordes gastados, desconchones, losa con canto irregular.
+1. ~~**T01 Diablillo**~~: aprobado por Sergio (9-dic).
 2. Pasar por el revisor los del tutorial hechos en la primera tanda (T03, T04, T05, T07, T08, T10, T12) antes de enseñárselos otra vez a Sergio.
 3. Seguir por la lección de tipos (26–30) y luego del 13 al 55.
 
@@ -19,7 +19,7 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 | # | ID | Personaje | Estado |
 |---|----|-----------|--------|
 | — | MAGO | El mago (de espaldas) | en revisión de Sergio (2x, sin hebilla a la vista) |
-| 1 | T01 | Diablillo de la chimenea | en revisión de Sergio (chimenea en tres cuartos, con lateral y boca tiznada al fondo; resto igual que la vuelta 2) — Sergio (9-dic), sobre la vuelta 2: «lo de los dedos, las orejas y los cuernos no me parece tan relevante. De hecho, me gusta bastante así. Lo único que cambiaría es que en vez de ser recto se vea un poco la chimenea como en ángulo, con un poco de fondo, como si estuviese un poquito en diagonal y se viese un poquito el fondo de la chimenea.» |
+| 1 | T01 | Diablillo de la chimenea | aprobado — Sergio (9-dic): «El diablo me parece que ha quedado perfecto». Evolución guardada en `docs/evolucion/diablillo/` |
 | 2 | T02 | Espantapájaros de paja | en revisión de Sergio (rehecho) |
 | 3 | T03 | Monstruo de hojarasca | en revisión de Sergio (vuelta 3) — Sergio (9-dic): «yo lo veo bastante bien así como está. Yo sí veo un montón de hojas, veo que está bien ese estilo.» |
 | 4 | T04 | Juguete de cuerda | en curso (fallos graves filtrados: llave de cuerda pegada al fusil, engranaje pegado en la cadera, ojos de punto) |
