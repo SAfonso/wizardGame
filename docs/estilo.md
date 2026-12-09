@@ -50,6 +50,7 @@ Se responde mirando la imagen ampliada, sin leer el código. Cada «no» es un f
 - Recolorear una variante entera (cañón violeta, cañón verde) queda feo.
 - La niebla hecha con trazos verticales sueltos parece «hilos» (Bandido y Señora de la Niebla); y una voluta larga que cuelga parece «un rejo de pulpo». La niebla va en bocanadas redondas que se deshacen.
 - Fondos oscuros, básicos y «vectoriales», «como una Game Boy de hace 20 años». Sergio quiere fondos coloridos, cargados de cosas (árboles, nubes…) y lustrosos: varias capas, textura pintada en pixel art y el mismo nivel de detalle que los sprites.
+- Caminos de tierra de un solo color liso con borde limpio (portada). Sergio: «ese camino queda muy vectorial, muy básico». Un camino lleva rampa de 5–6 tonos con tramado, roderas, charcos, piedras de varios tamaños con luz y sombra, hierba que invade el borde y crece en el centro, y perspectiva (lejos estrecho, liso y azulado; cerca ancho y con detalle).
 
 ## Herramientas
 

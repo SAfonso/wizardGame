@@ -29,22 +29,46 @@ INK = "#17121f"
 
 
 def fondo(k="F1"):
-    """F1 (o F0) tal como lo dibuja fondos.py, pero sin las dos plataformas del combate."""
+    """F1 (o F0) tal como lo dibuja fondos.py, pero sin las dos plataformas del combate y con el camino de la portada
+    (fondos.py no se toca: F1 está aprobado; aquí solo se cambia, mientras se pinta, la tierra del camino)."""
     import fondos
     if k == "F0": return fondos.f0(combate=False).img.copy()
     vacio = np.zeros((fondos.H, fondos.W), bool)
     def sin_plataforma(F, cx, cy, rx, ry, *a, **k):
         return vacio, vacio, (fondos.XX + .5 - cx) / rx, (fondos.YY + .5 - cy) / ry
+    # la geometría del camino de F1 (la misma fórmula que en fondos.f1)
+    yv = np.arange(fondos.H, dtype=float)
+    cam_c = 186 - 0.5 * (yv - 130) + 10 * np.sin(yv / 30)
+    cam_w = 1 + 0.22 * (yv - 128)
+    TIERRA_F1 = tuple(np.round(fondos.rampa("#6a4a4a", "#8a6050", "#a87a5c", "#c8986a", "#e2b87c", n=6)[0], 3))
+    contraste = lambda y: 1 - 0.45 * np.clip((np.asarray(y, float) - (TERCIO - 30)) / 60, 0, 1)
+    geo = {}
+    pinta0, px0 = fondos.Fondo.pinta, fondos.Fondo.px
+    def pinta(self, m, ramp, t, dither=0.7):
+        if len(ramp) == 6 and tuple(np.round(ramp[0], 3)) == TIERRA_F1:          # la tierra del camino de F1
+            geo.update(cam=m.copy(), **camino_suelo(self, fondos, m, cam_c, cam_w, 124, fondos.H, contraste, n_piedras=150))
+            return
+        return pinta0(self, m, ramp, t, dither)
+    def px(self, x, y, c, f=1.0):                                                # sin las piedrecitas de un píxel de F1
+        if isinstance(c, str) and c in ("#5a3e42", "#f0c890") and "cam" in geo and not geo.get("listo"): return
+        return px0(self, x, y, c, f)
     antes = fondos.plataforma, fondos.sombra_suelo
     fondos.plataforma = sin_plataforma
     fondos.sombra_suelo = lambda *a, **k: vacio
+    fondos.Fondo.pinta, fondos.Fondo.px = pinta, px
     try:
-        return np.array(fondos.f1().png())[..., :3].astype(float)
+        F = fondos.f1()
+        geo["listo"] = True
+        # el matorral que F1 pone en el borde del camino (160, 214) se queda delante
+        tapa = lambda x, y: ((x - 160) / 17) ** 2 + ((y - 208) / 10) ** 2 <= 1
+        camino_orillas(F, fondos, geo["cam"], cam_c, cam_w, 124, fondos.H, contraste, geo["lomo"], n=260, evita=tapa)
+        return np.array(F.png())[..., :3].astype(float)
     except Exception as e:                                                   # si F1 está a medias, su PNG
         print("fondo: uso F1.png (", e, ")")
         return np.array(Image.open(rutas.SPRITES_HD / "fondos" / "F1.png").convert("RGB")).astype(float)
     finally:
         fondos.plataforma, fondos.sombra_suelo = antes
+        fondos.Fondo.pinta, fondos.Fondo.px = pinta0, px0
 
 
 # ---------------------------------------------------------------- la pradera de F1 en vertical (320x640)
@@ -74,6 +98,214 @@ def flor_grande(F, x, y, pet, cen, tallo="#2e4a30", sombra="#1e3234"):
             c = osc if (ex + dx > 0 and ey + dy > 0) else pet
             F.px(x + dx + ex - 0.5, y + dy + ey - 0.5, c)
     F.px(x, y, cen); F.px(x - 1, y - 1, "#fffbe8", 0.8)
+
+
+# ---------------------------------------------------------------- el camino de tierra (Sergio, 9-dic: «ese camino queda muy
+# vectorial, muy básico»). Se pinta en dos pasadas: `camino_suelo` (la tierra, antes de la hierba de la pradera) y
+# `camino_orillas` (lo que pisa el borde, después). Lejos: estrecho, liso, claro y azulado; cerca: ancho, con roderas,
+# charcos, piedras grandes y matas. Luz del atardecer desde la izquierda. `contraste(y)` (1 = normal) baja los valores
+# donde van los botones: detalle sí, pero de tonos parecidos.
+def _rampa(*paradas, n):
+    import fondos
+    return np.array(fondos.rampa(*paradas, n=n), float)
+
+
+def _px(img, x, y, c, f=1.0):
+    x, y = int(round(x)), int(round(y))
+    if 0 <= y < img.shape[0] and 0 <= x < img.shape[1]:
+        img[y, x] = img[y, x] * (1 - f) + np.asarray(c, float) * f
+
+
+def _geometria(fo, cam, cam_c, cam_w, y_lejos, y_cerca):
+    YY, XX = fo.YY, fo.XX
+    Yi = np.clip(YY.astype(int), 0, len(cam_c) - 1)
+    c, w = cam_c[Yi], np.maximum(cam_w[Yi], 1)
+    u = (XX + .5 - c) / w                                                    # -1 borde izquierdo, +1 derecho
+    e = np.clip((YY - y_lejos) / (y_cerca - y_lejos), 0, 1)                  # 0 lejos, 1 cerca
+    d_in = ndimage.distance_transform_edt(cam)                               # distancia al borde, por dentro
+    d_out = ndimage.distance_transform_edt(~cam)                             # y por fuera
+    return u, e, w, d_in, d_out, np.clip(w / 60, 0, 1)                       # sz: tamaño de las cosas, por la anchura
+
+
+def camino_suelo(F, fo, cam, cam_c, cam_w, y_lejos, y_cerca, contraste, sem=90, n_piedras=200):
+    """La tierra del camino: rampa de 6 tonos con tramado, roderas, charcos, grano, piedras y guijarros, mordiscos de
+    hierba en el borde y la mata del lomo entre las roderas. Pinta solo dentro de `cam`."""
+    YY, XX, BY = fo.YY, fo.XX, fo.BY
+    img = F.img; Hh = img.shape[0]
+    u, e, w, d_in, d_out, sz = _geometria(fo, cam, cam_c, cam_w, y_lejos, y_cerca)
+    k = contraste(YY)
+    cerca_ = np.array(_rampa("#583a3e", "#7a5246", "#9c6c50", "#b8865c", "#d0a26a", "#e4be80", n=6))
+    lejos_ = np.array(_rampa("#8c6c7a", "#a48088", "#b89690", "#caaa9a", "#dabca4", "#e8ceb2", n=6))
+    # relieve: lomo central, roderas (la pared derecha mira al sol), bordes hundidos bajo la hierba
+    ug = 0.42 + 0.025 * fo.ondas(YY, sem, [(1, 61), (0.4, 23)])
+    gw = 0.1 + 0.03 * e
+    fuerza = np.clip((w - 7) / 12, 0, 1)                                     # lejos no hay roderas: es liso
+    t = 0.56 - 0.2 * u + 0.05 * (1 - u * u)
+    t += (0.16 * (fo.ruido2(sem + 1, 2.5) - 0.5) + (0.05 + 0.12 * e) * (fo.ruido2(sem + 2, 0.8) - 0.5)) * (0.5 + 0.5 * e)
+    rodera = np.zeros_like(t)
+    for lado in (-1, 1):
+        d = (u - lado * ug) / gw
+        hondo = np.clip(1 - np.abs(d), 0, 1) ** 0.5 * fuerza
+        t -= 0.3 * hondo
+        t += 0.2 * fuerza * ((d > 0.25) & (d < 1.0))                         # pared de la derecha: le da el sol
+        t += 0.07 * fuerza * ((d > -1.7) & (d < -1.0))                       # tierra apartada por la rueda, a la izquierda
+        rodera = np.maximum(rodera, hondo)
+    t -= 0.12 * np.clip(1 - d_in / (1.5 + 2.5 * e), 0, 1) * (u > 0)          # el borde derecho, a la sombra de la hierba
+    t += 0.06 * np.clip(1 - d_in / (1.5 + 2.5 * e), 0, 1) * (u < 0)
+    # grano: motas oscuras con su punto de luz arriba a la izquierda (más cerca, más)
+    r = np.random.RandomState(sem)
+    oscura = cam & (r.rand(*t.shape) < 0.02 + 0.07 * e)
+    t[oscura] -= 0.2
+    lit = np.roll(np.roll(oscura, -1, 0), -1, 1) & ~oscura
+    t[lit] += 0.13
+    t = 0.5 + (t - 0.5) * k
+    def pinta_tierra(m, t_):
+        idx = np.clip(np.round(t_ * 5 + BY * 0.75), 0, 5).astype(int)
+        hz = np.clip(np.round((1 - e) ** 2.2 * 3 + BY * 0.6), 0, 3) / 3       # bruma por pasos, tramada
+        col = cerca_[idx] * (1 - hz[..., None]) + lejos_[idx] * hz[..., None]
+        col = col + (np.array(rgb("#ff9a62"), float) - col) * (0.09 * np.clip(-u, 0, 1) * (1 - 0.5 * hz))[..., None]
+        img[m] = col[m]
+    pinta_tierra(cam, t)
+    # charcos en las roderas: barro mojado alrededor y el cielo del atardecer reflejado (apagado donde van los botones)
+    agua = np.array(_rampa("#3e3450", "#5a4462", "#7a546c", "#a86c76", "#d68e7e", "#f2b890", n=6))
+    hechos = 0; charco = np.zeros_like(cam)
+    for _ in range(60):
+        if hechos >= 3: break
+        y = r.uniform(y_lejos + 0.35 * (y_cerca - y_lejos), Hh - 12); yi = int(y)
+        if cam_w[yi] < 14: continue
+        lado = r.choice([-1, 1]); ugy = 0.42 + 0.025 * fo.ondas(np.array([y]), sem, [(1, 61), (0.4, 23)])[0]
+        x = cam_c[yi] + lado * ugy * cam_w[yi]
+        rx = cam_w[yi] * (0.08 + 0.03 * e[yi, 0]) * r.uniform(0.9, 1.2); ry = rx * r.uniform(1.8, 2.8)
+        ang = np.arctan2(YY + .5 - y, XX + .5 - x)
+        m = cam & ((((XX + .5 - x) / rx) ** 2 + ((YY + .5 - y) / ry) ** 2) <= 1 + 0.25 * np.sin(ang * 3 + r.uniform(6)))
+        if not m.any() or (m & ~ndimage.binary_erosion(cam, iterations=2)).any(): continue
+        hechos += 1; charco |= ndimage.binary_dilation(m, iterations=3)
+        barro = ndimage.binary_dilation(m, iterations=2) & cam & ~m
+        pinta_tierra(barro, t - 0.16 * k)
+        kk = k[int(y), 0]
+        tw = 0.25 + 0.55 * np.clip(1 - (YY + .5 - (y - ry)) / (2 * ry), 0, 1) + 0.15 * (fo.ruido2(sem + 7, (0.5, 2)) - 0.5)
+        tw = 0.5 + (tw - 0.45) * kk
+        idx = np.clip(np.round(tw * 5 + BY * 0.7), 0, 5).astype(int)
+        col = agua[idx]
+        col = col * (0.5 + 0.5 * kk) + cerca_[2] * (0.5 - 0.5 * kk)          # en la zona tranquila, casi barro
+        img[m] = col[m]
+        brillo = m & ((YY.astype(int) == int(y - ry * 0.4)) | ((YY.astype(int) == int(y + ry * 0.15)) & (XX + .5 < x))) & (np.abs(XX + .5 - x + rx * 0.2) < rx * 0.55)   # el cielo claro, a la izquierda
+        img[brillo] = img[brillo] * (1 - 0.35 - 0.3 * kk) + agua[5] * (0.35 + 0.3 * kk)
+        arriba = m & ~np.roll(m, 1, axis=0); abajo = m & ~np.roll(m, -1, axis=0)
+        img[arriba] = img[arriba] * 0.5 + cerca_[0] * 0.5                       # la orilla de arriba hace sombra
+        img[abajo] = img[abajo] * (1 - 0.5 * kk) + np.array(rgb("#ffe6b8")) * 0.5 * kk  # y la de abajo pilla luz
+    # piedras y guijarros: más y más grandes delante; luz cálida a la izquierda, sombra de contacto a la derecha
+    piedra = np.array(_rampa("#4a4054", "#685c6a", "#8a7a80", "#ac9690", "#ceb4a2", n=5))
+    pesos = np.maximum(cam_w[:Hh], 0) * (np.arange(Hh) > y_lejos + 6)
+    pesos = pesos / pesos.sum()
+    filas = r.choice(np.arange(Hh), size=n_piedras, p=pesos)
+    for yi in filas:
+        y = yi + r.rand(); x = cam_c[yi] + r.uniform(-0.95, 0.95) * cam_w[yi]
+        xi = int(np.clip(x, 0, img.shape[1] - 1))
+        if not cam[yi, xi] or d_in[yi, xi] < 1 or charco[yi, xi]: continue
+        ee = e[yi, 0]; kk = k[yi, 0]; hz = (1 - ee) ** 2.2 * 0.7
+        tam = 0.5 + sz[yi, 0] * (0.3 + 4.2 * r.rand() ** 3)
+        p_col = piedra * (1 - hz) + lejos_[[0, 1, 2, 3, 4]] * hz
+        sh = 1 - 0.3 * kk
+        if tam < 1.3:                                                           # guijarro: 1 o 2 píxeles
+            _px(img, x + 1, y + 0.6, img[min(yi + 1, Hh - 1), xi] * sh)
+            _px(img, x, y, p_col[2 + (kk > 0.8)])
+            if tam > 0.9: _px(img, x - 1, y, p_col[3], 0.5 + 0.4 * kk)
+            continue
+        x0, x1 = int(x - tam - 2), int(x + tam + 3); y0, y1 = int(y - tam - 2), int(y + tam + 3)
+        x0, y0 = max(0, x0), max(0, y0); x1, y1 = min(img.shape[1], x1), min(Hh, y1)
+        yy, xx = np.mgrid[y0:y1, x0:x1].astype(float) + 0.5
+        nx, ny = (xx - x) / tam, (yy - y) / (tam * 0.78)
+        an = np.arctan2(ny, nx); ph = r.uniform(6)
+        m = (np.hypot(nx, ny) <= 1 + 0.14 * np.sin(an * 3 + ph) + 0.07 * np.sin(an * 5 + 2 * ph)) & (ny <= 0.62)
+        som = ((((xx - x - 0.45 * tam) / (tam * 1.1)) ** 2 + ((yy - y - 0.4 * tam) / (tam * 0.55)) ** 2) <= 1) & ~m
+        som &= cam[y0:y1, x0:x1]
+        sub = img[y0:y1, x0:x1]
+        sub[som] *= sh
+        cara = np.floor(np.arctan2(ny, nx) / 1.1 + 2.2 * np.hypot(nx, ny))
+        tp = 0.55 - 0.5 * nx - 0.4 * ny + 0.16 * (((np.sin(cara * 12.9 + ph) * 437.5) % 1) - 0.5)
+        tp = 0.5 + (tp - 0.5) * (0.55 + 0.45 * kk)
+        idx = np.clip(np.round(tp * 4 + (BY[y0:y1, x0:x1] * 0.6)), 0, 4).astype(int)
+        sub[m] = p_col[idx][m]
+        b = m & (~np.roll(m, -1, 0) | ~np.roll(m, -1, 1))                     # perfil oscuro abajo a la derecha
+        sub[b] = sub[b] * (1 - 0.6 * kk) + p_col[0] * 0.6 * kk
+        luz_ = m & (~np.roll(m, 1, 1) | ~np.roll(m, 1, 0)) & (nx < 0.2) & (ny < 0.3)  # canto de la izquierda al sol
+        sub[luz_] = sub[luz_] * (1 - 0.65 * kk) + np.array(rgb("#f6c890")) * 0.65 * kk
+        for _ in range(r.randint(0, 4) if tam > 1.8 else 0):                    # guijarros que la acompañan
+            gx, gy = x + r.uniform(-2.5, 2.5) * tam, y + r.uniform(0.2, 1.2) * tam
+            if cam[int(np.clip(gy, 0, Hh - 1)), int(np.clip(gx, 0, img.shape[1] - 1))]:
+                _px(img, gx + 1, gy, img[int(min(gy, Hh - 1)), int(np.clip(gx, 0, img.shape[1] - 1))] * sh)
+                _px(img, gx, gy, p_col[2 + (kk > 0.8)]); _px(img, gx - 1, gy, p_col[4], 0.35 * kk)
+    # la hierba muerde el borde (que no quede recortado) y crece en el lomo, entre las roderas
+    verde = np.array(_rampa("#2c4a3c", "#3a6040", "#4a7444", "#5e8a48", "#7aa04c", "#a2b456", n=6))
+    muerde = cam & (d_in <= 0.8 + 4.5 * sz * fo.ruido2(sem + 3, 1.2)) & (fo.ruido2(sem + 4, (2.5, 1.2)) > 0.5) & ~charco
+    lomo = cam & ~charco & (np.abs(u) < 0.13 + 0.08 * fo.ruido2(sem + 5, 1)) & (fo.ruido2(sem + 6, (6, 2)) > 0.66) & (sz > 0.25) & (fuerza > 0.5)
+    tv = 0.5 - 0.12 * u + 0.3 * (fo.ruido2(sem + 8, 0.7) - 0.5)
+    tv = 0.5 + (tv - 0.5) * k
+    idx = np.clip(np.round(tv * 5 + BY * 0.8), 0, 5).astype(int)
+    img[muerde | lomo] = verde[idx][muerde | lomo]
+    return dict(u=u, e=e, k=k, lomo=lomo, muerde=muerde)
+
+
+def camino_orillas(F, fo, cam, cam_c, cam_w, y_lejos, y_cerca, contraste, lomo, sem=95, n=420, evita=None):
+    """Después de la hierba de la pradera: tierra suelta que se sale del camino, hierba aplastada en el borde y matas
+    que se inclinan sobre él (y algunas en el lomo del centro)."""
+    YY, XX = fo.YY, fo.XX
+    img = F.img; Hh, Ww = img.shape[:2]
+    u, e, w, d_in, d_out, sz = _geometria(fo, cam, cam_c, cam_w, y_lejos, y_cerca)
+    r = np.random.RandomState(sem)
+    tierra = np.array(_rampa("#5e4044", "#7c5850", "#9c7058", "#ba8c66", "#d2a676", n=5))
+    paja = np.array(_rampa("#4a5a3e", "#6a7a46", "#8a924e", "#aca45c", "#ccb86c", n=5))
+    verdes = np.array(_rampa("#20343a", "#30523e", "#4a7442", "#6e9848", "#a6b85a", "#e2cc70", n=6))
+    no = (lambda x, y: False) if evita is None else evita
+    ok = lambda x, y: 0 <= int(y) < Hh and 0 <= int(x) < Ww and not no(x, y)
+    pesos = np.maximum(cam_w[:Hh], 0) ** 0.8 * (np.arange(Hh) > y_lejos + 8); pesos /= pesos.sum()
+    # tierra suelta: motas y terrones fuera del borde, más cerca de él cuanto más lejos
+    for yi in r.choice(np.arange(Hh), size=n, p=pesos):
+        lado = r.choice([-1, 1]); y = yi + r.rand()
+        x = cam_c[yi] + lado * (cam_w[yi] + r.exponential(0.6 + 2.5 * sz[yi, 0]))
+        if not ok(x, y) or cam[int(y), int(x)]: continue
+        kk = float(contraste(np.array(y))); ee = sz[int(y), 0]
+        if d_out[int(y), int(x)] > 1.5 + 6 * ee: continue
+        c = tierra[int(np.clip(round(1.6 + 1.2 * kk * r.rand() - 0.6 * (lado > 0)), 0, 4))]
+        _px(img, x, y, c)
+        if ee > 0.55 and r.rand() < 0.35:                                       # terrón: luz a la izquierda, sombra a la derecha
+            _px(img, x + 1, y, c * (1 - 0.25 * kk)); _px(img, x - 1, y, tierra[3], 0.5 * kk); _px(img, x, y - 1, tierra[3], 0.4 * kk)
+    # hierba aplastada: briznas tumbadas a lo largo del borde, en paja y verde apagado
+    for yi in r.choice(np.arange(Hh), size=int(n * 0.9), p=pesos):
+        lado = r.choice([-1, 1]); y = yi + r.rand(); ee = sz[yi, 0]
+        x = cam_c[yi] + lado * (cam_w[yi] + r.uniform(-1.5, 1.5) * (0.5 + 1.5 * ee))
+        if not ok(x, y) or ee < 0.08: continue
+        kk = float(contraste(np.array(y)))
+        L = int(round(1 + r.uniform(1, 4) * ee)); dx = -lado * r.uniform(0.3, 1.0); dy = r.uniform(0.2, 0.8)
+        for j in range(L + 1):
+            f = j / max(1, L)
+            ci = int(np.clip(round(1 + f * (1.5 + 1.5 * kk) - 0.8 * (lado > 0)), 0, 4))
+            _px(img, x + dx * j, y + dy * j, paja[ci])
+    # matas del borde que se inclinan sobre el camino, y matas del lomo
+    def mata(x, y, alto, lado, kk, nb):
+        for b in range(nb):
+            h = max(2, int(round(alto * r.uniform(0.55, 1.0)))); x0 = x + r.uniform(-1, 1) * (0.4 + alto * 0.2)
+            inc = -lado * r.uniform(0.1, 0.55) + r.uniform(-0.2, 0.2)
+            for j in range(h):
+                f = j / max(1, h - 1)
+                lz = 1 if (inc < 0 or b % 2 == 0) else 0.75                     # las que se inclinan hacia el sol, más claras
+                ci = int(np.clip(round(1 + f * (1.5 + 2.5 * kk) * lz), 1, 5))
+                if not ok(x0 + inc * j, y - j): continue
+                _px(img, x0 + inc * j, y - j, verdes[ci])
+            _px(img, x0 + 1, y + 1, verdes[1], 0.3)                           # pie de la mata, en sombra
+    for yi in r.choice(np.arange(Hh), size=int(n * 0.75), p=pesos):
+        lado = r.choice([-1, 1]); y = yi + r.rand(); ee = sz[yi, 0]
+        x = cam_c[yi] + lado * cam_w[yi] - lado * r.uniform(-0.5, 2.5) * (0.5 + ee)
+        if not ok(x, y) or r.rand() < 0.25: continue
+        if d_in[int(y), int(np.clip(x, 0, Ww - 1))] > 1 + 4 * ee: continue
+        kk = float(contraste(np.array(y)))
+        mata(x, y, 2 + 8 * ee, lado, kk, r.randint(2, 4 + int(3 * ee)))
+    ys, xs = np.nonzero(lomo)
+    for i in r.choice(len(ys), size=min(len(ys), 40), replace=False) if len(ys) else []:
+        y, x = ys[i] + 0.5, xs[i] + 0.5; ee = sz[ys[i], 0]
+        if not ok(x, y): continue
+        mata(x, y, 2 + 6 * ee, r.choice([-1, 1]), float(contraste(np.array(y))), r.randint(2, 4))
 
 
 def f1_vertical():
@@ -147,18 +379,8 @@ def f1_vertical():
         Yi = YY.astype(int)
         irr = cam_w[Yi] * 0.06 * ondas(YY, 5, [(1, 23), (0.6, 11)]) + np.clip(cam_w[Yi] / 30, 0, 1.5) * (ruido2(28, 1.2) - 0.5) * 3
         cam = suelo & (np.abs(XX + .5 - cam_c[Yi]) < cam_w[Yi] + irr) & (YY > 134 + OFF)
-        u = (XX - cam_c[Yi]) / np.maximum(cam_w[Yi], 1)
-        F.pinta(cam, rampa("#5a3e44", "#6a4a4a", "#8a6050", "#a87a5c", "#c8986a", "#e2b87c", n=7),
-                0.6 - 0.3 * u + 0.25 * (ruido2(24, 0.9) - 0.5) + 0.2 * (1 - prof) - 0.12 * (ruido2(29, (3, 1.2)) > 0.7), 0.7)
-        # orillas del camino: un ribete de hierba oscura que lo asienta en la pradera
-        orilla = cam & ~ndimage.binary_erosion(cam, iterations=1)
-        F.mezcla(orilla, "#3a4a3a", 0.45)
-        for _ in range(200):                                         # piedrecitas, más grandes delante
-            y = r.uniform(140 + OFF, Hh - 2); yi = int(y); x = cam_c[yi] + r.uniform(-0.9, 0.9) * cam_w[yi]
-            esc = (y - Y0) / (Hh - Y0)
-            F.px(x, y, "#5a3e42"); F.px(x - 1, y - 1, "#f0c890", 0.7)
-            if esc > 0.45 and r.rand() < 0.5:
-                F.px(x + 1, y, "#5a3e42"); F.px(x, y - 1, "#c8986a"); F.px(x + 1, y - 1, "#a87a5c")
+        contraste_v = lambda y: 1 - 0.45 * np.clip((np.asarray(y, float) - (MITAD_V - 30)) / 80, 0, 1)
+        geo = camino_suelo(F, fo, cam, cam_c, cam_w, Y0, Hh, contraste_v)
         # matorrales y rocas de F1 y, delante, otros más grandes en los bordes (el centro de abajo queda despejado)
         mats = [(14, 150, 16, 10, 31), (112, 146, 12, 7, 32), (300, 156, 18, 11, 33), (226, 214, 14, 9, 34), (304, 240, 18, 12, 35)]
         mats = [(x, y + OFF, a, b, s) for (x, y, a, b, s) in mats]
@@ -202,16 +424,8 @@ def f1_vertical():
         pie = np.zeros_like(suelo)
         for (x, y, rx_, ry_, s) in cerca + rocas_cerca: pie |= elipse(x, y - 1, rx_ * 1.15, 5)
         fo.hierba(F, pie & suelo, rampa("#1e3234", "#2c4c3c", "#4e7a42", "#76a04a", "#b4c05c", n=5), 77, 900, (5, 12), Y0 + 2, luz=lambda x, y: 0.6)
-        # matas en las orillas del camino que se inclinan sobre él (que no quede recortado)
-        rt = np.random.RandomState(78); verdes = rampa("#22383a", "#34583e", "#4e7a42", "#76a04a", "#b4c05c", n=5)
-        for _ in range(260):
-            y = rt.uniform(150 + OFF, Hh - 1); yi = int(y); lado = rt.choice([-1, 1])
-            x = cam_c[yi] + lado * (cam_w[yi] + irr[yi, int(np.clip(cam_c[yi] + lado * cam_w[yi], 0, W - 1))]) - lado * rt.uniform(0, 2)
-            esc = (y - Y0) / (Hh - Y0)
-            for b in range(rt.randint(2, 5)):
-                h = max(2, int(rt.uniform(3, 9) * esc + 1)); inc = -lado * rt.uniform(0.15, 0.6)
-                for j in range(h):
-                    F.px(x + b * 0.7 * lado * -0.5 + inc * j, y - j, verdes[min(4, j * 5 // h)])
+        # lo que pisa el borde del camino: tierra suelta, hierba aplastada y matas que se inclinan sobre él
+        camino_orillas(F, fo, cam, cam_c, cam_w, Y0, Hh, contraste_v, geo["lomo"])
         rf = np.random.RandomState(27)                               # flores grandes delante, en corros a los lados del camino
         corro = ruido2(26, 6); puestas = 0
         for _ in range(160):
