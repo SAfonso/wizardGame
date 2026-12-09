@@ -23,9 +23,10 @@ FUENTE = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 INK = "#17121f"
 
 
-def fondo():
-    """F1 tal como lo dibuja fondos.py, pero sin las dos plataformas del combate."""
+def fondo(k="F1"):
+    """F1 (o F0) tal como lo dibuja fondos.py, pero sin las dos plataformas del combate."""
     import fondos
+    if k == "F0": return fondos.f0(combate=False).img.copy()
     vacio = np.zeros((fondos.H, fondos.W), bool)
     def sin_plataforma(F, cx, cy, rx, ry, *a, **k):
         return vacio, vacio, (fondos.XX + .5 - cx) / rx, (fondos.YY + .5 - cy) / ry
@@ -159,6 +160,21 @@ def hierba_delante(img, x0, x1, yb, sem=7):
             img[y + dy, x + dx] = rgb("#ffe08a" if (dx, dy) == (0, 0) else ("#ff8ab0" if x % 2 else "#f8f4ee"))
 
 
+def jardinera_delante(img, cx, yb, rx=64):
+    """Para la plaza: un arriate redondo de piedra con flores delante del mago, que tapa el bajo de la capa."""
+    import fondos
+    F = fondos.Fondo(); F.img = img
+    fondos.sombra_suelo(F, cx, yb, rx, 8, 0.6, "#3a3040")
+    tapa, canto, nx, ny = fondos.plataforma(F, cx, yb, rx, 8, 7, 301, irr=0.02)
+    piedra = fondos.rampa("#5a4a50", "#7a6662", "#9a8476", "#b8a088", "#d4bc9c", "#ecd6b4", n=8)
+    F.pinta(canto, piedra, 0.5 - 0.3 * nx + 0.12 * np.sin(np.floor((fondos.XX - cx) / 8) * 5.3) - 0.35 * (((fondos.XX - cx) % 8) < 1), 0.5)
+    tierra = tapa & fondos.elipse(cx, yb, rx - 4, 5.6)
+    F.pinta(tapa & ~tierra, piedra, 0.7 - 0.25 * nx - 0.3 * ny, 0.4)
+    F.pinta(tierra, fondos.rampa("#2e2a2a", "#4a3a30", "#644c38", n=3), 0.5 - 0.3 * nx, 0.6)
+    fondos.perfil_tapa(F, tapa, canto, piedra[1]); fondos.borde_claro(F, tapa, ny, "#fff0d0", 0.7); fondos.tinta(F, tapa | canto, "#2a2030")
+    return F, tierra
+
+
 def destellos(img, pts):
     for (x, y, r, c) in pts:
         for k in range(-r, r + 1):
@@ -208,8 +224,8 @@ def titulo(texto, alto=44):
     return Image.fromarray(out, "RGBA")
 
 
-def portada(texto=None):
-    img = fondo()
+def portada(texto=None, k="F1"):
+    img = fondo(k)
     # el tercio de abajo, algo más oscuro para que los botones se lean (bajada suave tramada, no una franja)
     t = np.clip((YY - (TERCIO - 40)) / 120, 0, 1)
     t = np.round(t * 6 + BY * 0.8) / 6
@@ -222,7 +238,20 @@ def portada(texto=None):
     # la luz de la piedra baña la hierba y el cielo alrededor
     halo(img, PIEDRA[0], PIEDRA[1], 60, "#9bdcff", 0.22)
     pega(img, Image.open(rutas.sprite_hd("MAGO")), *MAGO_POS)
-    hierba_delante(img, MAGO_POS[0] - 4, MAGO_POS[0] + 116, MAGO_POS[1] + 146)
+    if k == "F0":                                                            # en la plaza, detrás de un arriate con flores
+        import fondos
+        F, tierra = jardinera_delante(img, MAGO_POS[0] + 56, MAGO_POS[1] + 140)
+        fondos.hierba(F, tierra, fondos.rampa("#1e3a2e", "#2e5a3a", "#4a7a42", "#76a04a", "#b4c05c", n=5), 302, 900, (4, 11), MAGO_POS[1] + 128, luz=lambda x, y: 0.8)
+        rf = np.random.RandomState(303)
+        for _ in range(160):
+            x, y = rf.uniform(MAGO_POS[0] - 8, MAGO_POS[0] + 120), rf.uniform(MAGO_POS[1] + 130, MAGO_POS[1] + 146)
+            if not tierra[int(y), int(x)]: continue
+            pet = ["#ff6a8a", "#ffd84a", "#f8f4ee", "#c88aff", "#ff9a4a"][rf.randint(5)]
+            for (dx, dy) in ((0, 0), (1, 0), (-1, 0), (0, -1), (0, 1)): F.px(x + dx, y - 3 + dy, pet if (dx, dy) != (0, 0) else "#fff4c0")
+            F.px(x, y - 1, "#2e5a3a")
+        img = F.img
+    else:
+        hierba_delante(img, MAGO_POS[0] - 4, MAGO_POS[0] + 116, MAGO_POS[1] + 146)
     halo(img, PIEDRA[0], PIEDRA[1], 9, "#e8f8ff", 0.7)
     magia(img)
     destellos(img, [(PIEDRA[0] + 1, PIEDRA[1] - 12, 3, "#ffffff"), (PIEDRA[0] - 14, PIEDRA[1] - 20, 1, "#fff4c8"),

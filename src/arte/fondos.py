@@ -7,7 +7,8 @@
 # Pintado por planos (lejano, medio, cercano) con perspectiva atmosférica; rampas de 5 a 12 tonos con tramado.
 # Legibilidad: la zona que queda detrás del villano se suaviza (menos contraste y detalle fino, algo de bruma), el punto
 # más brillante de cada fondo queda a la izquierda, y la plataforma del villano lleva un borde claro que la recorta.
-# Uso: herramientas/py src/arte/fondos.py [F1 F2 F3 F4]
+# F0 es la plaza del pueblo del tutorial (más sencilla, el punto de partida).
+# Uso: herramientas/py src/arte/fondos.py [F0 F1 F2 F3 F4]
 import rutas
 import sys, math
 import numpy as np
@@ -59,7 +60,7 @@ def elipse(cx, cy, rx, ry): return ((XX + .5 - cx) / rx) ** 2 + ((YY + .5 - cy) 
 
 
 class Fondo:
-    def __init__(self): self.img = np.zeros((H, W, 3), float)
+    def __init__(self): self.img = np.zeros((H, W, 3), float); self.capas = {}
 
     def pinta(self, m, ramp, t, dither=0.7):
         """Rampa de oscuro a claro; t en [0,1] (escalar o mapa) con tramado ordenado."""
@@ -513,7 +514,7 @@ def f1():
     for (x0_, y0_, dx_, dy_, w_) in [(19, 74, 1.0, -0.8, 2.6), (12, 60, -1.0, -0.9, 2.2)]:     # ramas que se pierden en la copa
         for k in range(22):
             F.plano(elipse(x0_ + dx_ * k, y0_ + dy_ * k, w_ * (1 - k / 30), w_ * (1 - k / 30)), corteza[2 if k % 5 else 3])
-    racimo(F, copa_bolas(26, 30, 46, 36, 61, (4, 8), 1.7), rampa("#1e3040", "#26443e", "#325a40", "#447244", "#5c8a46", "#7ca24a", "#a6b456", "#d8c264", "#ffd878", n=9),
+    F.capas["copas"] = racimo(F, copa_bolas(26, 30, 46, 36, 61, (4, 8), 1.7), rampa("#1e3040", "#26443e", "#325a40", "#447244", "#5c8a46", "#7ca24a", "#a6b456", "#d8c264", "#ffd878", n=9),
            62, hojas=0.22, borde_luz=("#ffc870", 0.6), glob=0.3, oscura=0.08)
     # hierba, flores y polen
     luz_h = lambda x, y: 0.45 + 0.5 * math.exp(-((x - 40) / 200) ** 2) * (1 - (y - 124) / 164) ** 0.4
@@ -587,8 +588,10 @@ def f2():
     hoja = rampa("#16243a", "#1a343e", "#224640", "#2c5a42", "#3a7044", "#4e8646", "#6c9c4c", "#94b456", "#c4c866", n=9)
     for (cx, cy, rx, ry, s) in [(190, 2, 80, 26, 1), (292, 8, 60, 34, 2), (244, 36, 38, 16, 3), (150, 24, 30, 14, 4),
                                 (-4, 24, 34, 44, 5), (330, 64, 26, 30, 6), (120, 0, 44, 14, 7), (36, -4, 30, 12, 8), (70, 10, 16, 10, 9)]:
-        racimo(F, copa_bolas(cx, cy, rx, ry, s + 300, (4, 8), 1.6), hoja, s + 310, hojas=0.25, borde_luz=("#ffc878", 0.5),
-               glob=0.3, oscura=0.05)
+        m_ = racimo(F, copa_bolas(cx, cy, rx, ry, s + 300, (4, 8), 1.6), hoja, s + 310, hojas=0.25, borde_luz=("#ffc878", 0.5),
+                    glob=0.3, oscura=0.05)
+        if not (150 <= cx <= 310):                                      # las de detrás del villano no se mecen
+            F.capas["copas"] = F.capas.get("copas", np.zeros((H, W), bool)) | m_
     # el suelo: musgo, hojarasca y charcos de luz
     xs = np.arange(W, dtype=float); borde = 134 + ondas(xs, 41, [(1.5, 60)])
     suelo = YY >= borde[XX.astype(int)]
@@ -678,7 +681,8 @@ def pino(F, x, yb, h, w, ramp, nieve, sem):
         F.pinta(cap, nieve, 0.7 - 0.5 * (XX + .5 - x) / max(1, ww), 0.5)
 
 
-def f3():
+def f3(fase=None):
+    """fase (0..5): solo ondula la aurora (la parte de la izquierda), para animarla fundiendo fotogramas."""
     F = Fondo()
     cielo(F, rampa("#0c1440", "#14205a", "#1c3070", "#244684", "#2e6090", "#3c7c9a", "#58989e", "#80b4a6", n=12),
           np.clip(0.04 + 0.85 * (YY / 130) ** 1.25 - 0.06 * XX / W, 0, 1))
@@ -689,8 +693,10 @@ def f3():
     estrellas(F, 260, 62, ["#ffffff", "#c8d8ff", "#ffe8c8", "#a0b8f0"], 120, zona=via > 0.35, cruz=0.04)
     estrellas(F, 110, 63, ["#ffffff", "#c8d8ff", "#a0b8f0", "#7a90d0"], 110, cruz=0.12)
     # aurora: cortinas con rayos verticales, verde abajo y magenta arriba; más intensa a la izquierda
-    cint = 46 + ondas(XX, 61, [(12, 170), (5, 53)]) + 0.12 * XX
-    fila = 0.55 + 0.45 * np.sin(XX * 0.55 + ondas(XX, 62, [(3, 37)])) ** 2 * (0.6 + 0.4 * ruido2(64, (0.5, 3)))
+    ph = 0.0 if fase is None else 2 * math.pi * fase / 6
+    wa = np.clip(1 - XX / 200, 0, 1) ** 1.5 * (fase is not None)               # solo se mueve a la izquierda, lejos del villano
+    cint = 46 + ondas(XX, 61, [(12, 170), (5, 53)]) + 0.12 * XX + wa * 2.5 * (np.sin(XX / 37 + ph) - np.sin(XX / 37))
+    fila = 0.55 + 0.45 * np.sin(XX * 0.55 + ondas(XX, 62, [(3, 37)]) + wa * 1.1 * np.sin(ph + XX / 60)) ** 2 * (0.6 + 0.4 * ruido2(64, (0.5, 3)))
     caida = np.clip(1.15 - XX / 270, 0.15, 1)
     abajo = np.exp(-((YY - cint) / 7) ** 2 * (YY > cint)) * (YY <= cint + 30)
     cuerpo = np.where(YY < cint, np.exp(-((cint - YY) / 26) ** 2), abajo)
@@ -817,7 +823,8 @@ def hiedra(F, m, sem, ramp, dens=0.55):
     F.pinta(hj, ramp, 0.4 + 0.5 * (ruido2(sem + 2, 0.6)), 0.5)
 
 
-def f4():
+def f4(fase=None):
+    """fase (0..3): solo cambia la llama azul del pebetero, para animarla."""
     F = Fondo()
     LUNA = (60, 44)
     d_l = np.hypot(XX - LUNA[0], (YY - LUNA[1]) * 1.2)
@@ -919,8 +926,11 @@ def f4():
     cuenco = elipse(bx, by - 7, 5, 2.4) & (YY >= by - 8)
     F.pinta(cuenco, piedra, 0.6 - 0.15 * (XX - bx), 0.3)
     halo(F, bx, by - 12, 26, "#60e0ff", 0.5)
+    phl = 0.0 if fase is None else [0.0, 1.6, 3.2, 4.8][fase]
+    dh = 0 if fase is None else [0, 1, 0, -1][fase]
     for k, (w, h, c) in enumerate([(4, 11, "#3a7af0"), (3, 9, "#60c8ff"), (2, 6, "#c8f8ff")]):
-        fl = (YY < by - 8) & (YY > by - 8 - h) & (np.abs(XX + .5 - bx - 0.8 * np.sin((YY - by) * 0.5)) < w * ((YY - (by - 8 - h)) / h) ** 0.7)
+        h = h + dh * (1 if k < 2 else 0)
+        fl = (YY < by - 8) & (YY > by - 8 - h) & (np.abs(XX + .5 - bx - 0.8 * np.sin((YY - by) * 0.5 + phl)) < w * np.clip((YY - (by - 8 - h)) / h, 0, 1) ** 0.7)
         F.plano(fl, c)
     tinta(F, cuenco, "#1e1030")
     # columna caída en primer plano, a la derecha, y cristales de magia que brotan entre las losas
@@ -980,7 +990,263 @@ def f4():
     return F
 
 
-FONDOS = {"F1": f1, "F2": f2, "F3": f3, "F4": f4}
+
+
+# ---------- F0: la plaza del pueblo por la mañana (el tutorial)
+def adoquinado(F, m, sem, ramp, junta, y_fuga=96, k=19.0, c=12.0, cx=160, t0=0.5, luz=None, musgo=None, tonos_=None):
+    """Suelo de adoquines en perspectiva: filas que se estrechan hacia el fondo, cada piedra un óvalo cuadrado con la
+    luz arriba a la izquierda y la junta de tierra oscura; a lo lejos se funde en textura."""
+    d = np.maximum(YY + .5 - y_fuga, 1)
+    v = np.log(d) * k; fila = np.floor(v)
+    u = (XX + .5 - cx) / d * c + fila * 0.5; col = np.floor(u)
+    fu, fv = u - col - 0.5, v - fila - 0.5
+    hsh = (np.sin(fila * 12.9898 + col * 78.233 + sem) * 43758.5453) % 1
+    h2 = (np.sin(fila * 4.1 + col * 17.7 + sem * 0.3) * 9631.7) % 1
+    forma = (np.abs(fu + 0.06 * (h2 - 0.5)) / (0.38 + 0.08 * hsh)) ** 3 + (np.abs(fv) / (0.36 + 0.06 * h2)) ** 3
+    piedra = forma < 1
+    nit = np.clip((YY - 138) / 50, 0, 1)                                    # lejos, sin juntas marcadas
+    t = t0 + 0.1 * (hsh - 0.5) - 0.3 * (fu * 0.6 + fv * 0.9) * nit - 0.3 * (~piedra) * (0.35 + 0.65 * nit)
+    t = t + 0.1 * (ruido2(sem, 0.8) - 0.5)
+    if luz is not None: t = t + luz
+    F.pinta(m, ramp, t, 0.6)
+    F.mezcla(m & ~piedra & (nit > 0.3), junta, 0.35 * nit)
+    if tonos_ is not None:                                                  # unas piedras de otro color (gris, rojiza)
+        for i, c_ in enumerate(tonos_):
+            F.mezcla(m & piedra & (np.abs(h2 - (0.15 + 0.3 * i)) < 0.06), c_, 0.2)
+    if musgo is not None:
+        F.pinta(m & ~piedra & (ruido2(sem + 5, 3) > 0.74) & (YY > 150), musgo, 0.5 + 0.3 * (ruido2(sem + 6, 0.7) - 0.5), 0.6)
+    return piedra
+
+
+def casa(F, x0, x1, yb, alto, sem, pared, tejado, madera, ventanas=(), puerta=None, alero=4, pico=None, entramado=True):
+    """Casa de pueblo vista de frente: pared de cal con la luz por la izquierda, entramado de madera, tejado de teja con
+    alero, ventanas con contraventanas y macetas. pico = x del caballete si la fachada es a dos aguas."""
+    r = np.random.RandomState(sem)
+    ytop = yb - alto
+    borde_x = 0.6 * ondas(YY, sem, [(1, 9)])
+    m = (XX + .5 >= x0 + borde_x) & (XX + .5 <= x1 - borde_x) & (YY >= ytop) & (YY < yb)
+    if pico is not None:
+        hp = (x1 - x0) * 0.42
+        m = (XX + .5 >= x0 + borde_x) & (XX + .5 <= x1 - borde_x) & (YY < yb) & (YY >= ytop - hp * (1 - np.abs(XX + .5 - pico) / ((x1 - x0) / 2)))
+    u = (XX + .5 - x0) / max(1, x1 - x0)
+    tp = 0.62 - 0.2 * u + 0.12 * (ruido2(sem + 1, (2.5, 1.2)) - 0.5) - 0.18 * np.clip((YY - ytop) / alto - 0.6, 0, 1) * 0
+    tp = tp - 0.18 * np.clip(1 - (YY - ytop) / 6, 0, 1) * (pico is None)              # sombra del alero
+    F.pinta(m, pared, tp, 0.6)
+    desc = m & (ruido2(sem + 2, 1.4) > 0.78) & (YY > ytop + 4)                          # desconchones de la cal
+    F.pinta(desc, pared, 0.32 + 0.1 * (ruido2(sem + 3, 0.6) > 0.5), 0.4)
+    if entramado:
+        vig = m & ((np.abs(XX + .5 - x0 - 1.5) < 1.2) | (np.abs(XX + .5 - x1 + 1.5) < 1.2) | (np.abs(YY + .5 - (ytop + alto * 0.48)) < 1.0))
+        F.pinta(vig, madera, 0.55 - 0.3 * (XX > (x0 + x1) / 2) + 0.15 * (ruido2(sem + 4, 0.6) - 0.5), 0.5)
+    for (wx, wy, ww, wh) in ventanas:
+        mv = (np.abs(XX + .5 - wx) <= ww) & (YY >= wy) & (YY < wy + wh)
+        arco = elipse(wx, wy + 0.5, ww, ww * 0.7) & (YY < wy + 1)
+        vid = (mv | arco) & m
+        F.pinta(vid, rampa("#2a2a48", "#3a4466", "#5a7090", "#9ab8c8", n=5), 0.25 + 0.6 * np.clip(1 - (XX + .5 - wx + ww) / (2 * ww) - (YY - wy) / wh * 0.6, 0, 1), 0.5)
+        F.plano(vid & (np.abs(XX + .5 - wx) < 0.6), madera[1]); F.plano(vid & (np.abs(YY + .5 - (wy + wh * 0.5)) < 0.6), madera[1])
+        F.px(wx - ww * 0.5, wy + 1.5, "#e8f4ff"); F.px(wx - ww * 0.5 + 1, wy + 1.5, "#c8e0f0", 0.6)
+        for sg in (-1, 1):                                                             # contraventanas verdes
+            cv = (np.abs(XX + .5 - (wx + sg * (ww + 2.2))) <= 2.0) & (YY >= wy - 1) & (YY < wy + wh) & m
+            F.pinta(cv, rampa("#1e3a34", "#2e5a44", "#46805a", "#6aa070", n=4), 0.65 - 0.35 * (sg > 0) - 0.3 * ((YY.astype(int) % 3) == 0), 0.4)
+        mac = (np.abs(XX + .5 - wx) <= ww + 1.5) & (YY >= wy + wh) & (YY < wy + wh + 2.5)           # jardinera con flores
+        F.pinta(mac, madera, 0.6 - 0.4 * (XX > wx), 0.4)
+        for k in range(int(ww * 2) + 2):
+            fx = wx - ww - 0.5 + k + r.uniform(-0.3, 0.3); fy = wy + wh - r.uniform(0.5, 2.0)
+            F.px(fx, fy + 1, "#3e6a3a"); F.px(fx, fy, ["#ff6a7a", "#ffd25a", "#ff9ac0", "#f8f4ee"][r.randint(4)])
+        F.plano((np.abs(XX + .5 - wx) <= ww + 1) & (YY == wy + wh + 3) & m, pared[0])
+    if puerta:
+        px_, pw, ph = puerta
+        mp = ((np.abs(XX + .5 - px_) <= pw) & (YY >= yb - ph + pw * 0.6) & (YY < yb)) | (elipse(px_, yb - ph + pw * 0.6, pw, pw * 0.8) & (YY < yb - ph + pw * 0.6))
+        F.pinta(mp, madera, 0.5 - 0.3 * (XX + .5 - px_) / pw - 0.25 * ((XX.astype(int) - int(px_)) % 3 == 0), 0.4)
+        F.px(px_ + pw * 0.5, yb - ph * 0.45, "#ffd25a")
+        arc = elipse(px_, yb - ph + pw * 0.6, pw + 1.6, pw * 0.8 + 1.6) & ~elipse(px_, yb - ph + pw * 0.6, pw, pw * 0.8) & (YY < yb - ph + pw * 0.6 + 1)
+        F.pinta(arc & m, rampa("#8a7a6a", "#b8a488", "#e0ccaa", n=3), 0.7 - 0.4 * (XX > px_), 0.3)
+    # el tejado: alero que sobresale, filas de teja curva con la luz arriba
+    if pico is None:
+        tm = (XX + .5 >= x0 - alero) & (XX + .5 <= x1 + alero) & (YY < ytop + 1) & (YY >= ytop - alto * 0.32 + 0.0 * XX)
+        incl = np.clip((XX + .5 - (x0 - alero)) / max(1, (x1 - x0) + 2 * alero), 0, 1)
+        tm &= YY >= ytop - alto * 0.32 + (np.abs(incl - 0.5) * 2) ** 6 * alto * 0.12
+    else:
+        hp = (x1 - x0) * 0.42
+        lado = np.abs(XX + .5 - pico) / ((x1 - x0) / 2 + alero)
+        y_cab = ytop - hp * (1 - lado) - 1
+        tm = (lado <= 1) & (YY >= y_cab - 2.2) & (YY <= y_cab + 3.4)
+    fila_t = np.floor((YY - ytop) / 2.6); teja = np.abs(((XX + fila_t * 2.2) % 4.4) - 2.2) / 2.2
+    F.pinta(tm, tejado, 0.62 - 0.35 * teja ** 2 - 0.12 * (XX > (x0 + x1) / 2) + 0.15 * (((YY - ytop) % 2.6) < 1) + 0.12 * (ruido2(sem + 6, 1) - 0.5), 0.5)
+    F.mezcla(tm & (ruido2(sem + 7, 1.6) > 0.75), "#6a7a4a", 0.35)                       # algo de musgo en las tejas
+    tinta(F, tm, "#2a1a1e")
+    return m | tm
+
+
+def f0(fase=None, combate=True):
+    """combate=False la deja sin las dos plataformas (para la portada).
+    La plaza del pueblo por la mañana: casitas de cal alrededor, un árbol en su jardincillo, una fuente y el
+    empedrado. Más sencilla que las fases: el punto de partida. fase (0..3) solo mueve el agua de la fuente."""
+    F = Fondo(); F.capas = {}
+    SOL = (52, 34)
+    d_sol = np.hypot((XX - SOL[0]) / 1.4, YY - SOL[1])
+    cielo(F, rampa("#3462b4", "#3e78c4", "#5492d0", "#74aad8", "#9cc0dc", "#c4d2d4", "#e8d6b8", "#ffd8a0", "#ffe6b4", n=13),
+          np.clip(0.12 + 0.78 * (YY / 120) ** 1.4 + 0.3 * np.exp(-(d_sol / 70) ** 2) + 0.06 * XX / W, 0, 1))
+    halo(F, SOL[0], SOL[1], 130, "#ffd890", 0.4, 1.6)
+    halo(F, SOL[0], SOL[1], 30, "#fffbe8", 0.6, 2.0)
+    nub = rampa("#7a86b8", "#9a9cc4", "#c0b4c8", "#e4cec4", "#fae4c8", "#fff6e0", n=6)
+    for (x0, x1, yb, alto, s, o) in [(150, 250, 40, 14, 201, 0.05), (250, 334, 60, 12, 202, 0.1), (-10, 40, 74, 8, 203, 0.0), (96, 150, 70, 7, 204, 0.0)]:
+        racimo(F, cumulo(x0, x1, yb, alto, s), nub, s + 10, L=(-0.7, -0.6), base=yb, oscura=o, glob=0.25, borde_luz=("#ffffff", 0.5), ruido=0.05)
+    # colinas lejanas con algún árbol, verdes y azuladas por la distancia
+    cordillera(F, [(-10, 104), (60, 96), (120, 104), (200, 92), (270, 100), (330, 94)], [(2, 37), (0.8, 11)], 205,
+               rampa("#6a8aa0", "#7a9ca4", "#90b0a8", "#a8c0aa", n=5), 0.7, 0.4, 0.4, bruma=("#d0dcd8", 0.45))
+    # el campanario del pueblo, a la izquierda (donde da la luz), detrás de las casas
+    tor = (np.abs(XX + .5 - 118) <= 9 + 0.3 * ondas(YY, 206, [(1, 7)])) & (YY >= 40) & (YY < 120)
+    F.pinta(tor, rampa("#9a8070", "#b89c84", "#d4b898", "#ecd4b0", "#fae8c8", n=5), 0.75 - 0.5 * (XX + .5 - 109) / 18 + 0.08 * (ruido2(207, 0.8) - 0.5), 0.5)
+    hue = elipse(118, 52, 4.2, 4) | ((np.abs(XX + .5 - 118) <= 4.2) & (YY >= 52) & (YY < 60))
+    F.pinta(hue, rampa("#2a2030", "#3e3040", n=2), 0.5)
+    F.pinta(elipse(118, 56, 2.6, 2.8) & (YY < 58), rampa("#8a5a1a", "#c88a2a", "#f4c650", n=3), 0.75 - 0.4 * (XX > 118), 0.3)   # la campana
+    cap = (YY < 40) & (YY >= 22) & (np.abs(XX + .5 - 118) <= 11.5 * (YY - 22) / 18)
+    F.pinta(cap, rampa("#6a2a24", "#943a2a", "#c05a36", "#e08048", n=4), 0.7 - 0.6 * (XX > 118) + 0.1 * (((YY.astype(int)) % 3) == 0), 0.4)
+    F.plano((np.abs(XX + .5 - 118) <= 0.6) & (YY >= 16) & (YY < 23), "#3a2a2a"); F.plano(elipse(118, 16, 1.6, 1.2), "#f4c650")
+    tinta(F, tor | cap, "#3a2c34")
+    # las casas: a la izquierda, con sol; a la derecha (detrás del villano) más bajas y tranquilas
+    pared = rampa("#8a6a6a", "#a8847a", "#c4a08a", "#dabb98", "#ecd2a8", "#fae6be", n=8)
+    pared2 = rampa("#8a7480", "#a68e90", "#c0a69e", "#d6bcaa", "#e6ceb4", n=7)
+    tejado = rampa("#5a2a26", "#7a3628", "#9c4a2e", "#bc6236", "#d87e44", "#f0a058", n=8)
+    madera = rampa("#3a2422", "#54342a", "#704632", "#8c5c3c", n=4)
+    casa(F, 60, 108, 128, 44, 211, pared, tejado, madera, ventanas=[(74, 92, 4, 7), (96, 92, 4, 7)], puerta=(84, 6, 18))
+    casa(F, -6, 36, 126, 52, 212, pared, tejado, madera, ventanas=[(10, 88, 4, 8)], pico=15)
+    casa(F, 132, 174, 128, 36, 213, pared, tejado, madera, ventanas=[(150, 98, 3.5, 6)], puerta=(162, 5, 15))
+    casa(F, 178, 236, 128, 30, 214, pared2, tejado, madera, ventanas=[(192, 104, 3.5, 5), (222, 104, 3.5, 5)], entramado=False)
+    casa(F, 240, 292, 128, 38, 215, pared2, tejado, madera, ventanas=[(256, 96, 3.5, 6)], puerta=(278, 5, 15), pico=266)
+    casa(F, 296, 330, 130, 46, 216, pared2, tejado, madera, ventanas=[(310, 90, 3.5, 6)])
+    # banderines de fiesta entre la casa y el campanario
+    for (xa, ya, xb, yb_, n) in [(60, 84, 128, 70, 9)]:
+        for k in range(n * 6):
+            t = k / (n * 6); x = xa + (xb - xa) * t; y = ya + (yb_ - ya) * t + 7 * math.sin(math.pi * t)
+            F.px(x, y, "#5a4a4a")
+        for k in range(n):
+            t = (k + 0.5) / n; x = xa + (xb - xa) * t; y = ya + (yb_ - ya) * t + 7 * math.sin(math.pi * t)
+            c = ["#e8503a", "#f4c040", "#4a9ad8", "#f8f0e0", "#5ab060"][k % 5]
+            tri = (YY >= y) & (YY <= y + 4) & (np.abs(XX + .5 - x) <= 1.8 * (1 - (YY - y) / 5))
+            F.plano(tri, c); F.mezcla(tri & (XX > x), "#000000", 0.18)
+    # la plaza: empedrado de adoquines de arenisca
+    xs = np.arange(W, dtype=float)
+    suelo = YY >= 127 + 0.5 * ondas(xs, 220, [(1, 30)])[XX.astype(int)]
+    prof = np.clip((YY - 128) / 160, 0, 1)
+    luz_s = 0.3 * np.exp(-(((XX - 70) / 150) ** 2)) * (1 - prof) ** 0.4 - 0.12 * prof
+    sombra_casas = 0.18 * np.clip(1 - (YY - 128) / 10, 0, 1)
+    F.capas["_suelo"] = suelo
+    adoquinado(F, suelo, 221, rampa("#3e2c34", "#5a4040", "#7a5848", "#9a7254", "#b88c62", "#d0a672", "#e4c084", "#f4d89c", "#fff0c0", n=10), "#3a2830",
+               t0=0.5, luz=luz_s - sombra_casas, musgo=rampa("#4a6a3a", "#6a8a44", "#8aa64e", n=3), tonos_=["#8a8aa0", "#c0604a"])
+    # sombra del árbol sobre el empedrado, hacia abajo a la derecha
+    sm_arbol = elipse(78, 168, 58, 14) & suelo
+    F.mezcla(sm_arbol, "#3a2a40", 0.32 * np.clip(1 - np.hypot((XX - 78) / 58, (YY - 168) / 14), 0, 1) ** 0.4 * (ruido2(230, 1.5) > 0.3))
+    # sombras de las casas y del árbol sobre el empedrado (la luz viene de arriba a la izquierda)
+    F.oscurece(suelo & (YY < 134) & (XX > 60), 0.86)
+    # la fuente: pila redonda de piedra, columna con su taza y el agua que cae
+    fuente(F, 126, 140, fase)
+    # el jardincillo con el árbol de la plaza, a la izquierda: un arriate redondo con bordillo de piedra
+    jx, jy = 30, 160
+    sombra_suelo(F, jx, jy, 34, 9, 0.6, "#3a3040")
+    jt, jc, jnx, jny = plataforma(F, jx, jy, 34, 9, 6, 222, irr=0.03)
+    piedra_b = rampa("#5a4a50", "#7a6662", "#9a8476", "#b8a088", "#d4bc9c", "#ecd6b4", n=8)
+    bloque = np.floor((XX - jx) / 8 + 0.5 * ((YY - jy) > 6))
+    F.pinta(jc, piedra_b, 0.5 - 0.3 * jnx + 0.12 * np.sin(bloque * 5.3) - 0.35 * (((XX - jx) % 8) < 1), 0.5)
+    tierra_j = jt & elipse(jx, jy, 30, 6.6)
+    F.pinta(jt & ~tierra_j, piedra_b, 0.7 - 0.25 * jnx - 0.3 * jny, 0.4)
+    F.pinta(tierra_j, rampa("#2e2a2a", "#4a3a30", "#644c38", n=3), 0.5 - 0.3 * jnx, 0.6)
+    perfil_tapa(F, jt, jc, piedra_b[1])
+    borde_claro(F, jt, jny, "#fff0d0", 0.7)
+    tinta(F, jt | jc, "#2a2030")
+    corteza = rampa("#2e2228", "#463230", "#62463a", "#806048", "#a07c58", "#c09a6c", n=6)
+    tronco(F, jx - 2, 60, jy - 2, 4.5, 7, corteza, 223, 0.55, raices=4)
+    for (x0_, y0_, dx_, dy_, w_) in [(jx, 92, 1.0, -0.9, 2.4), (jx - 4, 80, -1.0, -0.8, 2.0)]:
+        for k in range(20): F.plano(elipse(x0_ + dx_ * k, y0_ + dy_ * k, w_ * (1 - k / 28), w_ * (1 - k / 28)), corteza[2 if k % 4 else 3])
+    hoja = rampa("#1e3a3a", "#28503e", "#346842", "#468046", "#5e9a48", "#7cb24c", "#a4c656", "#d0d866", "#f4e88a", n=9)
+    copa = racimo(F, copa_bolas(38, 58, 48, 38, 229, (4, 8), 2.1), hoja, 225, hojas=0.22, borde_luz=("#fff0a0", 0.6), glob=0.32, oscura=0.02)
+    F.capas["copas"] = copa
+    flor_j = tierra_j & (ruido2(226, 0.6) > 0.35)
+    hierba(F, tierra_j, rampa("#1e3a2e", "#2e5a3a", "#4a7a42", "#76a04a", "#b4c05c", n=5), 228, 160, (2, 5), jy - 8, luz=lambda x, y: 0.8)
+    rf = np.random.RandomState(227)
+    for _ in range(70):                                                      # flores del arriate
+        x, y = rf.uniform(jx - 30, jx + 30), rf.uniform(jy - 6, jy + 6)
+        if not tierra_j[int(y), int(x)] or abs(x - jx + 2) < 7: continue
+        pet = ["#ff6a8a", "#ffd84a", "#f8f4ee", "#c88aff", "#ff9a4a"][rf.randint(5)]
+        F.px(x, y + 1, "#2e5a3a"); F.px(x, y, pet); F.px(x + 1, y, pet, 0.8); F.px(x, y - 1, "#fff4c0", 0.5)
+    # unas macetas y un banco junto a las casas de la izquierda
+    for (x, y, s) in [(110, 134, 231), (58, 136, 232)]:
+        mm = elipse(x, y, 4, 3) | ((np.abs(XX + .5 - x) <= 3.4 - 0.4 * (YY - y) / 4) & (YY >= y) & (YY < y + 5))
+        F.pinta(mm, rampa("#6a2e22", "#9a4a2e", "#c4683a", "#e08a50", n=4), 0.7 - 0.5 * (XX > x), 0.3)
+        racimo(F, copa_bolas(x, y - 3, 4, 3, s, (1.6, 2.4)), rampa("#1e3a2e", "#2e5a3a", "#4a7a42", "#76a04a", "#b4c05c", n=5), s, hojas=0.2, ruido=0.05)
+        for k in range(4): F.px(x - 3 + k * 2, y - 4 - (k % 2), ["#ff6a8a", "#ffd84a"][k % 2])
+        tinta(F, mm, "#3a2026")
+    suaviza(F, f=0.55, bruma=("#e8dcc8", 0.12))
+    chispas(F, 26, 229, (YY < 200) & (XX < 150), "#fffbe0", "#ffe8a0", 2.2, 0.3, evita=VIL_ZONA, grande=0.08)
+    # plataformas: estrados redondos empedrados con bordillo de sillares
+    for (cx, cy, rx, ry), gro, s in ([(VILLANO, 8, 241), (MAGO, 10, 242)] if combate else []):
+        sombra_suelo(F, cx, cy, rx, ry, 0.55, "#3a3040")
+        tapa, canto, nx, ny = plataforma(F, cx, cy, rx, ry, gro, s, irr=0.025)
+        rr = np.hypot(nx, ny); ang = np.arctan2(ny, nx)
+        anillo = np.floor(rr * 5.2); na = np.maximum(6, np.round(anillo * 7))
+        ua = (ang + math.pi) / (2 * math.pi) * na + anillo * 0.37; celda = np.floor(ua)
+        fu, fv = ua - celda - 0.5, rr * 5.2 - anillo - 0.5
+        hsh = (np.sin(anillo * 12.9898 + celda * 78.233 + s) * 43758.5453) % 1
+        pied = ((np.abs(fu) / 0.42) ** 3 + (np.abs(fv) / 0.38) ** 3 < 1) | (rr < 0.12)
+        tc = 0.6 - 0.22 * nx - 0.3 * ny + 0.16 * (hsh - 0.5) - 0.35 * (fv * 0.7) * pied - 0.45 * ~pied + 0.06 * (ruido2(s, 0.8) - 0.5)
+        F.pinta(tapa, rampa("#342e40", "#4a4256", "#62586c", "#7c7082", "#968898", "#b0a2aa", "#cabcba", "#e4d6c8", n=8), tc, 0.5)
+        borde = tapa & (rr > 0.9)
+        F.pinta(borde, piedra_b, 0.62 - 0.3 * nx - 0.4 * ny + 0.12 * np.sin(np.floor(ang * 9) * 4.1) - 0.4 * (np.abs(np.sin(ang * 9 * 1.0)) < 0.07), 0.4)
+        bl = np.floor((XX - cx) / 11)
+        F.pinta(canto, piedra_b, 0.48 - 0.3 * nx + 0.12 * np.sin(bl * 5.3) - 0.4 * (((XX - cx) % 11) < 1) - 0.05 * (YY - cy - ry * np.sqrt(np.clip(1 - nx * nx, 0, 1))), 0.5)
+        F.oscurece(canto & (ruido2(s + 3, 1.2) > 0.8), 0.8)
+        F.pinta(tapa & ~pied & (ruido2(s + 4, 2.5) > 0.7) & (rr < 0.88), rampa("#3e5a34", "#5a7a3e", "#7a9a48", n=3), 0.5, 0.6)
+        perfil_tapa(F, tapa, canto, piedra_b[1])
+        borde_claro(F, tapa, ny, "#fff0d0", 0.8)
+        tinta(F, tapa | canto, "#2a2030")
+    return F
+
+
+def fuente(F, cx, cy, fase=None):
+    """Fuente de piedra: pila redonda con agua que refleja el cielo, columna con una taza arriba y el chorro que cae.
+    fase (0..3) cambia solo los hilos y las gotas del agua (para animarla)."""
+    piedra = rampa("#5a4a50", "#7a6662", "#9a8476", "#b8a088", "#d4bc9c", "#ecd6b4", "#fff0d0", n=8)
+    sombra_suelo(F, cx, cy, 24, 6, 0.6, "#3a3040")
+    tapa, canto, nx, ny = plataforma(F, cx, cy, 24, 6, 7, 251, irr=0.02)
+    bl = np.floor((XX - cx) / 7)
+    F.pinta(canto, piedra, 0.5 - 0.35 * nx + 0.12 * np.sin(bl * 4.7) - 0.4 * (((XX - cx) % 7) < 1), 0.5)
+    F.pinta(tapa, piedra, 0.72 - 0.3 * nx - 0.3 * ny, 0.4)
+    agua = elipse(cx, cy + 0.2, 20.5, 4.4)
+    F.pinta(agua, rampa("#3a5a8a", "#4a76a4", "#6496c0", "#8ab8d8", "#bcdcec", "#f0faff", n=6),
+            0.45 - 0.3 * (YY - cy) / 4 + 0.25 * (np.sin(XX * 0.9 + YY * 2.6 + (fase or 0) * 1.6) > 0.7) - 0.15 * (XX - cx) / 20, 0.5)
+    F.plano(agua & ~np.roll(agua, 1, axis=0), piedra[1])
+    perfil_tapa(F, tapa, canto, piedra[1])
+    borde_claro(F, tapa, ny, "#fff8e0", 0.8)
+    tinta(F, tapa | canto, "#2a2030")
+    # columna y taza
+    col = (np.abs(XX + .5 - cx) <= 2.6) & (YY >= cy - 22) & (YY <= cy)
+    F.pinta(col, piedra, 0.72 - 0.6 * (XX + .5 - cx) / 2.6, 0.3)
+    F.pinta(elipse(cx, cy - 1, 4.5, 1.6) & (YY > cy - 1), piedra, 0.4)
+    tz_t, tz_c, tnx, tny = plataforma(F, cx, cy - 22, 9, 2.4, 3, 252, irr=0.0)
+    F.pinta(tz_c, piedra, 0.55 - 0.4 * tnx, 0.4); F.pinta(tz_t, piedra, 0.8 - 0.3 * tnx, 0.3)
+    F.pinta(elipse(cx, cy - 22, 7, 1.4), rampa("#4a76a4", "#8ab8d8", "#d0ecf8", n=3), 0.6, 0.4)
+    tinta(F, col | tz_t | tz_c, "#2a2030")
+    F.plano(elipse(cx, cy - 27, 1.6, 2.2), piedra[5]); F.plano((np.abs(XX + .5 - cx) <= 0.7) & (YY >= cy - 27) & (YY < cy - 23), piedra[3])
+    # el agua: chorrito que sube y cae en la taza, y cortinas que caen de la taza a la pila
+    f = 0 if fase is None else fase
+    hilo = rampa("#6496c0", "#a8d4ee", "#e8f8ff", "#ffffff", n=4)
+    for sg in (-1, 1):
+        for k in range(16):
+            t = k / 15; x = cx + sg * (0.5 + 5.6 * t); y = cy - 29 - 5 * math.sin(math.pi * min(1, t * 0.9 + 0.08)) + 6 * t * t
+            if (k + f) % 4 == 0: continue
+            F.px(x, y, hilo[2 if (k + f) % 4 == 1 else 3])
+        for k in range(22):                                                  # la cortina de la taza a la pila
+            t = k / 21; x = cx + sg * (9.6 + 3.4 * t * t * 1.4); y = cy - 21 + t * 20
+            c = hilo[1 if ((k + f * 2) % 5) else 3]
+            F.px(x, y, c, 0.85); F.px(x - sg * 1, y, hilo[0], 0.5)
+    rr = np.random.RandomState(260 + f)                                      # gotas y espuma donde cae
+    for sg in (-1, 1):
+        for _ in range(4):
+            x = cx + sg * rr.uniform(10, 15); y = cy - rr.uniform(0, 3)
+            F.px(x, y, "#ffffff"); F.px(x + 1, y, "#d0ecf8", 0.6)
+
+
+FONDOS = {"F0": f0, "F1": f1, "F2": f2, "F3": f3, "F4": f4}
 
 if __name__ == "__main__":
     SALIDA.mkdir(parents=True, exist_ok=True)

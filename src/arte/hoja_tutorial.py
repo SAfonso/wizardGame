@@ -1,7 +1,7 @@
-# Hoja para Sergio con el arte del tutorial y del menú: los tres monstruos en la escena de F1 con el mago (cada uno a
+# Hoja para Sergio con el arte del tutorial y del menú: los tres monstruos en la plaza (F0) con el mago (cada uno a
 # la altura que el juego le da), el hada y el bastón caído, la portada con y sin título, el menú montado con los
 # botones y los iconos, y todo ampliado. Además, una vista ampliada por sprite en build/revision/<ID>.png.
-# Uso: herramientas/py src/arte/hoja_tutorial.py
+# Uso: herramientas/py src/arte/hoja_tutorial.py  (sale en build/revision/tutorial_arte2.png)
 import rutas
 from PIL import Image, ImageDraw, ImageFont
 
@@ -16,8 +16,8 @@ def x(im, n): return im.resize((im.width * n, im.height * n), Image.NEAREST)
 
 
 def escena(monstruo=None, alto="M", extra=None):
-    """Escena de combate a 2x (320x288): F1, el monstruo en el sitio del villano y el mago delante."""
-    im = Image.open(rutas.SPRITES_HD / "fondos" / "F1.png").convert("RGBA")
+    """Escena de combate a 2x (320x288): la plaza del tutorial (F0), el monstruo en el sitio del villano y el mago delante."""
+    im = Image.open(rutas.SPRITES_HD / "fondos" / "F0.png").convert("RGBA")
     if extra: extra(im)
     if monstruo:
         s = sp(monstruo)
@@ -61,12 +61,14 @@ def main():
     # 1. los tres monstruos en la escena, cada uno a su altura
     def con_baston(im): im.alpha_composite(sp("BASTON"), (150, 214))
     def con_hada(im): im.alpha_composite(hada_con_alas(), (150, 20)); con_baston(im)
-    esc = [(escena("TUT1", "A"), "TUT1 Pompón volador · Alto"), (escena("TUT2", "M"), "TUT2 Tocón gruñón · Medio"),
+    esc = [(escena("TUT1", "A"), "TUT1 Trasgo del molinillo · Alto"), (escena("TUT2", "M"), "TUT2 Tocón gruñón · Medio"),
            (escena("TUT3", "B"), "TUT3 Topito dormilón · Bajo"), (escena(extra=con_hada), "Hada de los Elementos y bastón caído")]
-    filas.append(("Los monstruos del tutorial en la escena (F1, a tamaño real del juego a 2x)", esc))
+    filas.append(("Los monstruos del tutorial en la plaza (F0, a tamaño real del juego a 2x)", esc))
+    plaza = Image.open(rutas.SPRITES_HD / "fondos" / "F0.png").convert("RGBA")
+    filas.append(("La plaza del pueblo (F0), solo para el tutorial: ampliada y a tamaño real", [(x(plaza, 2), "F0.png ampliado"), (plaza, "F0.png")]))
     filas.append(("Portada (320x288): con título provisional, sin título, y maqueta del menú con los botones",
                   [(ui("portada"), "portada.png"), (ui("portada_sin_titulo"), "portada_sin_titulo.png"), (menu(), "maqueta del menú")]))
-    amp = [(x(sp("TUT1"), 3), "TUT1 (80x64)"), (x(sp("TUT2"), 3), "TUT2 (80x100)"), (x(sp("TUT3"), 3), "TUT3 (80x56)"),
+    amp = [(x(sp("TUT1"), 3), "TUT1 (80x64)"), (x(sp("TUT1_b"), 3), "TUT1_b (molinillo girado)"), (x(sp("TUT2"), 3), "TUT2 (80x100)"), (x(sp("TUT3"), 3), "TUT3 (80x56)"),
            (x(hada_con_alas("A"), 2), "HADA_ELEMENTOS (128x120) alas A"), (x(hada_con_alas("B"), 2), "alas B")]
     filas.append(("Ampliados", amp))
     ui_amp = [(x(sp("BASTON"), 4), "BASTON (80x24)"), (x(ui("boton"), 4), "boton.png (64x36)"), (x(ui("boton_pulsado"), 4), "boton_pulsado.png"),
@@ -91,10 +93,12 @@ def main():
                 hoja.alpha_composite(im, (xx, y + h - im.height)); d.text((xx, y + h + 6), et, font=fp, fill="#bcb6cc"); xx += im.width + 20
             y += h + 34
     rutas.REVISION.mkdir(parents=True, exist_ok=True)
-    hoja.save(rutas.REVISION / "tutorial_arte.png"); print(rutas.REVISION / "tutorial_arte.png")
+    hoja.save(rutas.REVISION / "tutorial_arte2.png"); print(rutas.REVISION / "tutorial_arte2.png")
     # una vista ampliada por sprite, para la revisión
     for k, n in (("TUT1", 6), ("TUT2", 5), ("TUT3", 6), ("BASTON", 6)):
-        s = x(sp(k), n); v = Image.new("RGBA", (s.width + 20, s.height + 20), FONDO); v.alpha_composite(s, (10, 10))
+        s = x(sp(k), n)
+        if k == "TUT1":                                                      # con el otro fotograma del molinillo al lado
+            b = x(sp("TUT1_b"), n); t = Image.new("RGBA", (s.width * 2 + 20, s.height)); t.paste(s, (0, 0)); t.paste(b, (s.width + 20, 0)); s = t; v = Image.new("RGBA", (s.width + 20, s.height + 20), FONDO); v.alpha_composite(s, (10, 10))
         v.save(rutas.REVISION / f"{k}.png")
     v = Image.new("RGBA", (128 * 8 + 30, 120 * 4 + 20), FONDO)
     v.alpha_composite(x(hada_con_alas("A"), 4), (10, 10)); v.alpha_composite(x(hada_con_alas("B"), 4), (20 + 512, 10))

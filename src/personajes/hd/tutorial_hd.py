@@ -1,12 +1,13 @@
 # Los tres monstruos del tutorial y el bastón caído, a doble resolución, con las mismas herramientas que los
 # villanos (ver docs/estilo.md). Son bichos sencillos y simpáticos, más pequeños que cualquier villano, y cada uno
 # cuenta su altura de un vistazo (datos/tutorial.json):
-#   TUT1 Pompón volador (Alto): bolita de pelo rosa con dos alitas de mariposa.
+#   TUT1 Trasgo del molinillo (Alto): trasgo gris y pillo que vuela con un gorro de molinillo de hojas;
+#        TUT1_b es el mismo con las palas giradas (para animar el molinillo alternando los dos).
 #   TUT2 Tocón gruñón (Medio): tocón de árbol con patitas y brazos de rama, plantado delante.
 #   TUT3 Topito dormilón (Bajo): topito con gorro de dormir que asoma la cabeza de un agujero.
 #   BASTON: el bastón del mago tirado en el suelo, con un brillo leve en la piedra.
 #   HADA_ELEMENTOS: el hada que guía el tutorial, con sus dos posiciones de alas (_alaA abiertas, _alaB cerradas).
-# Uso: herramientas/py src/personajes/hd/tutorial_hd.py [TUT1 TUT2 TUT3 BASTON HADA_ELEMENTOS]
+# Uso: herramientas/py src/personajes/hd/tutorial_hd.py [TUT1 TUT1_b TUT2 TUT3 BASTON HADA_ELEMENTOS]
 import rutas
 import numpy as np, random, math
 from PIL import Image
@@ -35,75 +36,133 @@ def pinta_en(C, m, col):
     C.rgb[m] = col[m] if col.ndim == 3 else col
 
 
-# ---------------------------------------------------------------- TUT1 Pompón volador (80x64)
-def pompon():
-    C = Comp(80, 64); rnd = random.Random(101)
-    cx, cy = 40, 35
-    # patitas que cuelgan, tapadas por el pelo: dos botitas rosas
+# ---------------------------------------------------------------- TUT1 Trasgo del molinillo (80x64)
+GRIS = tonos(["#eef0ea", "#c8ccc6", "#a2a8a6", "#7e8688", "#5e6670", "#434a56", "#2c303c"], 11)
+OREJA_IN = tonos(["#f0d4d4", "#c8a0a6", "#9a7680", "#6c5260"], 6)
+TUNICA = tonos(["#f0d08a", "#cc9e58", "#a0723a", "#784e28", "#52341c", "#32200f"], 10)
+CUERO = tonos(["#d8a878", "#a87648", "#7c5030", "#56341e", "#341e10"], 8)
+GORRO_R = tonos(["#ffd0a0", "#ff9a5a", "#e8623a", "#b83c2a", "#7c2420"], 8)
+GORRO_Y = tonos(["#fff8d0", "#ffe27a", "#f4bc3a", "#c88a1e", "#8a5a14"], 8)
+HOJA_M = tonos(["#e4f6a0", "#a8d860", "#6eaa3a", "#467a26", "#2a4c16"], 8)
+OJO_T = ["#fff6c0", "#ffd860", "#f0a830", "#b8701c", "#7a420e", "#40200a"]
+
+
+def helice(C, fase):
+    """El molinillo: un palito con dos hojas de pala. fase 0, palas a los lados (de canto, largas); fase 1, giradas
+    en diagonal (una por delante, abajo, y otra por detrás, arriba, más cortas)."""
+    hx, hy = 40, 4
+    if fase == 0: palas = [((-1, 0.10), 16, 1.0), ((1, -0.10), 16, 0.82)]
+    else: palas = [((-0.62, 0.55), 10.5, 0.78), ((0.62, -0.48), 10.5, 1.0)]
+    orden = sorted(palas, key=lambda p: -p[0][1])               # la de atrás (más arriba) primero
+    for (dx, dy), L, luz in orden[::-1]:
+        n = math.hypot(dx, dy); ux, uy = dx / n, dy / n; vx, vy = -uy, ux
+        P = []
+        for t in np.linspace(0, 1, 9):                         # hoja: estrecha en el palo, ancha y redonda en la punta
+            w = 3.4 * math.sin(math.pi * min(1, 0.12 + t * 0.95)) ** 0.8 * (0.45 + 0.55 * t)
+            P.append((hx + ux * (2 + t * L) + vx * w, hy + uy * (2 + t * L) + vy * w))
+        for t in np.linspace(1, 0, 9)[1:]:
+            w = 3.4 * math.sin(math.pi * min(1, 0.12 + t * 0.95)) ** 0.8 * (0.45 + 0.55 * t) * 0.8
+            P.append((hx + ux * (2 + t * L) - vx * w, hy + uy * (2 + t * L) - vy * w))
+        hj = C.poly(curva(P[::2], 4))
+        I = np.clip(C.I_borde(hj, spec=0.25) * 0.75 * luz + 0.2, 0, 1)
+        C.pieza(hj, C.color(I, HOJA_M, dither=0.3), perfil=HOJA_M[7])
+        C.trazo([(hx + ux * 3, hy + uy * 3), (hx + ux * (L + 0.5), hy + uy * (L + 0.5) - 0.4)], HOJA_M[5], solo=hj)   # nervio
+        C.trazo([(hx + ux * 4 + vx * 1.2, hy + uy * 4 + vy * 1.2 - 0.6), (hx + ux * (L - 2) + vx * 1.8, hy + uy * (L - 2) + vy * 1.8 - 0.6)], HOJA_M[1], solo=hj)
+    # el palito y el botón del centro
+    C.pieza(C.capsula((40, 11), (40, 5), 1.2), C.color(C.I_cil((40, 11), (40, 5), 1.2, spec=0.4), CUERO), perfil=CUERO[7])
+    C.pieza(C.elipse(hx, hy, 2.2, 1.9), C.color(C.I_esfera(hx - 0.6, hy - 0.6, 2.2, 1.9, spec=0.7), GORRO_R, dither=0), perfil=GORRO_R[7])
+
+
+def trasgo(fase=0):
+    C = Comp(80, 64); cx = 40
+    # piernas que cuelgan, flacas y algo sueltas, con zapatos de punta: nacen tapadas por la túnica
+    for d, (rod, tob) in ((-1, ((35.6, 53.4), (35.2, 57.6))), (1, ((45.6, 52.6), (47.4, 56.8)))):
+        m, col = miembro(C, [((cx + d * 3.4, 46), rod, 2.3, 1.9), (rod, tob, 1.9, 1.5)], GRIS, spec=0.12)
+        C.pieza(m, col, perfil=GRIS[9])
+        x, y = tob
+        zap = C.poly(curva([(x - 2.4 * 1, y - 1.2), (x + 1.8, y - 1.4), (x + d * 4.4 + 0.6, y + 0.6), (x + d * 7.2, y - 1.6), (x + d * 6.4, y + 2.2),
+                            (x + d * 1, y + 3.2), (x - d * 2.6, y + 2.0)], 4))
+        C.pieza(zap, C.color(C.I_esfera(x - 1, y - 0.5, 6, 3.6, spec=0.35), CUERO, dither=0.2), perfil=CUERO[7])
+        C.px([(x + d * 7.4, y - 2.2)], CUERO[2])
+        C.trazo([(x - 1.6, y - 0.6), (x + 1.6, y - 0.8)], CUERO[6], solo=zap)                     # la boca del zapato
+    # túnica de arpillera con el bajo en picos y un cinturón de cuerda
+    tun = C.poly(curva([(cx - 4.6, 36.5), (cx + 4.6, 36.5), (cx + 8.2, 42), (cx + 10.6, 48.6), (cx + 8, 47.2), (cx + 6.4, 50.4), (cx + 3.4, 48.2),
+                        (cx + 0.4, 50.8), (cx - 2.8, 48.2), (cx - 6, 50.4), (cx - 7.8, 47.2), (cx - 10.4, 48.6), (cx - 8.2, 42)], 5))
+    It = np.clip(C.I_cil_v(cx - 1.5, 10, spec=0.08) * 0.8 + C.I_borde(tun) * 0.3, 0, 1)
+    pl = np.sin((C.xx - cx) * 1.1) * 0.08 * np.clip((C.yy - 43) / 6, 0, 1)
+    C.pieza(tun, C.color(np.clip(It + pl, 0, 1), TUNICA, dither=0.45), perfil=TUNICA[8])
+    C.trazo([(cx - 5, 47.2), (cx - 4, 44.6)], TUNICA[6], solo=tun); C.trazo([(cx + 3.6, 47.6), (cx + 4.4, 44.4)], TUNICA[6], solo=tun)
+    # un remiendo cosido
+    rem = C.poly([(cx + 2.6, 39.6), (cx + 6.2, 39.2), (cx + 6.8, 42.8), (cx + 3.0, 43.2)])
+    C.pieza(rem, C.color(np.clip(C.I_borde(rem) * 0.5 + 0.25, 0, 1), HOJA_M), perfil=HOJA_M[6])
+    C.px([(cx + 2.8, 40.6), (cx + 2.8, 42.2), (cx + 4.4, 43.0), (cx + 6.4, 40.4)], "#f4ecd0")
+    cin = tun & (np.abs(C.yy - (44.2 + 0.03 * (C.xx - cx) ** 2 * 0)) < 1.1)
+    C.pieza(cin, C.color(C.I_cil_h(44.2, 1.1, spec=0.3), CUERO, dither=0), perfil=CUERO[7])
+    for x in range(int(cx - 8), int(cx + 9), 2): C.px([(x, 43.6 + (x % 4 == 0))], CUERO[5])    # trenzado de la cuerda
+    C.pieza(C.capsula((cx - 3.2, 45), (cx - 4.2, 49.4), 0.8), np.zeros((64, 80, 3), np.uint8) + np.array(rgb(CUERO[2]), np.uint8), perfil=CUERO[6])
+    # brazos abiertos para equilibrarse: nacen tapados por los hombros de la túnica; manos de tres dedos
     for d in (-1, 1):
-        a, b = (cx + d * 5, 44), (cx + d * 7, 53)
-        C.pieza(C.capsula(a, b, 2.6, 2.2), C.color(C.I_cil(a, b, 2.6, spec=0.2), PIEL_ROSA), perfil=PIEL_ROSA[6])
-        C.pieza(C.elipse(b[0] + d * 0.6, b[1] + 1, 3.2, 2.2), C.color(C.I_esfera(b[0], b[1], 3.2, 2.4, spec=0.3), PIEL_ROSA, dither=0), perfil=PIEL_ROSA[6])
-    # alas de mariposa: lóbulo grande arriba y pequeño abajo, nacen detrás del cuerpo
+        hom, codo, mano = (cx + d * 5, 39.2), (cx + d * 11.4, 42.6), (cx + d * 16.6, 38.6)
+        m, col = miembro(C, [(hom, codo, 2.1, 1.8), (codo, mano, 1.8, 1.6)], GRIS, spec=0.12)
+        C.pieza(m, col, perfil=GRIS[9])
+        C.pieza(C.elipse(mano[0], mano[1], 3.0, 2.7), C.color(C.I_esfera(mano[0] - 0.8, mano[1] - 0.8, 3.0, 2.7, spec=0.2), GRIS), perfil=GRIS[9])
+        for a in (0.25, 0.85, 1.45):                                         # dedos abiertos hacia fuera y arriba
+            p0 = (mano[0] + d * 1.2 * math.cos(a), mano[1] - 1.2 * math.sin(a)); p1 = (mano[0] + d * 4.4 * math.cos(a), mano[1] - 4.4 * math.sin(a))
+            C.pieza(C.capsula(p0, p1, 1.05, 0.8), C.color(C.I_cil(p0, p1, 1.05, spec=0.2), GRIS), perfil=GRIS[9])
+        manga = C.elipse(cx + d * 6.4, 39.6, 3.4, 3.0, rot=d * 0.5) & ~C.elipse(cx + d * 9.4, 41.6, 1.6, 1.6)
+        C.pieza(manga, C.color(C.I_esfera(cx + d * 6.4 - 1, 38.8, 3.4, 3.0, spec=0.1), TUNICA, dither=0.3), perfil=TUNICA[8])
+    # orejas largas en punta, hacia los lados y un poco arriba, detrás de la cabeza
     for d in (-1, 1):
-        X = lambda v: cx + d * v
-        arriba = C.poly(curva([(X(4), 30), (X(8), 18), (X(16), 6), (X(28), 2), (X(37), 6), (X(36), 16), (X(26), 26), (X(12), 32)], 8))
-        abajo = C.poly(curva([(X(6), 36), (X(18), 34), (X(29), 40), (X(28), 49), (X(20), 52), (X(12), 46)], 8))
-        for k, m in enumerate((arriba, abajo)):
-            r = np.hypot(C.xx - X(4), (C.yy - 33) * 1.1)
-            t = np.clip(r / (34 if k == 0 else 26), 0, 1)
-            I = 0.95 - t * 0.75 + (C.I_borde(m) - 0.5) * 0.25 - (k * 0.06)
-            C.pieza(m, C.color(np.clip(I, 0, 1), ALA, dither=0.4), perfil=ALA[8])
-            # orla oscura en el borde y lunares blancos dentro de ella
-            orla = m & ~ndimage.binary_erosion(m, iterations=3)
-            C.rgb[orla] = (C.rgb[orla] * 0.55 + np.array(rgb(ALA[9])) * 0.45).astype(np.uint8)
-        for (x, y, r_) in [(28, 6, 1.6), (34, 9, 1.3), (35, 14, 1.0), (24, 47, 1.3), (27, 43, 1.0)]:
-            C.pieza(C.elipse(X(x), y, r_, r_), np.zeros((C.h, C.w, 3), np.uint8) + np.array(rgb("#fffaf0"), np.uint8))
-        # ojo de la mariposa: una mancha dorada en el lóbulo grande
-        C.pieza(C.elipse(X(24), 14, 3.6, 3.0), C.color(C.I_esfera(X(24) - 1, 13, 3.6, 3.0, spec=0.4), tonos(["#fff6c0", "#ffd860", "#e8a030", "#a86020"], 6), dither=0), perfil="#8a4a1a")
-        C.px([(X(24), 14)], "#5a2a40")
-        # nervios: del arranque hacia los bordes
-        for p in [(X(28), 4), (X(34), 12), (X(24), 22), (X(22), 48), (X(27), 41)]:
-            C.trazo([(X(6), 32), ((X(6) + p[0]) / 2 + d * 1, (32 + p[1]) / 2 - 1), p], ALA[6], solo=arriba | abajo)
-    # antenas con bolita en la punta
-    for d in (-1, 1):
-        pts = curva([(cx + d * 3, 22), (cx + d * 6, 14), (cx + d * 11, 9), (cx + d * 14, 8)], 5, cerrada=False)
-        C.trazo(pts, "#4a1838")
-        C.pieza(C.elipse(cx + d * 15, 8, 2.2, 2.2), C.color(C.I_esfera(cx + d * 14.4, 7.4, 2.2, 2.2, spec=0.6), PELU, dither=0), perfil=PELU[9])
-    # el cuerpo: bola de pelo esponjosa. El contorno son copos de pelo redondos que se solapan (como una nube), con
-    # la luz del conjunto arriba a la izquierda y cada copo con su volumen insinuado.
-    copos = [(cx, cy, 14, 13)]
-    for k in range(13):
-        a = 2 * math.pi * k / 13 + 0.15; r_ = 4.8 + 0.7 * (k % 2)
-        copos.append((cx + 14.2 * math.cos(a), cy + 13.4 * math.sin(a), r_, r_ * 0.95))
-    cuerpo, Ic = union_I(C, copos, spec=0.1, mezcla=0.6)
-    Ig = C.I_esfera(cx - 2, cy - 3, 20, 19, spec=0.12)
-    C.pieza(cuerpo, C.color(np.clip(Ic * 0.55 + Ig * 0.5, 0, 1), PELU, dither=0.35), perfil=PELU[9])
-    # hebras: rayitas curvas claras arriba y oscuras abajo, siguiendo el pelo hacia fuera (sin tapar la cara)
-    cara = C.elipse(cx, cy + 3, 12.5, 9.5)
-    for k in range(30):
-        a = 2 * math.pi * k / 30 + rnd.uniform(-0.08, 0.08); r0 = rnd.uniform(11, 15)
-        x, y = cx + r0 * math.cos(a), cy + r0 * math.sin(a) * 0.95
-        x2, y2 = x + 2.6 * math.cos(a + 0.5), y + 2.6 * math.sin(a + 0.5)
-        col = PELU[1] if math.sin(a) < -0.2 and math.cos(a) < 0.4 else PELU[6]
-        C.trazo([(x, y), ((x + x2) / 2 + 0.4, (y + y2) / 2), (x2, y2)], col, solo=cuerpo & ~cara & ndimage.binary_erosion(cuerpo))
-    # copete: dos rizos blanditos en lo alto
-    for (x0, y0, x1, y1) in ((37.6, 23, 35.0, 16.6), (41.6, 22.6, 43.4, 15.6)):
-        rizo = C.poly(curva([(x0 - 2.6, y0 + 1), (x1 - 1.8, (y0 + y1) / 2), (x1, y1), (x1 + 2.4, y1 + 1.4), (x0 + 2.6, y0 + 1)], 5))
-        C.pieza(rizo, C.color(C.I_esfera(x1 - 0.5, y1 + 2, 4, 5, spec=0.1), PELU, dither=0.2), perfil=PELU[8])
-    # cara: ojos redondos enormes y pícaros (se ríe de ti desde arriba), mofletes y boca abierta riéndose
-    ojos = np.zeros_like(cuerpo)
-    for x0, s in ((33.5, 1), (46.5, -1)):
-        ojos |= ojo_dibujo(C, x0, 33, 5.6, 6.6, ["#e0fff8", "#96ecdc", "#46bcb4", "#22848c", "#124c56", "#0a2a32"], s,
-                           ceno=0.1, inclina=-0.15, mejilla=0.28, iris_t=1.1, mira=(s * 0.3, -0.6), linea="#3a1030")
-    for x0 in (27, 53):
-        C.tinte(C.elipse(x0, 41, 3.6, 2.0) & cuerpo & ~ojos, "#ff6a9a", 0.5)
-        C.px([(x0 - 1, 40), (x0 + 1, 41)], "#ffd8e8")
-    boca = C.poly(curva([(36, 41.5), (40, 42.4), (44, 41.5), (42.6, 45.6), (40, 46.6), (37.4, 45.6)], 5))
-    C.rgb[boca] = rgb("#4a1430")
-    C.rgb[boca & C.elipse(40, 46, 3, 1.8)] = rgb("#f0708e")
-    C.trazo([(36, 41), (44, 41)], "#3a1030")
-    C.px([(35, 40.6), (45, 40.6)], "#3a1030")
+        o = C.poly(curva([(cx + d * 9, 21.6), (cx + d * 17, 19.2), (cx + d * 26.6, 14.6), (cx + d * 22.6, 22.6), (cx + d * 15, 28.4), (cx + d * 9.4, 29.4)], 5))
+        C.pieza(o, C.color(np.clip(C.I_borde(o, spec=0.1) * 0.7 + 0.2 - (0.08 if d > 0 else 0), 0, 1), GRIS, dither=0.3), perfil=GRIS[9])
+        oi = C.poly(curva([(cx + d * 12, 23.4), (cx + d * 18, 21.2), (cx + d * 23.4, 17.4), (cx + d * 20.4, 22.4), (cx + d * 14.4, 26.4)], 4))
+        C.pieza(oi, C.color(np.clip(C.I_borde(oi) * 0.5 + 0.15, 0, 1), OREJA_IN, dither=0.2), perfil=GRIS[8])
+        C.px([(cx + d * 25.6, 15.4)], GRIS[0] if d < 0 else GRIS[3])
+    # la cabeza: cráneo ancho, mofletes y mentón, en una sola forma; el cuello lo tapa el cuello de la túnica
+    C.pieza(C.capsula((cx, 37), (cx, 32), 3.4), C.color(C.I_cil_v(cx, 3.4) * 0.75, GRIS), perfil=GRIS[9])
+    cab, Ic = union_I(C, [(cx, 25, 12.6, 11.0), (cx - 6.4, 30.4, 6.4, 5.4), (cx + 6.4, 30.4, 6.4, 5.4), (cx, 33.4, 7.0, 4.8)], spec=0.12)
+    C.pieza(cab, C.color(np.clip(Ic * 0.9 + 0.08, 0, 1), GRIS, dither=0.35), perfil=GRIS[9])
+    cue = C.poly(curva([(cx - 5.4, 36.4), (cx, 35.0), (cx + 5.4, 36.4), (cx + 4.4, 38.6), (cx, 37.6), (cx - 4.4, 38.6)], 4))   # cuello vuelto
+    C.pieza(cue, C.color(np.clip(C.I_borde(cue) * 0.6 + 0.3, 0, 1), TUNICA, dither=0.2), perfil=TUNICA[8])
+    # el gorro: casquete de gajos rojo y amarillo, con el borde vuelto; encima, el molinillo
+    gor = C.poly(curva([(cx - 12.8, 20.2), (cx - 11.8, 13.8), (cx - 6.6, 9.4), (cx, 8.2), (cx + 6.6, 9.4), (cx + 11.8, 13.8), (cx + 12.8, 20.2), (cx, 18.4)], 5))
+    Ig = np.clip(C.I_esfera(cx - 2.4, 13, 14, 11, spec=0.25) * 0.85 + 0.1, 0, 1)
+    gajo = (np.floor((C.xx - cx + 13.8 - 0.0) / 5.4 + 0 * C.yy) % 2) == 0
+    C.pieza(gor, np.where(gajo[..., None], C.color(Ig, GORRO_R, dither=0.2), C.color(Ig, GORRO_Y, dither=0.2)), perfil=GORRO_R[7])
+    vu = C.poly(curva([(cx - 13.4, 18.4), (cx - 6, 16.6), (cx, 16.4), (cx + 6, 16.6), (cx + 13.4, 18.4), (cx + 13, 21.6), (cx, 20.0), (cx - 13, 21.6)], 5))
+    yb = np.clip((C.yy - 19.0) / 2.0, -1, 1)
+    C.pieza(vu, C.color(C._I(np.zeros_like(yb) - 0.25 + (C.xx - cx) / 36, yb, np.sqrt(1 - yb * yb), spec=0.2), GORRO_Y), perfil=GORRO_Y[7])
+    for x in range(int(cx - 11), int(cx + 12), 3): C.px([(x, 19.2 + 0.004 * (x - cx) ** 2)], GORRO_Y[4])     # punto del borde
+    helice(C, fase)
+    # la cara de pillo: un ojo de almendra que se ríe y mira de reojo, el otro guiñado; cejas gordas desparejas
+    # (la del ojo abierto, levantada), narizota de punta, mofletes y una sonrisa torcida con un colmillito.
+    ojo_dibujo(C, cx - 5.8, 27.4, 5.2, 5.4, OJO_T, 1, ceno=0.16, inclina=-0.2, almendra=0.4, giro=-0.1, mejilla=0.32,
+               iris_t=1.1, mira=(1.2, 0.1), linea="#1e1a24", solo=cab)
+    guino = np.zeros_like(cab)                                               # el guiño: arco grueso hacia arriba con pestaña
+    for dy in (0, 0.9):
+        guino |= C.capsula((cx + 2.4, 29.2 + dy), (cx + 5.2, 26.6 + dy), 0.75) | C.capsula((cx + 5.2, 26.6 + dy), (cx + 8.4, 26.8 + dy), 0.75) \
+            | C.capsula((cx + 8.4, 26.8 + dy), (cx + 10.6, 29.0 + dy), 0.75)
+    guino |= C.capsula((cx + 10.4, 28.6), (cx + 12.4, 27.4), 0.6)
+    C.rgb[guino & cab] = rgb("#1e1a24")
+    C.trazo([(cx + 4.0, 30.6), (cx + 9.2, 30.6)], GRIS[1], solo=cab)                     # el moflete subido, con luz
+    CEJA = tonos(["#8a909a", "#5e6670", "#3c424e", "#262a34"], 6)
+    for pts in ([(cx - 11.2, 22.4), (cx - 8.4, 19.6), (cx - 4.4, 19.2), (cx - 1.6, 21.0), (cx - 4.0, 21.4), (cx - 8.0, 21.4), (cx - 10.4, 23.4)],
+                [(cx + 2.2, 23.8), (cx + 5.6, 22.4), (cx + 10.0, 22.8), (cx + 11.8, 24.2), (cx + 9.6, 24.6), (cx + 5.4, 24.4), (cx + 2.8, 25.2)]):
+        cj = C.poly(curva(pts, 4)) & cab
+        C.pieza(cj, C.color(np.clip(C.I_borde(cj, spec=0.2) * 0.6 + 0.2, 0, 1), CEJA, dither=0), perfil=CEJA[5])
+    for x0 in (cx - 10.2, cx + 10.2):
+        C.tinte(C.elipse(x0, 33.0, 3.0, 1.8) & cab, "#e0788a", 0.4)
+    # la nariz: larga, que cae hacia un lado, con la punta redonda
+    nz = C.capsula((cx + 0.2, 27.8), (cx + 2.4, 31.8), 1.9, 2.5)
+    C.pieza(nz, C.color(np.clip(C.I_esfera(cx + 0.4, 29.8, 3.4, 4.2, spec=0.35) * 0.9 + 0.08, 0, 1), GRIS), perfil=GRIS[8])
+    C.px([(cx + 1.2, 31.2)], GRIS[0])
+    # la sonrisa torcida: sube más por el lado del guiño
+    boca = C.poly(curva([(cx - 6.6, 33.8), (cx - 2, 34.6), (cx + 3, 34.2), (cx + 8.4, 31.4), (cx + 6.6, 36.0), (cx + 1.6, 38.0), (cx - 3.6, 37.2)], 5)) & cab
+    C.rgb[boca] = rgb("#3a1426")
+    C.rgb[boca & C.elipse(cx + 0.6, 37.8, 4.2, 2.0)] = rgb("#e06a86")
+    dien = C.poly(curva([(cx - 4.6, 34.0), (cx - 1.6, 34.8), (cx - 3.0, 37.0)], 2)) | C.poly(curva([(cx + 4.2, 33.8), (cx + 7.0, 32.4), (cx + 6.0, 35.6)], 2))
+    C.rgb[dien & boca] = rgb("#fffaf0"); C.rgb[dien & boca & (C.xx > cx + 5.6)] = rgb("#d8ccb4")
+    C.trazo([(cx - 7.4, 33.2), (cx - 6.2, 34.2)], "#2c1a28", solo=cab); C.trazo([(cx + 8.6, 30.8), (cx + 9.4, 29.8)], "#2c1a28", solo=cab)
     return C
 
 
@@ -185,20 +244,40 @@ def tocon():
     return C
 
 
+PIEDRA_A = tonos(["#f0e2c8", "#ccb898", "#a49078", "#7c6a5a", "#56483e", "#382e28"], 9)
+
+
+def adoquin(C, x, y, w, h, inc=0.0):
+    """Un adoquín visto un poco desde arriba: la cara de arriba clara, con las esquinas comidas, y el canto de delante
+    en sombra. inc ladea la piedra (radianes): la cara se inclina y el canto se ve más por un lado."""
+    ca, sa = math.cos(inc), math.sin(inc)
+    T = lambda u, v: (x + u * ca - v * sa, y + u * sa + v * ca)
+    cara = [T(-w, -h * 0.6), T(-w * 0.6, -h), T(w * 0.55, -h * 0.95), T(w, -h * 0.5), T(w * 0.95, h * 0.55), T(w * 0.5, h), T(-w * 0.6, h * 0.95), T(-w * 0.98, h * 0.5)]
+    canto = [T(-w * 0.98, h * 0.3), T(w * 0.95, h * 0.3), T(w * 0.92, h + 2.4), T(w * 0.45, h + 3.0), T(-w * 0.55, h + 2.9), T(-w * 0.94, h + 2.2)]
+    mc = C.poly(curva(canto, 3))
+    C.pieza(mc, C.color(np.clip(0.38 - 0.12 * (C.xx - x) / w, 0, 1) + np.zeros_like(C.xx), PIEDRA_A, dither=0.4), perfil=PIEDRA_A[8])
+    mt = C.poly(curva(cara, 3))
+    It = np.clip(C.I_borde(mt, R=2.2, spec=0.15) * 0.45 + 0.42 - 0.1 * (C.xx - x) / w + 0.06 * np.sin(C.xx * 2.3 + C.yy * 1.7), 0, 1)
+    C.pieza(mt, C.color(It, PIEDRA_A, dither=0.4), perfil=PIEDRA_A[7])
+    C.px([T(-w * 0.5, -h * 0.5), T(-w * 0.2, -h * 0.7)], PIEDRA_A[0])                     # la arista con luz, a trozos
+    C.px([T(w * 0.3, h * 0.2)], PIEDRA_A[5])                                              # un desconchón
+
+
 # ---------------------------------------------------------------- TUT3 Topito dormilón (80x56)
 def topito():
     C = Comp(80, 56); rnd = random.Random(103)
     cx = 40; hy = 43                                                         # centro del agujero
-    # el montón de tierra que ha sacado al cavar, con terrones
-    mon = C.poly(curva([(4, 53), (9, 46), (18, 41), (28, 39.4), (40, 38.6), (52, 39.4), (62, 41), (71, 46), (76, 53), (60, 54.6), (40, 55), (20, 54.6)], 6))
+    # asoma entre los adoquines de la plaza: ha levantado unos cuantos al salir y hay tierra suelta alrededor
+    mon = C.poly(curva([(5, 53), (11, 47.4), (20, 43.4), (30, 41.4), (40, 40.8), (50, 41.4), (60, 43.4), (69, 47.4), (75, 53), (60, 54.6), (40, 55), (20, 54.6)], 6))
     C.pieza(mon, C.color(np.clip(C.I_borde(mon, R=8, spec=0.05) * 0.8 + 0.1, 0, 1), TIERRA, dither=0.45), perfil=TIERRA[8])
-    for _ in range(26):
-        x, y = rnd.uniform(8, 72), rnd.uniform(44, 53)
+    for _ in range(14):
+        x, y = rnd.uniform(10, 70), rnd.uniform(46, 53)
         if not mon[int(y), int(x)]: continue
-        r_ = rnd.uniform(1.2, 2.4)
+        r_ = rnd.uniform(1.0, 1.8)
         C.pieza(C.elipse(x, y, r_, r_ * 0.8) & mon, C.color(C.I_esfera(x - 0.4, y - 0.4, r_, r_ * 0.8, spec=0.1), TIERRA, dither=0), perfil=TIERRA[8])
-    for x in (10, 13, 66, 70):                                              # unas briznas de hierba en el montón
-        C.trazo([(x, 47), (x + rnd.choice([-1, 1]), 43)], "#5a8434"); C.px([(x, 47)], "#3a5a26")
+    # adoquines de atrás, levantados contra el borde del agujero
+    for (x, y, w, h, inc) in [(20.6, 41.6, 5.2, 2.2, -0.4), (59.4, 41.6, 5.2, 2.2, 0.4)]:
+        adoquin(C, x, y, w, h, inc)
     # el agujero: oscuro y hondo
     hueco = C.elipse(cx, hy, 17, 5)
     th = np.clip((C.yy - (hy - 5)) / 10, 0, 1)
@@ -214,6 +293,10 @@ def topito():
     # el labio de delante del agujero tapa la base del cuerpo
     labio = C.elipse(cx, hy + 3.4, 21, 5.4) & ~C.elipse(cx, hy, 17, 5) & (C.yy > hy - 1)
     C.pieza(labio, C.color(np.clip(C.I_borde(labio, R=3, spec=0.05) * 0.6 + 0.25 - (C.xx - cx) / 80, 0, 1), TIERRA, dither=0.5), perfil=TIERRA[3])
+    # adoquines de delante: dos ladeados que ha empujado al salir y los de los lados todavía en su sitio
+    for (x, y, w, h, inc) in [(8.4, 51.6, 5.6, 2.2, 0.0), (71.6, 51.6, 5.6, 2.2, 0.0), (20.4, 50.0, 5.4, 2.4, 0.32), (59.6, 50.0, 5.4, 2.4, -0.32),
+                              (40, 52.6, 5.0, 1.8, 0.08)]:
+        adoquin(C, x, y, w, h, inc)
     # las manitas rosas agarradas al borde: palma ancha y tres uñas que se clavan por encima del labio
     for d in (-1, 1):
         px_, py_ = cx + d * 13.5, hy + 0.6
@@ -464,7 +547,7 @@ def guardar_hada():
     cuerpo.save(rutas.sprite_hd("HADA_ELEMENTOS")); A.save(rutas.sprite_hd("HADA_ELEMENTOS_alaA")); B.save(rutas.sprite_hd("HADA_ELEMENTOS_alaB"))
 
 
-GUIONES = {"TUT1": pompon, "TUT2": tocon, "TUT3": topito, "BASTON": baston, "HADA_ELEMENTOS": hada}
+GUIONES = {"TUT1": trasgo, "TUT1_b": lambda: trasgo(1), "TUT2": tocon, "TUT3": topito, "BASTON": baston, "HADA_ELEMENTOS": hada}
 
 if __name__ == "__main__":
     import sys
