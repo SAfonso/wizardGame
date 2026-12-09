@@ -1,0 +1,57 @@
+{
+  "hada": "El Hada de los Elementos",
+  "pasos": {
+    "hola": "¡Hola, joven mago! El Hada de los Elementos, a tu servicio. ¡Vienen monstruos y te voy a ayudar!",
+    "baston": "¡Rápido, coge el bastón! Pulsa Coger.",
+    "baston_cogido": "¡Bien! Con el bastón lanzas la luz mágica. No quema ni moja: solo tienes que apuntar bien.",
+    "rueda": "Abre la rueda y elige por dónde atacar: Alto, Medio o Bajo. Después, pulsa Lanzar.",
+    "lee": "¡Ahí viene uno! Lee lo que dice: cada monstruo se delata y te da una pista de cómo vencerle.",
+    "m1": "Ese va por el aire, muy por encima de ti. ¡Apunta hacia arriba!",
+    "m2": "Este te mira a la cara. ¿De verdad hace falta apuntar arriba o abajo?",
+    "m3": "¿Y este? Escucha lo que dice y fíjate en dónde está. ¡Tú ya sabes hacerlo!",
+    "acierto": [
+      "¡Bravo! Uno menos.",
+      "¡Eso es! Ya le vas cogiendo el truco.",
+      "¡Lo has descubierto tú solo! Eso es pensar como un mago."
+    ],
+    "fallo": "¡Casi! Fíjate en cómo reacciona: te dice si te has acercado. Prueba otra vez.",
+    "tiempo": "¿Ves la luz que corre alrededor de la rueda? Es tu tiempo: elige antes de que se acabe.",
+    "fin": "La luz mágica se apaga. Ahora mandan Fuego, Agua, Tierra y Aire. ¡Cada villano te dice qué le hace daño!",
+    "consejo_elementos": "Mira cómo es y escucha lo que dice: ¿de qué está hecho? Piensa qué elemento le hace daño.",
+    "consejo_alturas": "¡Vuelven las alturas! Primero elige por dónde atacar y después el elemento.",
+    "consejo_tipos": "Tras el elemento, elige el tipo: disparo, explosión, escudo, golpe o mutación. ¡Mira cómo se comporta!"
+  },
+  "monstruos": [
+    {
+      "id": "TUT1",
+      "n": "Pompón volador",
+      "alt": "Alto",
+      "look": "Bolita de pelo rosa con dos alitas de mariposa, revoloteando muy por encima de tu cabeza",
+      "say": "¡Bzz, bzz! Desde aquí te veo la coronilla. ¿A que no llegas hasta las nubes?",
+      "fallo": "«¡Ji, ji! Eso me ha pasado muy por debajo de las alas.»"
+    },
+    {
+      "id": "TUT2",
+      "n": "Tocón gruñón",
+      "alt": "Medio",
+      "look": "Tocón de árbol con patitas y brazos de rama, plantado justo delante de ti y tan alto como tú",
+      "say": "¡Mírame a los ojos! Aquí estoy, plantado delante de ti. Ni subo ni bajo.",
+      "fallo": "«¡Ja! Muy torcido. Si estoy aquí delante, ¿no me ves?»"
+    },
+    {
+      "id": "TUT3",
+      "n": "Topito dormilón",
+      "alt": "Bajo",
+      "look": "Topito pequeño con gorro de dormir que asoma la cabeza de un agujero en el suelo",
+      "say": "¡Psst! Estoy entre la hierba, a ras de tus zapatos. ¿A que no me encuentras?",
+      "fallo": "«¡Fiu! Eso me ha pasado por encima del gorro.»"
+    }
+  ],
+  "fases": [
+    {"n": 1, "villanos": "1-10", "lugar": "la pradera al atardecer", "nombre": "El Prado de los Elementos"},
+    {"n": 2, "villanos": "11-25", "lugar": "el bosque viejo al anochecer", "nombre": "El Bosque de los Suspiros"},
+    {"n": 3, "villanos": "26-55", "lugar": "el paso helado de noche", "nombre": "El Paso de la Escarcha"},
+    {"n": 4, "villanos": "56-105", "lugar": "las ruinas encantadas a medianoche, con luna roja", "nombre": "Las Ruinas de la Luna Roja"}
+  ],
+  "cartel": {"superada": "¡Fase {n} superada!", "siguiente": "Siguiente: {nombre}"}
+}
