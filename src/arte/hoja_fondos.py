@@ -1,7 +1,10 @@
 # Hoja para Sergio: los cuatro fondos con el mago y un villano de su fase encima, y el cartel de «fase superada»
 # sobre la escena con un texto de ejemplo. Sale en build/revision/fondos.png.
+# También la hoja del antes y el después de cada fondo, en build/revision/fondos2.png (el «antes» es la versión del
+# commit ANTES, guardada en build/revision/fondos_antes/).
 # Uso: herramientas/py src/arte/hoja_fondos.py
 import rutas
+import subprocess
 from PIL import Image, ImageDraw, ImageFont, ImageEnhance
 
 FUENTE = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -14,8 +17,21 @@ FASES = [("F1", "T01", "Fase 1 · villanos 1–10 · hasta El Hada de los Elemen
          ("F4", "B_TORTUGA", "Fase 4 · villanos 56–105 · hasta El Hado de los Sabores · villano de muestra", "Las ruinas encantadas, a medianoche")]
 
 
-def escena(fondo, villano=None):
-    im = Image.open(rutas.SPRITES_HD / "fondos" / f"{fondo}.png").convert("RGBA")
+ANTES = "ede6cd9"                                       # commit con la primera versión de los fondos
+DIR_ANTES = rutas.REVISION / "fondos_antes"
+
+
+def antes(fondo):
+    p = DIR_ANTES / f"{fondo}.png"
+    if not p.exists():
+        DIR_ANTES.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(subprocess.run(["git", "show", f"{ANTES}:assets/sprites/hd/fondos/{fondo}.png"], cwd=rutas.RAIZ,
+                                     capture_output=True, check=True).stdout)
+    return p
+
+
+def escena(fondo, villano=None, ruta=None):
+    im = Image.open(ruta or rutas.SPRITES_HD / "fondos" / f"{fondo}.png").convert("RGBA")
     if villano:
         v = Image.open(rutas.sprite_hd(villano)); im.alpha_composite(v, (232 - v.width // 2, 176 - v.height))
     m = Image.open(rutas.sprite_hd("MAGO")); im.alpha_composite(m, (24, 164))
@@ -60,5 +76,24 @@ def main():
     hoja.save(rutas.REVISION / "fondos.png"); print(rutas.REVISION / "fondos.png")
 
 
+def antes_despues():
+    t = ImageFont.truetype(NEGRITA, 22); s = ImageFont.truetype(FUENTE, 18)
+    cw, ch = 320 * Z, 288 * Z; pad, cab = 24, 90
+    W = pad + 2 * (cw + pad); Hh = 80 + 4 * (ch + cab + pad)
+    hoja = Image.new("RGBA", (W, Hh), (28, 25, 38, 255)); d = ImageDraw.Draw(hoja)
+    d.text((pad, 20), "Fondos por fase, segunda vuelta: antes (izquierda) y después (derecha)", font=t, fill=(232, 228, 248))
+    d.text((pad, 48), "Más luz y color, tres planos de profundidad, textura pintada; detrás del villano, menos contraste y algo de bruma.",
+           font=s, fill=(170, 164, 196))
+    for k, (f, v, rango, lugar) in enumerate(FASES):
+        y = 80 + k * (ch + cab + pad)
+        d.text((pad, y), lugar, font=t, fill=(232, 228, 248)); d.text((pad, y + 30), rango, font=s, fill=(170, 164, 196))
+        for j, (txt, ruta) in enumerate((("antes", antes(f)), ("después", None))):
+            x = pad + j * (cw + pad)
+            d.text((x, y + 60), txt, font=t, fill=(232, 228, 248) if j else (170, 164, 196))
+            hoja.alpha_composite(escena(f, v, ruta).resize((cw, ch), Image.NEAREST), (x, y + cab))
+    hoja.save(rutas.REVISION / "fondos2.png"); print(rutas.REVISION / "fondos2.png")
+
+
 if __name__ == "__main__":
     main()
+    antes_despues()
