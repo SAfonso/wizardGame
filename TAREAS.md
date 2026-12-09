@@ -98,7 +98,20 @@ Encargo de Sergio (9-dic): «que el artista también se ponga a hacer distintos 
 
 ### Otras de arte
 
-- **En planificación (pide: jugabilidad):** para la introducción: el hada inicial, tres monstruos, el bastón cayendo, el ataque de luz mágica y la gema de congelación (también su aspecto «descongelándose»).
+- **En curso (9-dic):** para la introducción: el hada inicial (HADA_ELEMENTOS a 2x, opcional), los tres monstruos (TUT1–TUT3) y el bastón caído (ver «Tutorial, portada e interfaz inicial»).
+- **En planificación (pide: jugabilidad):** el ataque de luz mágica y la gema de congelación (también su aspecto «descongelándose»).
+
+### Tutorial, portada e interfaz inicial
+
+Tanda confirmada por Sergio (9-dic): «vamos a pasar a hacer la parte inicial, el tutorial inicial … Y después de eso intentaremos hacer la portada de intro y la interfaz inicial, porque quiero dejar una versión en la que se puede jugar de inicio a medio final de los monstruos que tengamos».
+
+| Tarea | Estado |
+|-------|--------|
+| TUT1, TUT2, TUT3: los tres monstruos del tutorial (vuela / de pie / asoma del suelo) | en curso |
+| BASTON: el bastón del mago caído en el suelo | en curso |
+| Portada (`assets/ui/portada.png` y `portada_sin_titulo.png`) | en curso |
+| Botones del menú en 9-slice e iconos | en curso |
+| HADA_ELEMENTOS a 2x (opcional) | en curso |
 
 - Bola de barro sigue a la resolución antigua: rediseñarla a 2x. (El fondo ya está a 2x: ver «Fondos por fase».)
 - Interfaz: rueda de hechizos, botones y carteles con el mismo estilo (maquetas en `assets/ui/`).
@@ -112,10 +125,11 @@ Encargo de Sergio (9-dic): «que el artista también se ponga a hacer distintos 
 | Escribir los 10 primeros cuentos y leyendas del libro (`docs/historias/cuentos.md`), uno por lección de los tramos 1–25 | pendiente |
 | Repasar las frases de los villanos 1–10 (T01–T08, J01, T10): que ninguna regale la solución y suenen a cada personaje. Sergio (9-dic): «prefiero que repase las frases de los villanos del 1 al 10 de momento» | en revisión de Sergio |
 | Repasar las frases de los villanos 13–55: que la dificultad suba por tramos y ninguna regale la solución | pendiente |
-| **En planificación (pide: jugabilidad):** frases del hada de la introducción, pistas de los tres monstruos de la introducción y del bastón, y textos de la gema de congelación | en planificación |
+| (pide: jugabilidad) Tutorial inicial: frases del hada de la introducción, pistas de los tres monstruos y del bastón, y consejos al llegar a los villanos 1, 8 y 26 (`datos/tutorial.json`, nuevo, de Historias; jugabilidad solo lo lee). Sergio (9-dic): «vamos a pasar a hacer la parte inicial, el tutorial inicial, que te explique lo que tiene que hacer cada cosa. El hada te debería ir, en el tutorial ese en el que aparecen los 3 monstruos y tal, el hada te debería ir diciendo, lee aquí, cada monstruo te va a decir una pista de cómo le puedes vencer, o cosas de esas. O sea, tiene que ser un tutorial en el que la gente aprenda a jugar sencillamente». Hecho (9-dic): El Hada de los Elementos guía cada paso; monstruos Pompón volador (Alto), Tocón gruñón (Medio) y Topito dormilón (Bajo), con aspecto, frase y reacción al fallar; las pistas del hada van de directa (1.º) a solo animar (3.º) | en revisión de Sergio |
+| **En planificación (pide: jugabilidad):** textos de la gema de congelación | en planificación |
 | Anguila de tormenta (B_ANGUILA, 16): Sergio (9-dic): «La anguila no la entiendo. No entiendo cómo le tengo que atacar». Hacer deducible su pista (eléctrica → tierra, a media altura) sin cambiar la solución. Hecho (9-dic): frase nueva «¡Bzzt! Floto aquí delante, llenita de chispas. ¡Que no me toque nada del suelo, que se las traga!» (antes: «¡Bzzt! Mientras no me toque nada que venga de la tierra, sigo cargadita.») y sus reacciones al fallar (campo `fallos`) | en revisión de Sergio |
 | **Propuesta:** cuento del libro sobre la toma de tierra, para la lección de la anguila (16) y de su variante (48): un rayo que cae en el campo y el suelo se lo traga sin hacer daño (la vieja del molino que clava una vara de hierro hasta la tierra, por ejemplo). Enseña que lo eléctrico se apaga con tierra | propuesta |
-| (pide: artista) Nombres de las cuatro fases para el cartel de «fase superada» (segunda línea, «Siguiente: …»; caben unos 26 caracteres). Lugares dibujados: F1 la pradera al atardecer (1–10), F2 el bosque viejo al anochecer (11–25), F3 el paso helado de noche (26–55), F4 las ruinas encantadas a medianoche, con luna roja (56–105). Si se quiere, que el nombre cuadre con el hada que cierra la fase | pendiente |
+| (pide: artista) Nombres de las cuatro fases para el cartel de «fase superada» (segunda línea, «Siguiente: …»; caben unos 26 caracteres). Lugares dibujados: F1 la pradera al atardecer (1–10), F2 el bosque viejo al anochecer (11–25), F3 el paso helado de noche (26–55), F4 las ruinas encantadas a medianoche, con luna roja (56–105). Si se quiere, que el nombre cuadre con el hada que cierra la fase. Confirmado por Sergio (9-dic) dentro de la tanda del tutorial y la progresión por fases. Hecho (9-dic), en `datos/tutorial.json` (`fases`): F1 «El Prado de los Elementos», F2 «El Bosque de los Suspiros» (El Hado del Amor), F3 «El Paso de la Escarcha» (El Hada Helada), F4 «Las Ruinas de la Luna Roja» | en revisión de Sergio |
 | Grimorio: nombres propios de los hechizos destacados (`docs/historias/grimorio.md`) | pendiente |
 | Reacciones al fallar propias de cada villano, de momento del 1 al 10 (confirmado por Sergio el 9-dic: «que cada uno de esos villanos reaccione a su manera, también me gusta»). Hechas del 1 al 10 (campo `fallos` en `datos/villanos_textos.json`) | en revisión de Sergio |
 
