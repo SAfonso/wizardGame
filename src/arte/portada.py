@@ -1,24 +1,29 @@
-# Portada del juego (320x288, a 2x como los fondos): la pradera de F1 sin las plataformas de combate, el mago de
-# espaldas mirando al horizonte con los cuatro elementos girando alrededor de la piedra de su bastón, y el título.
-# El tercio de abajo (y >= 192) queda libre y algo más oscuro para los botones del menú.
-# El nombre del juego no está decidido: el título es provisional («Mago») y se guarda también la portada sin título.
+# Portada del juego: solo el paisaje y el título (Sergio, 9-dic: «quita personajes, mago, que no cuadra nada… deja
+# solamente el título y un fondo»). Dos formatos:
+#   portada.png / portada_sin_titulo.png                    320x288: la pradera de F1 sin las plataformas de combate;
+#                                                           título arriba y el tercio de abajo (y >= 192) libre y más oscuro.
+#   portada_vertical.png / portada_vertical_sin_titulo.png  320x640 (móvil vertical, ~9:18): el mismo paisaje de F1
+#                                                           extendido hacia arriba (más cielo y nubes) y hacia abajo (más
+#                                                           pradera con flores y el camino); título en el tercio de arriba
+#                                                           y la mitad de abajo (y >= 320) tranquila para los botones.
+# El nombre del juego no está decidido: el título es provisional («Mago») y se guardan también las versiones sin título.
 # Uso: herramientas/py src/arte/portada.py ["Título"]
 # Ojo: el fondo sale del código de F1 (src/arte/fondos.py); si cambia F1, hay que volver a lanzar este script.
 import rutas
-import sys, math
+import sys, math, contextlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
-from arte import rgb
+from scipy.interpolate import CubicSpline
+from arte import rgb, BAYER
 from hd import tonos
-from hd2 import Comp
-from villanos_hd import curva, lengua
 
 UI = rutas.RAIZ / "assets" / "ui"
 W, H = 320, 288
-TERCIO = 192                               # de aquí abajo, libre para los botones
-MAGO_POS = (176, 46)                       # esquina del sprite del mago (112x144)
-PIEDRA = (MAGO_POS[0] + 92, MAGO_POS[1] + 16)   # la piedra del bastón, en la portada
+TERCIO = 192                               # de aquí abajo, libre para los botones (portada 320x288)
+HV = 640                                   # alto de la portada vertical
+MITAD_V = 320                              # de aquí abajo, libre para los botones (portada vertical)
+OFF = 172                                  # en la vertical, F1 baja 172 px: encima queda cielo nuevo
 FUENTE = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 INK = "#17121f"
 
@@ -30,6 +35,7 @@ def fondo(k="F1"):
     vacio = np.zeros((fondos.H, fondos.W), bool)
     def sin_plataforma(F, cx, cy, rx, ry, *a, **k):
         return vacio, vacio, (fondos.XX + .5 - cx) / rx, (fondos.YY + .5 - cy) / ry
+    antes = fondos.plataforma, fondos.sombra_suelo
     fondos.plataforma = sin_plataforma
     fondos.sombra_suelo = lambda *a, **k: vacio
     try:
@@ -37,149 +43,231 @@ def fondo(k="F1"):
     except Exception as e:                                                   # si F1 está a medias, su PNG
         print("fondo: uso F1.png (", e, ")")
         return np.array(Image.open(rutas.SPRITES_HD / "fondos" / "F1.png").convert("RGB")).astype(float)
+    finally:
+        fondos.plataforma, fondos.sombra_suelo = antes
 
 
-def pega(img, spr, x, y):
-    """Pega un sprite RGBA (con alfa) en la imagen RGB float."""
-    a = np.array(spr).astype(float); h, w = a.shape[:2]
-    x0, y0 = max(0, x), max(0, y); x1, y1 = min(W, x + w), min(H, y + h)
-    s = a[y0 - y:y1 - y, x0 - x:x1 - x]; al = s[..., 3:4] / 255
-    img[y0:y1, x0:x1] = img[y0:y1, x0:x1] * (1 - al) + s[..., :3] * al
+# ---------------------------------------------------------------- la pradera de F1 en vertical (320x640)
+@contextlib.contextmanager
+def lienzo(h):
+    """Las herramientas de fondos.py pintan sobre un lienzo de 320 x h mientras dura el bloque."""
+    import fondos
+    guarda = {k: getattr(fondos, k) for k in ("H", "YY", "XX", "BY", "ruido2")}
+    r2 = guarda["ruido2"]
+    fondos.H = h
+    fondos.YY, fondos.XX = np.mgrid[0:h, 0:fondos.W].astype(float)
+    fondos.BY = BAYER[fondos.YY.astype(int) % 4, fondos.XX.astype(int) % 4] - 0.5
+    fondos.ruido2 = lambda sem, s, w=fondos.W, h=h: r2(sem, s, w, h)
+    try:
+        yield fondos
+    finally:
+        for k, v in guarda.items(): setattr(fondos, k, v)
+
+
+def flor_grande(F, x, y, pet, cen, tallo="#2e4a30", sombra="#1e3234"):
+    """Flor de primer plano (7 px): cinco pétalos de 2 px con su lado de sombra, centro con brillo y tallo con hoja."""
+    for k in range(1, 7): F.px(x + (k > 4), y + 2 + k, tallo)
+    F.px(x - 1, y + 6, "#4a7a42"); F.px(x - 2, y + 5, "#4a7a42")
+    osc = tuple(np.array(rgb(pet), float) * 0.72)
+    for (dx, dy) in ((0, -2), (-2, -1), (2, -1), (-1, 1), (1, 1)):
+        for (ex, ey) in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            c = osc if (ex + dx > 0 and ey + dy > 0) else pet
+            F.px(x + dx + ex - 0.5, y + dy + ey - 0.5, c)
+    F.px(x, y, cen); F.px(x - 1, y - 1, "#fffbe8", 0.8)
+
+
+def f1_vertical():
+    """F1 a 320x640: el mismo atardecer en la pradera, con el horizonte en y ≈ 296 (124 + OFF)."""
+    with lienzo(HV) as fo:
+        YY, XX, Hh = fo.YY, fo.XX, HV
+        rampa, ondas, ruido2, elipse = fo.rampa, fo.ondas, fo.ruido2, fo.elipse
+        F = fo.Fondo()
+        SOL = (84, 90 + OFF)
+        HZV = fo.HZ + OFF
+        d_sol = np.hypot((XX - SOL[0]) / 1.6, YY - SOL[1])
+        # el cielo: la rampa de F1 estirada sobre el cielo más alto (arriba, el violeta de la noche que llega)
+        fo.cielo(F, rampa("#1e1e52", "#2c2c66", "#47367c", "#73448c", "#a4508e", "#d4628a", "#f07e76", "#fba066", "#ffc472", "#ffe09a", n=16),
+                 np.clip(0.02 + 0.88 * (YY / HZV) ** 1.25 + 0.28 * np.exp(-(d_sol / 100) ** 2) - 0.08 * XX / W, 0, 1))
+        fo.estrellas(F, 70, 11, ["#a090c8", "#c8b8e8", "#e8e0ff"], 150, cruz=0.12)
+        r = np.random.RandomState(12)
+        # cirros: los de F1 más otros altos, fríos y finos
+        cirros = [(150, 22, 70, 2.2), (60, 34, 50, 1.8), (250, 30, 60, 2.0), (200, 12, 40, 1.5), (300, 46, 40, 1.6)]
+        for (cx, cy, rx, ry) in [(c[0], c[1] + OFF, c[2], c[3]) for c in cirros] + [(40, 120, 60, 1.6), (270, 140, 70, 1.8), (120, 154, 50, 1.4)]:
+            m = elipse(cx + ondas(YY, int(cx), [(4, 7)]), cy, rx, ry) & (ruido2(int(cx), (0.6, 5)) > 0.35)
+            alto = cy < OFF
+            F.pinta(m, rampa("#5a3c84", "#8a4c90", "#c0608e", "#f08a86", "#ffc09a", n=6),
+                    (0.2 if alto else 0.4) + 0.5 * (YY - cy + ry) / (2 * ry) + 0.2 * (cx < 160) - 0.2 * alto, 0.8)
+        fo.halo(F, SOL[0], SOL[1], 130, "#ff9a5a", 0.35, 1.6)
+        fo.halo(F, SOL[0], SOL[1], 40, "#fff0b0", 0.55, 2.0)
+        F.plano(elipse(*SOL, 11, 11), "#fff6d8"); F.plano(elipse(*SOL, 11, 11) & ~elipse(SOL[0] - 1, SOL[1] - 1, 10, 10), "#ffe6a0")
+        # cúmulos: los de F1 y, más arriba, otros más oscuros (más lejos del sol) que enmarcan el título sin taparlo
+        nub = rampa("#5c3a7a", "#7e4686", "#a6548a", "#d06a88", "#f08e84", "#ffb88a", "#ffdcaa", "#fff2d0", n=8)
+        cumulos = [(96, 214, 62, 22, 1, 0.0), (-12, 70, 50, 15, 2, 0.05), (222, 334, 54, 18, 3, 0.1),
+                   (168, 250, 92, 9, 4, 0.12), (-10, 52, 80, 8, 5, -0.05), (120, 176, 84, 6, 8, -0.05), (262, 330, 100, 8, 6, 0.12)]
+        altos = [(-20, 64, 40, 13, 71, 0.22), (236, 340, 58, 16, 72, 0.25), (150, 226, 180, 10, 73, 0.12), (-14, 110, 196, 14, 74, 0.1),
+                 (250, 336, 166, 12, 75, 0.15)]
+        for (x0, x1, yb, alto, s, o) in [(a, b, y + OFF, h_, s_, o_) for (a, b, y, h_, s_, o_) in cumulos] + altos:
+            fo.racimo(F, fo.cumulo(x0, x1, yb, alto, s), nub, s + 10, L=(-0.75, 0.25), base=yb, oscura=o, glob=0.25,
+                      borde_luz=("#fff0c8", 0.55 if yb > OFF else 0.35), ruido=0.06)
+        # montañas lejanas y colinas con bosquecillos (como en F1, más abajo)
+        fo.cordillera(F, [(x, y + OFF) for (x, y) in [(-10, 100), (30, 86), (70, 98), (118, 78), (160, 96), (200, 88), (240, 102), (290, 84), (330, 98)]],
+                      [(2.5, 23), (1.2, 9)], 7, rampa("#6a5a9c", "#8068a8", "#9c78b0", "#b888b4", n=6), 0.65, 0.4, 0.55,
+                      nieve=rampa("#c89ac0", "#eab8c6", "#ffd8d0", "#fff0e0", n=4), nieve_alto=7, bruma=("#e898a0", 0.6))
+        xs = np.arange(W, dtype=float)
+        m2, h2 = fo.cordillera(F, [(x, y + OFF) for (x, y) in [(-10, 118), (60, 112), (130, 120), (190, 114), (260, 116), (330, 110)]],
+                               [(2, 41), (0.8, 13)], 9, rampa("#4a5a6a", "#56706a", "#6a8668", "#86a06a", "#a8b46e", n=7), 0.75, 0.35, 0.35,
+                               bruma=("#c08a90", 0.25))
+        for (x, ry_, s) in [(22, 9, 1), (36, 7, 2), (150, 7, 3), (164, 6, 4), (186, 5, 13), (294, 10, 5), (310, 8, 6), (276, 6, 7)]:
+            yb = h2[int(x)] + 2
+            F.plano((np.abs(XX + .5 - x) < 1.2) & (YY > yb - ry_) & (YY < yb + 1), "#3a3040")
+            fo.racimo(F, fo.copa_bolas(x, yb - ry_ - 2, ry_ * 0.9, ry_, s, (2.2, 3.6)),
+                      rampa("#3c4a5e", "#4c6262", "#628062", "#86a068", "#b4b874", "#e0c080", n=7), s + 50, L=(-0.8, -0.3), hojas=0.15, ruido=0.08)
+        # la pradera, hasta abajo
+        Y0 = 124 + OFF
+        borde = Y0 + ondas(xs, 21, [(1.2, 50), (0.6, 17)])
+        suelo = YY >= borde[XX.astype(int)]
+        prof = np.clip((YY - Y0) / (Hh - Y0), 0, 1)
+        sol_suelo = np.exp(-(((XX - 40) / 220) ** 2)) * (1 - prof) ** 0.6
+        t = 0.38 + 0.4 * sol_suelo - 0.15 * prof + 0.3 * (fo.fractal(22) - 0.5) + 0.18 * (ruido2(23, 1.0) - 0.5)
+        pasto = rampa("#28403e", "#2e5040", "#3a6442", "#4a7844", "#5e8c44", "#7a9e48", "#9cb04e", "#c2be5a", "#e6c868", n=10)
+        F.pinta(suelo, pasto, t, 0.8)
+        # la laguna
+        LY = 138 + OFF
+        rio = suelo & (((XX + .5 - 96) / 58) ** 2 + ((YY + .5 - LY) / 7) ** 2 <= 1 + 0.12 * ondas(XX, 3, [(1, 23), (0.5, 7)]))
+        onda = np.sin(YY * 2.1 + ondas(XX, 4, [(2.5, 11), (1, 5)])) > 0.55
+        F.pinta(rio, rampa("#6c4a8a", "#a85a90", "#e07a88", "#fca878", "#ffd894", "#fff2c8", n=7),
+                0.35 + 0.35 * (YY - LY + 7) / 14 + 0.25 * onda + 0.45 * np.exp(-((XX - SOL[0]) / 7) ** 2) * onda, 0.8)
+        F.plano(rio & ~np.roll(rio, 1, axis=0), "#3c5a48"); F.plano(rio & ~np.roll(rio, -1, axis=0), "#fff0c8")
+        fo.contorno_color(F, rio, "#2e4a40", "todo")
+        # el camino: sale del horizonte como en F1, baja hacia la izquierda y vuelve en curva hacia el centro, abajo
+        yo = np.arange(Hh, dtype=float) - OFF
+        sp = CubicSpline([128, 200, 288, 380, 468], [186, 148, 118, 128, 168], bc_type="natural")
+        cam_c = sp(np.clip(yo, 128, 468)) + 6 * np.sin(yo / 30)
+        cam_w = 1 + 0.2 * (yo - 128) - 0.00012 * np.clip(yo - 288, 0, None) ** 2
+        Yi = YY.astype(int)
+        irr = cam_w[Yi] * 0.06 * ondas(YY, 5, [(1, 23), (0.6, 11)]) + np.clip(cam_w[Yi] / 30, 0, 1.5) * (ruido2(28, 1.2) - 0.5) * 3
+        cam = suelo & (np.abs(XX + .5 - cam_c[Yi]) < cam_w[Yi] + irr) & (YY > 134 + OFF)
+        u = (XX - cam_c[Yi]) / np.maximum(cam_w[Yi], 1)
+        F.pinta(cam, rampa("#5a3e44", "#6a4a4a", "#8a6050", "#a87a5c", "#c8986a", "#e2b87c", n=7),
+                0.6 - 0.3 * u + 0.25 * (ruido2(24, 0.9) - 0.5) + 0.2 * (1 - prof) - 0.12 * (ruido2(29, (3, 1.2)) > 0.7), 0.7)
+        # orillas del camino: un ribete de hierba oscura que lo asienta en la pradera
+        orilla = cam & ~ndimage.binary_erosion(cam, iterations=1)
+        F.mezcla(orilla, "#3a4a3a", 0.45)
+        for _ in range(200):                                         # piedrecitas, más grandes delante
+            y = r.uniform(140 + OFF, Hh - 2); yi = int(y); x = cam_c[yi] + r.uniform(-0.9, 0.9) * cam_w[yi]
+            esc = (y - Y0) / (Hh - Y0)
+            F.px(x, y, "#5a3e42"); F.px(x - 1, y - 1, "#f0c890", 0.7)
+            if esc > 0.45 and r.rand() < 0.5:
+                F.px(x + 1, y, "#5a3e42"); F.px(x, y - 1, "#c8986a"); F.px(x + 1, y - 1, "#a87a5c")
+        # matorrales y rocas de F1 y, delante, otros más grandes en los bordes (el centro de abajo queda despejado)
+        mats = [(14, 150, 16, 10, 31), (112, 146, 12, 7, 32), (300, 156, 18, 11, 33), (226, 214, 14, 9, 34), (304, 240, 18, 12, 35)]
+        mats = [(x, y + OFF, a, b, s) for (x, y, a, b, s) in mats]
+        cerca = [(8, 506, 30, 18, 36), (316, 572, 34, 20, 37), (14, 646, 40, 20, 38)]
+        def matorral(x, y, rx_, ry_, s):
+            b = fo.copa_bolas(x, y - ry_ * 0.6, rx_, ry_ * 0.8, s, (2.5, 4.5) if y < 200 + OFF else ((3.5, 6) if y < 480 else (5, 8)))
+            cerca_ = y > 480
+            m = fo.racimo(F, b, rampa("#22383a", "#2c4c3c", "#3c6440", "#548046", "#74984a", "#a2b456", "#d6c466", n=8), s, L=(-0.85, -0.4),
+                          hojas=0.22, base=y, borde_luz=("#ffd27a", 0.6), oscura=-0.1 if cerca_ else 0.0)
+            if cerca_: fo.contorno_color(F, m, "#1a2a2c")                # de cerca, un perfil oscuro abajo a la derecha lo despega
+        for m_ in mats: matorral(*m_)
+        rocas = [(124, 158, 7, 5, 41), (262, 210, 10, 6, 42), (60, 270, 12, 7, 43), (6, 200, 8, 5, 44)]
+        rocas = [(x, y + OFF, a, b, s) for (x, y, a, b, s) in rocas]
+        rocas_cerca = [(282, 470, 16, 9, 45), (52, 590, 20, 11, 46)]
+        def piedra(x, y, rx_, ry_, s):
+            fo.roca(F, x, y, rx_, ry_, rampa("#3e3a54", "#56506a", "#76687c", "#9c8288", "#c8a092", n=6), s,
+                    musgo=rampa("#4a6a3e", "#6a8a44", "#9aac52", n=3))
+        for r_ in rocas: piedra(*r_)
+        # el árbol grande de la izquierda, a contraluz
+        corteza = rampa("#2a2030", "#3e2c38", "#58403e", "#7a5848", "#a07656", "#c49468", n=6)
+        # (más alto que en F1: allí la copa se sale por arriba; aquí se ve entera, así que crece y se sale por la izquierda)
+        fo.tronco(F, 14, 150, 162 + OFF, 5.5, 9.5, corteza, 3, 0.5, raices=7)
+        for (x0_, y0_, dx_, dy_, w_, n_) in [(18, 220, 1.0, -0.8, 3.0, 30), (10, 196, -1.0, -0.9, 2.4, 22), (16, 176, 0.9, -1.0, 2.2, 20)]:
+            for k in range(n_):
+                F.plano(elipse(x0_ + dx_ * k, y0_ + dy_ * k, w_ * (1 - k / (n_ + 8)), w_ * (1 - k / (n_ + 8))), corteza[2 if k % 5 else 3])
+        fo.racimo(F, fo.copa_bolas(22, 168, 58, 54, 61, (4.5, 9), 1.7),
+                  rampa("#1e3040", "#26443e", "#325a40", "#447244", "#5c8a46", "#7ca24a", "#a6b456", "#d8c264", "#ffd878", n=9),
+                  62, hojas=0.22, borde_luz=("#ffc870", 0.6), glob=0.3, oscura=0.08)
+        # hierba, flores y polen
+        luz_h = lambda x, y: 0.45 + 0.5 * math.exp(-((x - 40) / 200) ** 2) * (1 - (y - Y0) / (Hh - Y0)) ** 0.4
+        cam_dentro = ndimage.binary_erosion(cam, iterations=2)                # la hierba de las orillas pisa el camino
+        fo.hierba(F, suelo & ~rio & ~cam_dentro, rampa("#22383a", "#34583e", "#4e7a42", "#76a04a", "#b4c05c", "#f2d478", n=6), 24, 4200, (3, 12), Y0 + 2,
+                  corros=0.35 + 0.65 * ruido2(26, 6), luz=luz_h)
+        colores = [("#ff8ab0", "#ffe08a"), ("#ffd84a", "#e07a2a"), ("#f8f4ee", "#ffd84a"), ("#8ab6ff", "#f8f4ee"), ("#e46a8a", "#ffd0a0")]
+        rq = np.random.RandomState(30)                                # abajo en el centro, menos flores: ahí van los botones
+        calma = lambda x, y: y > MITAD_V + 10 and rq.rand() < 0.75 * math.exp(-((x - 160) / 95) ** 4)
+        fo.flores(F, suelo & ~rio & ~cam, colores, 25, 900, Y0 + 6, evita=calma)
+        # lo de delante, después de la hierba (si no, la hierba alta lo tapa) y con matas que le pisan la base
+        for m_ in cerca: matorral(*m_)
+        for r_ in rocas_cerca: piedra(*r_)
+        pie = np.zeros_like(suelo)
+        for (x, y, rx_, ry_, s) in cerca + rocas_cerca: pie |= elipse(x, y - 1, rx_ * 1.15, 5)
+        fo.hierba(F, pie & suelo, rampa("#1e3234", "#2c4c3c", "#4e7a42", "#76a04a", "#b4c05c", n=5), 77, 900, (5, 12), Y0 + 2, luz=lambda x, y: 0.6)
+        # matas en las orillas del camino que se inclinan sobre él (que no quede recortado)
+        rt = np.random.RandomState(78); verdes = rampa("#22383a", "#34583e", "#4e7a42", "#76a04a", "#b4c05c", n=5)
+        for _ in range(260):
+            y = rt.uniform(150 + OFF, Hh - 1); yi = int(y); lado = rt.choice([-1, 1])
+            x = cam_c[yi] + lado * (cam_w[yi] + irr[yi, int(np.clip(cam_c[yi] + lado * cam_w[yi], 0, W - 1))]) - lado * rt.uniform(0, 2)
+            esc = (y - Y0) / (Hh - Y0)
+            for b in range(rt.randint(2, 5)):
+                h = max(2, int(rt.uniform(3, 9) * esc + 1)); inc = -lado * rt.uniform(0.15, 0.6)
+                for j in range(h):
+                    F.px(x + b * 0.7 * lado * -0.5 + inc * j, y - j, verdes[min(4, j * 5 // h)])
+        rf = np.random.RandomState(27)                               # flores grandes delante, en corros a los lados del camino
+        corro = ruido2(26, 6); puestas = 0
+        for _ in range(160):
+            y = rf.uniform(420, Hh - 6); x = rf.uniform(4, W - 4)
+            if not (suelo[int(y), int(x)] and not cam[int(y) - 4:int(y) + 8, max(0, int(x) - 4):int(x) + 5].any()): continue
+            if corro[int(y), int(x)] < 0.4 or abs(x - 160) < 70 * rf.rand(): continue
+            puestas += 1
+            pet, cen = colores[rf.randint(len(colores))]
+            flor_grande(F, x, y, pet, cen)
+        fo.chispas(F, 150, 27, YY < Hh - 8, "#fff2b0", "#ffcc70", 2.5, 0.35, grande=0.1)
+        return F.img.copy()
+
+
+# ---------------------------------------------------------------- tramas y luces sobre la imagen ya pintada
+def _malla(h):
+    YY, XX = np.mgrid[0:h, 0:W].astype(float) + 0.5
+    return YY, XX, BAYER[YY.astype(int) % 4, XX.astype(int) % 4] - 0.5
 
 
 def luz(img, m, color, f):
-    """Aclara en trama (como fondos.luz): para halos y estelas."""
-    f = np.broadcast_to(np.asarray(f, float), (H, W))[m][:, None]
+    """Aclara en trama (como fondos.luz): para halos."""
+    f = np.broadcast_to(np.asarray(f, float), m.shape)[m][:, None]
     a = img[m]; b = np.array(rgb(color), float)
     img[m] = a + (255 - a) * (b / 255) * f
 
 
-YY, XX = np.mgrid[0:H, 0:W].astype(float) + 0.5
-BY = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0)[YY.astype(int) % 4, XX.astype(int) % 4] - 0.5
-
-
 def halo(img, cx, cy, r, color, f, aplasta=1.0):
+    YY, XX, BY = _malla(img.shape[0])
     d = np.hypot(XX - cx, (YY - cy) / aplasta) / r
     t = np.clip(1 - d, 0, 1) ** 1.6
     t = np.round(t * 5 + BY * 0.9) / 5                                     # escalones tramados, no degradado liso
     luz(img, t > 0, color, np.clip(t, 0, 1) * f)
 
 
-# ---------------------------------------------------------------- los cuatro elementos, pequeños (24x24 cada uno)
-def el_fuego():
-    """Llama de contorno curvo con tres lenguas; el núcleo caliente abajo y en el centro."""
-    C = Comp(24, 24)
-    m = C.poly(curva([(12, 21.6), (6.4, 19.4), (4.4, 14.6), (5.6, 9.6), (7.8, 6.8), (8.4, 10.6), (10.0, 6.4), (12.6, 1.6),
-                      (14.0, 6.0), (16.2, 8.8), (17.0, 5.0), (19.2, 9.6), (19.6, 15.2), (17.4, 19.6)], 6))
-    EXT = ["#fff6c0", "#ffd860", "#ffa034", "#f2662a", "#c9321f", "#8a1f17"]
-    d = np.hypot((C.xx - 12) / 5.5, (C.yy - 17) / 7.5)
-    t = np.clip(d * 0.55 + (17 - C.yy) / 22, 0, 1)
-    idx = np.clip(np.round(t * (len(EXT) - 1) + (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0)[C.yy.astype(int) % 4, C.xx.astype(int) % 4] * 0.8 - 0.4), 0, len(EXT) - 1).astype(int)
-    C.pieza(m, np.array([rgb(c) for c in EXT])[idx])
-    return C
+def oscurece_abajo(img, desde, largo, fuerza):
+    """Bajada suave y tramada hacia abajo (no una franja) para que los botones se lean."""
+    YY, XX, BY = _malla(img.shape[0])
+    t = np.clip((YY - desde) / largo, 0, 1)
+    t = np.round(t * 6 + BY * 0.8) / 6
+    img *= (1 - fuerza * np.clip(t, 0, 1))[..., None]
 
 
-def el_agua():
-    C = Comp(24, 24)
-    gota = C.poly(curva([(12, 2), (15, 8), (18.4, 13.6), (17.6, 18.6), (12, 21.6), (6.4, 18.6), (5.6, 13.6), (9, 8)], 5))
-    C.pieza(gota, C.color(C.I_esfera(10.6, 13, 8, 9, spec=0.6), tonos(["#f0fcff", "#9ee0ff", "#4ab0f0", "#2a74cc", "#1a4490", "#10285a"], 8), dither=0.3), perfil="#10285a")
-    C.px([(9, 11), (9, 12), (10, 10)], "#ffffff")
-    return C
-
-
-def el_tierra():
-    C = Comp(24, 24)
-    ROC = tonos(["#e8d0a8", "#b89870", "#8a6c4c", "#604832", "#3e2c1e"], 8)
-    roca = C.poly(curva([(5, 15), (7, 8), (12, 4.6), (18, 6.4), (20, 12), (18.6, 18), (12, 20.4), (6.6, 19)], 4))
-    caras = [(8, 9), (15, 8), (11, 15), (18, 15)]; S = np.array(caras, float)
-    d = np.sqrt((C.xx[..., None] - S[:, 0]) ** 2 + (C.yy[..., None] - S[:, 1]) ** 2); cel = np.argmin(d, axis=2)
-    nx = np.zeros_like(C.xx); ny = np.zeros_like(C.xx)
-    for k, (a, b) in enumerate([(-0.7, -0.6), (0.2, -0.8), (-0.3, 0.2), (0.7, 0.3)]): nx[cel == k] = a; ny[cel == k] = b
-    C.pieza(roca, C.color(C._I(nx, ny, np.ones_like(nx), spec=0.1), ROC, dither=0.3), perfil=ROC[7])
-    ds = np.sort(d, axis=2); ar = roca & ((ds[..., 1] - ds[..., 0]) < 1.0)
-    C.rgb[ar & (C.yy < 11)] = rgb(ROC[0])
-    for (x, y) in [(9, 16), (15, 12)]: C.px([(x, y)], "#6a9a3a")                 # brotes de musgo
-    C.px([(10, 15), (16, 11)], "#9ccc54")
-    return C
-
-
-def el_aire():
-    C = Comp(24, 24)
-    AIR = tonos(["#ffffff", "#e0f4ee", "#a8dcd0", "#6ab0a8"], 6)
-    for (r0, y0, x0, x1, grosor) in [(5.2, 9, 3, 16, 1.5), (4.0, 15, 6, 20, 1.3), (3.0, 19.6, 2, 13, 1.1)]:
-        pts = [(x, y0) for x in np.linspace(x0, x1, 6)]
-        ang = np.linspace(-math.pi / 2, math.pi, 8)
-        pts += [(x1 + r0 * math.cos(a) * 0.9, y0 - r0 + r0 * math.sin(a) + r0) for a in np.linspace(math.pi / 2, -math.pi * 0.9, 8)][1:]
-        m = np.zeros((24, 24), bool)
-        for a, b in zip(pts, pts[1:]): m |= C.capsula(a, b, grosor)
-        C.pieza(m, C.color(C.I_borde(m, spec=0.2) * 0.6 + 0.4, AIR, dither=0), perfil=AIR[5])
-    return C
-
-
-ELEMENTOS = [("fuego", el_fuego, "#ffb040"), ("agua", el_agua, "#7ad0ff"), ("tierra", el_tierra, "#e8c080"), ("aire", el_aire, "#c8f4e8")]
-
-
-def magia(img):
-    """Los cuatro elementos giran en arco alrededor de la piedra, por el lado del cielo, cada uno con su estela."""
-    cx, cy = PIEDRA; R = 33
-    angulos = [-125, -72, -18, 36]                                            # fuego, agua, tierra, aire (grados, y hacia abajo)
-    for a0 in angulos:                                                       # estela: puntos que se apagan detrás de cada uno
-        for k in range(14, 90):
-            a = math.radians(a0 - k * 0.5)
-            ancho = (-0.9, 0, 0.9) if k < 40 else (-0.5, 0.5)
-            for dr in ancho:
-                x, y = int(cx + (R + dr) * math.cos(a)), int(cy + (R + dr) * math.sin(a))
-                f = 0.95 * (1 - (k - 14) / 76) ** 1.1
-                if (k > 60 and (x + y) % 2) or not (0 <= x < W and 0 <= y < H): continue
-                img[y, x] = img[y, x] + (np.array(rgb("#fff4c8")) - img[y, x]) * f
-    for (nombre, fn, col), a0 in zip(ELEMENTOS, angulos):
-        a = math.radians(a0); x, y = cx + R * math.cos(a), cy + R * math.sin(a)
-        halo(img, x, y, 18, col, 0.9)
-        pega(img, fn().png(), int(round(x)) - 12, int(round(y)) - 12)
-
-
-def hierba_delante(img, x0, x1, yb, sem=7):
-    """Briznas altas delante del mago: tapan el bajo de la capa, como si estuviera metido en la hierba. Más altas en el
-    centro y más bajas hacia los lados, para que no se lea como una franja; colores de la hierba de F1 a esa distancia."""
-    r = np.random.RandomState(sem)
-    verdes = ["#1e3234", "#2c4c3c", "#3c6440", "#548046", "#74984a", "#a2b456"]
-    xm, semi = (x0 + x1) / 2, (x1 - x0) / 2
-    for x in range(x0 - 10, x1 + 10):
-        borde = np.clip(1 - (abs(x - xm) / (semi + 10)) ** 4, 0, 1)
-        for _ in range(3):
-            h = int(r.randint(4, 16) * borde * (0.75 + 0.25 * math.sin(x * 0.37) ** 2)); inc = r.uniform(-0.4, 0.4)
-            base = yb + r.randint(-1, 4); xx = x + r.uniform(-0.5, 0.5)
-            for k in range(h):
-                px_, py_ = int(round(xx + inc * k * k / max(h, 1))), base - k
-                if 0 <= px_ < W and 0 <= py_ < H:
-                    c = verdes[min(5, k * 6 // max(h, 1))]
-                    img[py_, px_] = rgb(c)
-    for _ in range(5):                                                       # alguna florecilla
-        x, y = r.randint(x0 + 6, x1 - 6), yb - r.randint(6, 11)
-        for (dx, dy) in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
-            img[y + dy, x + dx] = rgb("#ffe08a" if (dx, dy) == (0, 0) else ("#ff8ab0" if x % 2 else "#f8f4ee"))
-
-
-def jardinera_delante(img, cx, yb, rx=64):
-    """Para la plaza: un arriate redondo de piedra con flores delante del mago, que tapa el bajo de la capa."""
-    import fondos
-    F = fondos.Fondo(); F.img = img
-    fondos.sombra_suelo(F, cx, yb, rx, 8, 0.6, "#3a3040")
-    tapa, canto, nx, ny = fondos.plataforma(F, cx, yb, rx, 8, 7, 301, irr=0.02)
-    piedra = fondos.rampa("#5a4a50", "#7a6662", "#9a8476", "#b8a088", "#d4bc9c", "#ecd6b4", n=8)
-    F.pinta(canto, piedra, 0.5 - 0.3 * nx + 0.12 * np.sin(np.floor((fondos.XX - cx) / 8) * 5.3) - 0.35 * (((fondos.XX - cx) % 8) < 1), 0.5)
-    tierra = tapa & fondos.elipse(cx, yb, rx - 4, 5.6)
-    F.pinta(tapa & ~tierra, piedra, 0.7 - 0.25 * nx - 0.3 * ny, 0.4)
-    F.pinta(tierra, fondos.rampa("#2e2a2a", "#4a3a30", "#644c38", n=3), 0.5 - 0.3 * nx, 0.6)
-    fondos.perfil_tapa(F, tapa, canto, piedra[1]); fondos.borde_claro(F, tapa, ny, "#fff0d0", 0.7); fondos.tinta(F, tapa | canto, "#2a2030")
-    return F, tierra
+def pega(img, spr, x, y):
+    """Pega un sprite RGBA (con alfa) en la imagen RGB float."""
+    a = np.array(spr).astype(float); h, w = a.shape[:2]; Hh, Ww = img.shape[:2]
+    x0, y0 = max(0, x), max(0, y); x1, y1 = min(Ww, x + w), min(Hh, y + h)
+    s = a[y0 - y:y1 - y, x0 - x:x1 - x]; al = s[..., 3:4] / 255
+    img[y0:y1, x0:x1] = img[y0:y1, x0:x1] * (1 - al) + s[..., :3] * al
 
 
 def destellos(img, pts):
+    Hh, Ww = img.shape[:2]
     for (x, y, r, c) in pts:
         for k in range(-r, r + 1):
             for (px_, py_) in ((x + k, y), (x, y + k)):
-                if 0 <= px_ < W and 0 <= py_ < H:
+                if 0 <= px_ < Ww and 0 <= py_ < Hh:
                     f = 1.0 if k == 0 else 0.75 - abs(k) / (r + 1) * 0.4
                     img[py_, px_] = img[py_, px_] + (np.array(rgb(c)) - img[py_, px_]) * f
 
@@ -224,53 +312,41 @@ def titulo(texto, alto=44):
     return Image.fromarray(out, "RGBA")
 
 
-def portada(texto=None, k="F1"):
-    img = fondo(k)
-    # el tercio de abajo, algo más oscuro para que los botones se lean (bajada suave tramada, no una franja)
-    t = np.clip((YY - (TERCIO - 40)) / 120, 0, 1)
-    t = np.round(t * 6 + BY * 0.8) / 6
-    img *= (1 - 0.42 * np.clip(t, 0, 1))[..., None]
-    # sombra del mago en la hierba
-    m = ((XX - (MAGO_POS[0] + 56)) / 52) ** 2 + ((YY - (MAGO_POS[1] + 143)) / 8) ** 2 <= 1
-    img[m] *= 0.62
-    m2 = ((XX - (MAGO_POS[0] + 58)) / 40) ** 2 + ((YY - (MAGO_POS[1] + 142)) / 5) ** 2 <= 1
-    img[m2] *= 0.8
-    # la luz de la piedra baña la hierba y el cielo alrededor
-    halo(img, PIEDRA[0], PIEDRA[1], 60, "#9bdcff", 0.22)
-    pega(img, Image.open(rutas.sprite_hd("MAGO")), *MAGO_POS)
-    if k == "F0":                                                            # en la plaza, detrás de un arriate con flores
-        import fondos
-        F, tierra = jardinera_delante(img, MAGO_POS[0] + 56, MAGO_POS[1] + 140)
-        fondos.hierba(F, tierra, fondos.rampa("#1e3a2e", "#2e5a3a", "#4a7a42", "#76a04a", "#b4c05c", n=5), 302, 900, (4, 11), MAGO_POS[1] + 128, luz=lambda x, y: 0.8)
-        rf = np.random.RandomState(303)
-        for _ in range(160):
-            x, y = rf.uniform(MAGO_POS[0] - 8, MAGO_POS[0] + 120), rf.uniform(MAGO_POS[1] + 130, MAGO_POS[1] + 146)
-            if not tierra[int(y), int(x)]: continue
-            pet = ["#ff6a8a", "#ffd84a", "#f8f4ee", "#c88aff", "#ff9a4a"][rf.randint(5)]
-            for (dx, dy) in ((0, 0), (1, 0), (-1, 0), (0, -1), (0, 1)): F.px(x + dx, y - 3 + dy, pet if (dx, dy) != (0, 0) else "#fff4c0")
-            F.px(x, y - 1, "#2e5a3a")
-        img = F.img
-    else:
-        hierba_delante(img, MAGO_POS[0] - 4, MAGO_POS[0] + 116, MAGO_POS[1] + 146)
-    halo(img, PIEDRA[0], PIEDRA[1], 9, "#e8f8ff", 0.7)
-    magia(img)
-    destellos(img, [(PIEDRA[0] + 1, PIEDRA[1] - 12, 3, "#ffffff"), (PIEDRA[0] - 14, PIEDRA[1] - 20, 1, "#fff4c8"),
-                    (PIEDRA[0] + 16, PIEDRA[1] - 24, 2, "#e8f8ff"), (PIEDRA[0] - 30, PIEDRA[1] + 30, 1, "#fff4c8"),
-                    (PIEDRA[0] + 24, PIEDRA[1] + 34, 1, "#e8f8ff")])
-    if texto:
-        tt = titulo(texto)
-        cx_t = 96                                                            # centrado en el hueco de cielo de la izquierda
-        x, y = cx_t - tt.width // 2, 14
-        # un resplandor cálido detrás del título para despegarlo del cielo
-        halo(img, cx_t, y + tt.height / 2, tt.width * 0.6, "#ffd08a", 0.28, aplasta=0.45)
-        pega(img, tt, x, y)
-        destellos(img, [(x + tt.width - 10, y + 6, 2, "#ffffff"), (x + 12, y + tt.height - 6, 1, "#fff4c8")])
+def pon_titulo(img, texto, cx, cy, alto):
+    tt = titulo(texto, alto)
+    x, y = int(cx - tt.width // 2), int(cy - tt.height // 2)
+    halo(img, cx, cy, tt.width * 0.62, "#ffd08a", 0.28, aplasta=0.45)      # resplandor cálido que lo despega del cielo
+    pega(img, tt, x, y)
+    destellos(img, [(x + tt.width - 10, y + 6, 2, "#ffffff"), (x + 12, y + tt.height - 6, 1, "#fff4c8")])
+
+
+def a_png(img):
     a = np.clip(img, 0, 255).astype(np.uint8)
-    return Image.fromarray(np.dstack([a, np.full((H, W), 255, np.uint8)]), "RGBA")
+    return Image.fromarray(np.dstack([a, np.full(a.shape[:2], 255, np.uint8)]), "RGBA")
+
+
+def portada(texto=None, k="F1"):
+    """320x288: la pradera sin plataformas, el título centrado arriba y el tercio de abajo más oscuro."""
+    img = fondo(k)
+    oscurece_abajo(img, TERCIO - 40, 120, 0.42)
+    if texto: pon_titulo(img, texto, W // 2, 40, 44)
+    return a_png(img)
+
+
+_VERTICAL = None
+def portada_vertical(texto=None):
+    """320x640: F1 extendido; título en el tercio de arriba y la mitad de abajo tranquila para los botones."""
+    global _VERTICAL
+    if _VERTICAL is None: _VERTICAL = f1_vertical()
+    img = _VERTICAL.copy()
+    oscurece_abajo(img, MITAD_V - 30, 230, 0.45)
+    if texto: pon_titulo(img, texto, W // 2, 118, 56)
+    return a_png(img)
 
 
 if __name__ == "__main__":
     texto = sys.argv[1] if len(sys.argv) > 1 else "Mago"
     UI.mkdir(parents=True, exist_ok=True)
-    portada(texto).save(UI / "portada.png"); print(UI / "portada.png")
-    portada(None).save(UI / "portada_sin_titulo.png"); print(UI / "portada_sin_titulo.png")
+    for nombre, im in [("portada", portada(texto)), ("portada_sin_titulo", portada(None)),
+                       ("portada_vertical", portada_vertical(texto)), ("portada_vertical_sin_titulo", portada_vertical(None))]:
+        im.save(UI / f"{nombre}.png"); print(UI / f"{nombre}.png", im.size)
