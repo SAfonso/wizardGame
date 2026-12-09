@@ -2070,15 +2070,17 @@ def con_vaho(C, nubes, ramp, sueltos=()):
 # ---------------------------------------------------------------- T11 bandido de niebla (120x132)
 def bandido():
     C = Comp(120, 132); rnd = random.Random(11)
-    # cuerpo de niebla: bajo el poncho no hay piernas, sino bocanadas que se enrollan y se deshacen.
-    # Detrás, la cola que baja y se enrosca a la derecha; delante, la masa que asoma bajo el poncho, a la
-    # sombra de su borde, y suelta a los lados dos volutas que se rizan; alrededor, vaho sin tinta.
+    # cuerpo de niebla: bajo el poncho no hay piernas, sino bocanadas que se amontonan y se deshacen.
+    # Detrás, una fila de bocanadas más bajas, de tamaños distintos y a la sombra, que acaba en bocanadas sueltas
+    # cada vez más pequeñas; delante, la masa que asoma bajo el poncho, a la sombra de su borde, y suelta a los
+    # lados dos volutas cortas que se rizan hacia fuera; alrededor, vaho sin tinta. Nada alargado cuelga.
     C.pieza(C.poly([(36, 70), (84, 70), (88, 96), (32, 96)]), C.color(np.zeros((132, 120)) + 0.2, NIEBLA[2:], dither=0))
-    # la cola baja en S: adelgaza por el medio y hacia la punta se abre y se deshace en bocanadas sueltas;
-    # su tinta se corta a trozos, como un borde de niebla que se pierde
-    cola = curva([(54, 104), (53, 113), (58, 121), (66, 125)], 6, cerrada=False) + espiral(74, 118.5, 8, 6, math.pi * 0.62, 0.32, -1)[1:]
-    m_cola = tubo(C, cola, 4.8, 2.3, NIEBLA[1:], NIEBLA[8], f=0.92 - 0.3 * np.clip((C.yy - 104) / 24, 0, 1), bollo=0.4, paso=5)[0]
-    sueltas = [(83.5, 113.5, 2.2, 0.8), (88, 118, 2.0, 0.75), (91.5, 114.5, 1.4, 0.7), (47.5, 120.5, 2.2, 0.7), (63, 129.5, 1.5, 0.6)]
+    bajo = [(40, 112, 6, 4.6), (52.5, 115, 7.5, 5.2), (66, 113.5, 6.2, 4.6), (77, 111, 4.6, 3.8), (59, 119.5, 3.6, 2.8)]
+    m_b, I_b = union_I(C, bajo, spec=0.08, mezcla=0.6)
+    I_b = I_b * (0.9 - 0.3 * np.clip((C.yy - 108) / 12, 0, 1))                   # más atrás y hacia el suelo, más apagada
+    C.pieza(m_b, C.color(np.clip(I_b, 0, 1), NIEBLA[1:], dither=0.45), perfil=NIEBLA[8])
+    sueltas = [(45, 122, 2.8, 0.75), (69.5, 120.5, 2.4, 0.7), (51, 125.5, 1.6, 0.65), (84, 115.5, 2.2, 0.75), (88.5, 119.5, 1.4, 0.7),
+               (33.5, 117.5, 1.8, 0.7), (64, 126, 1.3, 0.6)]
     for x, y, r, f_ in sueltas:
         C.pieza(C.elipse(x, y, r, r * 0.85), C.color(np.clip(C.I_esfera(x, y, r, r * 0.85) * f_ + 0.1, 0, 1), NIEBLA[1:], dither=0.35), perfil=NIEBLA[8])
     izq = curva([(36, 104), (28, 109), (21, 110)], 5, cerrada=False) + espiral(20, 105, 5, 1.4, math.pi * 0.55, 0.85, 1)[1:]
@@ -2089,8 +2091,9 @@ def bandido():
     m_, I_ = union_I(C, alto, spec=0.1, mezcla=0.55)
     I_ = I_ * np.clip((C.yy - 91) / 12, 0.45, 1)                                 # a la sombra del poncho
     C.pieza(m_, C.color(np.clip(I_, 0, 1), NIEBLA[1:], dither=0.45), perfil=NIEBLA[8])
-    corte = ndimage.binary_dilation(m_cola, iterations=1) & (((C.yy > 110) & (C.yy < 117) & (C.xx > 56) & (C.xx < 70)) | ((C.yy > 116) & (C.xx > 74)) | ((C.yy > 125) & (C.xx > 62) & (C.xx < 71)) | ((C.yy > 113) & (C.yy < 119) & (C.xx < 52)))
-    con_vaho(C, [(37, 121, 4.6, 3.8, 1.3), (30.5, 126.5, 3, 2.6, 1.1), (45, 114, 8, 5, 0.5), (88, 113, 7, 5, 0.45), (16, 113, 5, 4, 0.35), (104, 100, 4, 4.5, 0.3)], NIEBLA[3:8],
+    corte = (C.yy > 117) & (((C.xx > 46) & (C.xx < 56)) | ((C.xx > 63) & (C.xx < 71)))   # abajo la tinta se pierde a trozos
+    con_vaho(C, [(45, 127, 4.2, 3.0, 1.1), (39, 130, 2.4, 1.8, 1.0), (60, 128, 3.6, 2.6, 1.0), (56, 120, 12, 5, 0.45),
+                 (88, 113, 7, 5, 0.45), (16, 113, 5, 4, 0.35), (104, 100, 4, 4.5, 0.3), (76, 118, 5, 3.5, 0.45)], NIEBLA[3:8],
              sueltos=[(corte, NIEBLA[4])])
     # poncho con pliegues, flecos y un remiendo
     pon = C.poly([(46, 48), (74, 48), (90, 62), (100, 92), (20, 92), (30, 62)])
