@@ -2006,19 +2006,95 @@ def raiz():
     return C
 
 
+# ---------------------------------------------------------------- niebla: bocanadas, rizos y vaho
+def rizo(cx, cy, R, r0, r1, sentido, a0, vueltas=0.8, n=8):
+    """Bollos a lo largo de una espiral que se cierra: el rizo en que se enrolla una voluta de niebla.
+    sentido +1 gira como las agujas del reloj en pantalla; a0 es el ángulo de salida (0 a la derecha, pi/2 abajo)."""
+    out = []
+    for k in range(n):
+        t = k / (n - 1); a = a0 + sentido * vueltas * 2 * math.pi * t; rr = R * (1 - 0.55 * t)
+        r = r0 + (r1 - r0) * t
+        out.append((cx + rr * math.cos(a), cy + rr * math.sin(a), r, r * 0.9))
+    return out
+
+
+def pliegue_rizo(C, cx, cy, R, r0, r1, sentido, a0, vueltas, color, solo, t0=0.25):
+    """La línea de sombra que marca por dentro cómo se enrolla el rizo."""
+    pts = []
+    for k in range(12):
+        t = t0 + (1 - t0) * k / 11; a = a0 + sentido * vueltas * 2 * math.pi * t; rr = R * (1 - 0.55 * t)
+        r = (r0 + (r1 - r0) * t) * 0.55
+        pts.append((cx + (rr - r) * math.cos(a), cy + (rr - r) * math.sin(a)))
+    C.trazo(pts, color, solo=solo)
+
+
+def espiral(cx, cy, R0, R1, a0, vueltas, sentido, n=24):
+    """Puntos de una espiral que se cierra de R0 a R1 (el camino de un rizo de niebla)."""
+    return [(cx + (R0 + (R1 - R0) * k / (n - 1)) * math.cos(a0 + sentido * vueltas * 2 * math.pi * k / (n - 1)),
+             cy + (R0 + (R1 - R0) * k / (n - 1)) * math.sin(a0 + sentido * vueltas * 2 * math.pi * k / (n - 1))) for k in range(n)]
+
+
+def tubo(C, pts, r0, r1, ramp, perfil, f=1.0, suma=0.0, trozos=1, bollo=0.3, paso=6, corte=None):
+    """Una voluta de niebla: un tubo blando que sigue el camino y adelgaza hasta la punta, sombreado como
+    cilindro y con el borde abollonado (bollo, cada paso puntos), para que sea niebla y no un tentáculo. En trozos > 1, cada trozo es una pieza: donde la espiral se monta sobre sí misma, se ve el pliegue."""
+    n = len(pts); ms = []
+    cortes = [0] + [int(c * (n - 1)) for c in (corte or [j / trozos for j in range(1, trozos)])] + [n - 1]
+    for j in range(len(cortes) - 1):
+        a_, b_ = cortes[j], cortes[j + 1]
+        m = np.zeros((C.h, C.w), bool); I = np.zeros((C.h, C.w))
+        for k in range(a_, b_):
+            ab = lambda q: 1 + bollo * abs(math.sin(math.pi * q / paso))
+            ra = (r0 + (r1 - r0) * k / (n - 1)) * ab(k); rb = (r0 + (r1 - r0) * (k + 1) / (n - 1)) * ab(k + 1)
+            mm = C.capsula(pts[k], pts[k + 1], ra, rb); Ii = C.I_cil(pts[k], pts[k + 1], max(ra, rb), spec=0.1)
+            nuevo = mm & ~m; I[nuevo] = Ii[nuevo]; I[mm & m] = np.maximum(I[mm & m], Ii[mm & m]); m |= mm
+        C.pieza(m, C.color(np.clip((I * 0.7 + C.I_borde(m) * 0.35) * f + suma, 0, 1), ramp, dither=0.45), perfil=perfil)
+        ms.append(m)
+    return ms
+
+
+def bocanadas(C, bollos, ramp, y0, y1, perfil, apaga=0.4, mezcla=0.55, suma=0.0):
+    """Una masa de niebla: bollos redondos que se solapan, con la luz arriba a la izquierda;
+    hacia abajo (de y0 a y1) se apaga, como si se fuera volviendo transparente."""
+    m, I = union_I(C, bollos, spec=0.1, mezcla=mezcla)
+    f = 1 - apaga * np.clip((C.yy - y0) / max(1, y1 - y0), 0, 1)
+    C.pieza(m, C.color(np.clip(I * f + suma, 0, 1), ramp, dither=0.45), perfil=perfil)
+    return m
+
+
+def con_vaho(C, nubes, ramp):
+    """Vaho sin tinta alrededor de la niebla: manchas blandas tramadas, más densas en el centro y que se apagan
+    hacia fuera (la transparencia del pixel art). nubes: (x, y, rx, ry, densidad 0..1). Se pinta tras final()."""
+    def png(sombras=True):
+        img = C.final(sombras); libre = img[..., 3] == 0
+        B = BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4]
+        cols = np.array([rgb(c) for c in ramp])
+        for x, y, rx, ry, dens in nubes:
+            d = ((C.xx - x) / rx) ** 2 + ((C.yy - y) / ry) ** 2
+            on = libre & (B < dens * np.clip(1 - d, 0, 1))
+            luz = np.clip(0.5 + ((C.xx - x) / rx + (C.yy - y) / ry) * 0.45, 0, 0.999)   # claro arriba a la izquierda
+            img[on, :3] = cols[(luz * len(cols)).astype(int)][on]; img[on, 3] = 255; libre &= ~on
+        return Image.fromarray(img, "RGBA")
+    C.png = png
+
+
 # ---------------------------------------------------------------- T11 bandido de niebla (120x132)
 def bandido():
     C = Comp(120, 132); rnd = random.Random(11)
-    # cuerpo de niebla que se deshace hacia abajo en jirones
-    cuerpo = C.poly([(36, 70), (84, 70), (88, 104), (74, 124), (60, 116), (46, 126), (32, 104)])
-    I = C.I_borde(cuerpo, spec=0.1) * 0.7 + 0.2
-    C.pieza(cuerpo, C.color(np.clip(I, 0, 1), NIEBLA[2:], dither=0.5))
-    ruido = np.random.RandomState(3).rand(132, 120)
-    deshace = cuerpo & (ruido < np.clip((C.yy - 96) / 30, 0, 1))
-    C.rgb[deshace] = rgb("#2a2640"); C.dueno[deshace & (ruido < np.clip((C.yy - 108) / 20, 0, 1))] = -1
-    for k in range(9):
-        x = 38 + k * 6; y = 108 + rnd.uniform(0, 10)
-        C.trazo([(x, y), (x + rnd.uniform(-3, 3), y + 6), (x + rnd.uniform(-4, 4), y + 11)], NIEBLA[4])
+    # cuerpo de niebla: bajo el poncho no hay piernas, sino bocanadas que se enrollan y se deshacen.
+    # Detrás, la cola que baja y se enrosca a la derecha; delante, la masa que asoma bajo el poncho, a la
+    # sombra de su borde, y suelta a los lados dos volutas que se rizan; alrededor, vaho sin tinta.
+    C.pieza(C.poly([(36, 70), (84, 70), (88, 96), (32, 96)]), C.color(np.zeros((132, 120)) + 0.2, NIEBLA[2:], dither=0))
+    cola = curva([(54, 104), (53, 113), (58, 121), (66, 125)], 6, cerrada=False) + espiral(74, 118, 8, 2.2, math.pi * 0.62, 0.95, -1)[1:]
+    tubo(C, cola, 7.5, 1.6, NIEBLA[1:], NIEBLA[8], f=0.9 - 0.3 * np.clip((C.yy - 104) / 24, 0, 1), corte=[0.78])   # se apaga hacia abajo
+    izq = curva([(36, 104), (28, 109), (21, 110)], 5, cerrada=False) + espiral(20, 105, 5, 1.4, math.pi * 0.55, 0.85, 1)[1:]
+    der = curva([(84, 104), (93, 106), (99, 104)], 5, cerrada=False) + espiral(98.5, 99.5, 4.4, 1.2, math.pi * 0.45, 0.8, -1)[1:]
+    tubo(C, izq, 4.6, 1.2, NIEBLA[1:], NIEBLA[8], f=0.85, corte=[0.8])
+    tubo(C, der, 4.0, 1.1, NIEBLA[1:], NIEBLA[8], f=0.85, corte=[0.8])
+    alto = [(34, 99, 8, 6.5), (46, 101, 9, 7.5), (60, 102, 10, 8), (74, 100, 9, 7.5), (85, 98, 7, 6)]
+    m_, I_ = union_I(C, alto, spec=0.1, mezcla=0.55)
+    I_ = I_ * np.clip((C.yy - 91) / 12, 0.45, 1)                                 # a la sombra del poncho
+    C.pieza(m_, C.color(np.clip(I_, 0, 1), NIEBLA[1:], dither=0.45), perfil=NIEBLA[8])
+    con_vaho(C, [(37, 121, 4.6, 3.8, 1.3), (30.5, 126.5, 3, 2.6, 1.1), (45, 114, 8, 5, 0.5), (88, 113, 7, 5, 0.45), (16, 113, 5, 4, 0.35), (104, 100, 4, 4.5, 0.3)], NIEBLA[3:8])
     # poncho con pliegues, flecos y un remiendo
     pon = C.poly([(46, 48), (74, 48), (90, 62), (100, 92), (20, 92), (30, 62)])
     C.pieza(pon, tela(C, pon, CAPA_V, 28, 12, amp=0.6, base=C.I_borde(pon)), perfil=CAPA_V[8])
@@ -2049,11 +2125,17 @@ def bandido():
     cara = C.poly(curva([(48, 30), (72, 30), (73, 38), (68, 46), (60, 48), (52, 46), (47, 38)], 6))
     Ic = C.I_esfera(58, 38, 14, 12) * np.clip((C.yy - 26) / 22, 0.25, 1)          # cuanto más cerca del ala, más oscura
     C.pieza(cara, C.color(np.clip(Ic * 0.6, 0, 1), NIEBLA[3:]), perfil=NIEBLA[9])
-    for k in range(6):                                                          # jirones que escapan por los lados de la cara
-        d = -1 if k % 2 else 1; y = 34 + k * 2
-        C.trazo([(60 + d * 12, y), (60 + d * (15 + k % 3), y - 1), (60 + d * (17 + k % 2), y - 3)], NIEBLA[5])
-    for x0 in (54, 66):
-        ojo(C, x0, 37, 2.8, 1.6, ["#ffffff", "#c8f0ff", "#58b4ec"], pupila="#1e4f8c", rasgado=True)
+    # ojos de bandido pillo y chulesco, que brillan en la sombra del ala: almendras entornadas que miran de
+    # reojo; el izquierdo, más cerrado y con la ceja baja; el derecho, con la ceja levantada («¿tu bolsa?»)
+    BLANCO_N = ("#f0fcff", "#c8ecfa", "#90c4e4")
+    IRIS_N = ["#ffffff", "#e0f8ff", "#a8e6ff", "#6cc8f8", "#3a94e0", "#2060b0"]
+    for x0, s_, ceno, inc in ((53.2, 1, 0.4, 0.2), (66.8, -1, 0.22, -0.06)):
+        C.tinte(C.elipse(x0, 39.6, 7.4, 5) & cara, "#4a80b4", 0.32)               # el brillo de los ojos tiñe la sombra
+        ojo_dibujo(C, x0, 40.2, 5.0, 3.6, IRIS_N, s_, ceno=ceno, inclina=inc, almendra=0.7, giro=0.12, iris_t=1.0,
+                   blanco=BLANCO_N, linea="#0c0a18", pupila="#0e2a5a", mira=(-0.6, 0.2), solo=cara)
+    C.trazo(curva([(48.2, 36.0), (51.4, 36.0), (54.6, 37.0), (57.8, 38.6)], 4, cerrada=False), "#d4d0ea", solo=cara)   # ceja baja, cae hacia el centro
+    for dy in (0, 1):
+        C.trazo(curva([(62.2, 36.4 + dy), (64.4, 34.8 + dy), (67.6, 34.4 + dy * 0.6), (71.0, 35.8)], 4, cerrada=False), "#d4d0ea" if dy == 0 else "#8a86ac", solo=cara)   # ceja levantada, en arco
     # sombrero de ala ancha: copa con cinta, ala con canto y pluma con barbas
     ala = C.elipse(60, 28, 36, 6.4)
     C.pieza(ala, C.color(C.I_esfera(56, 25, 38, 9, spec=0.2), CAPA_V), perfil=CAPA_V[8])
@@ -2087,12 +2169,24 @@ def dama():
     # vestido de niebla: se ensancha y se deshace en jirones abajo
     ves = C.poly(curva([(54, 64), (90, 64), (100, 100), (112, 134), (124, 162), (72, 158), (20, 162), (32, 134), (44, 100)], 6))
     C.pieza(ves, tela(C, ves, NIEBLA, 40, 14, amp=0.55, base=C.I_borde(ves)), perfil=NIEBLA[8])
-    deshace = ves & (rs.rand(168, 144) < np.clip((C.yy - 128) / 36, 0, 1))
-    C.dueno[deshace & (rs.rand(168, 144) < 0.7)] = -1
-    C.rgb[deshace] = rgb(NIEBLA[6])
-    for k in range(14):
-        x = 26 + k * 7; y = 150 + rnd.uniform(0, 8)
-        C.trazo([(x, y), (x + rnd.uniform(-4, 4), y + 6), (x + rnd.uniform(-6, 6), y + 12)], NIEBLA[5])
+    for k in range(14 * 3): rnd.uniform(0, 1)                                  # (mantiene la semilla del humo de la corona)
+    # el bajo de la falda se deshace en niebla: bocanadas que se solapan y se apagan hacia abajo, dos volutas
+    # que se enrollan hacia fuera en las esquinas, dos que cuelgan y se rizan, bocanadas sueltas y vaho sin tinta
+    C.dueno[ves & (C.yy > 151)] = -1
+    t_ = np.clip((C.yy - 132) / 18, 0, 1)[..., None] * 0.45                     # la tela se va aclarando: se vuelve niebla
+    C.rgb[ves] = (C.rgb * (1 - t_) + np.array(rgb(NIEBLA[1])) * t_).astype(np.uint8)[ves]
+    rizos = [(curva([(30, 150), (20, 153), (12, 151)], 5, cerrada=False) + espiral(12.5, 146, 5, 1.4, math.pi * 0.5, 0.85, 1)[1:], 5.4, 1.3),
+             (curva([(114, 150), (124, 153), (132, 151)], 5, cerrada=False) + espiral(131.5, 146, 5, 1.4, math.pi * 0.5, 0.85, -1)[1:], 5.4, 1.3),
+             (curva([(50, 154), (45, 160), (40, 163)], 5, cerrada=False) + espiral(38.5, 159.5, 3.8, 1.1, math.pi * 0.62, 0.85, 1)[1:], 4.6, 1.1),
+             (curva([(94, 155), (99, 161), (104, 163)], 5, cerrada=False) + espiral(105.5, 159.5, 3.8, 1.1, math.pi * 0.38, 0.85, -1)[1:], 4.4, 1.0)]
+    for cam, r0, r1 in rizos:
+        tubo(C, cam, r0, r1, NIEBLA, NIEBLA[8], f=0.92 - 0.3 * np.clip((C.yy - 148) / 16, 0, 1), corte=[0.8])
+    bajo = [(24, 147, 6, 5.5), (34, 150, 9, 7), (47, 148, 7, 6), (58, 152, 9, 7.5), (70, 149, 7, 6), (82, 153, 10, 7.5),
+            (95, 149, 7, 6), (106, 152, 9, 7), (118, 147, 6.5, 5.5), (31, 142, 5, 4.4), (113, 141, 5, 4.4), (64, 145, 5.5, 4), (88, 146, 5, 4)]
+    m_, I_ = union_I(C, bajo, spec=0.1, mezcla=0.4)
+    I_ = I_ * (1 - 0.3 * np.clip((C.yy - 148) / 12, 0, 1))
+    C.pieza(m_, C.color(np.clip(I_ + 0.06, 0, 1), NIEBLA, dither=0.45), perfil=NIEBLA[5])
+    con_vaho(C, [(70, 162.5, 4.2, 3.4, 1.3), (77, 165.5, 2.6, 2.0, 1.0), (72, 161, 12, 5, 0.45), (28, 161, 7, 4, 0.35), (116, 161, 7, 4, 0.35), (6, 148, 4, 6, 0.3), (138, 148, 4, 6, 0.3)], NIEBLA[2:7])
     for x, y in [(60, 100), (84, 112), (70, 128), (52, 124), (94, 136)]:            # copos bordados en el vestido
         for a in range(0, 180, 60):
             dx, dy = math.cos(math.radians(a)) * 3, math.sin(math.radians(a)) * 3
