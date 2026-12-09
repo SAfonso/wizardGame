@@ -19,16 +19,16 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 | # | ID | Personaje | Estado |
 |---|----|-----------|--------|
 | — | MAGO | El mago (de espaldas) | en revisión de Sergio (2x, sin hebilla a la vista) |
-| 1 | T01 | Diablillo de la chimenea | devuelto — chimenea, losa y bordillo demasiado cuadrados |
+| 1 | T01 | Diablillo de la chimenea | en curso (devuelto — chimenea, losa y bordillo demasiado cuadrados) |
 | 2 | T02 | Espantapájaros de paja | en revisión de Sergio (rehecho) |
-| 3 | T03 | Monstruo de hojarasca | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
-| 4 | T04 | Juguete de cuerda | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
-| 5 | T05 | Piedrecita gruñona | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 3 | T03 | Monstruo de hojarasca | en curso (primera tanda: repaso con el revisor) |
+| 4 | T04 | Juguete de cuerda | en curso (primera tanda: repaso con el revisor) |
+| 5 | T05 | Piedrecita gruñona | en curso (primera tanda: repaso con el revisor) |
 | 6 | T06 | Gota de gelatina | aprobado |
-| 7 | T07 | Cazo con patas | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
-| 8 | T08 | Murciélago de escarcha | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 7 | T07 | Cazo con patas | en curso (primera tanda: repaso con el revisor) |
+| 8 | T08 | Murciélago de escarcha | en curso (primera tanda: repaso con el revisor) |
 | 9 | J01 | Señora de la Niebla | en revisión de Sergio (rehecho) |
-| 10 | T10 | Raíz carnívora | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 10 | T10 | Raíz carnívora | en curso (primera tanda: repaso con el revisor) |
 | 11 | T11 | Bandido de niebla | en revisión de Sergio (rehecho) |
 | 12 | T12 | Escarabajo de hojalata | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
 | 13 | B_POLILLA | Polilla de papel | pendiente |
@@ -97,14 +97,17 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 | Tarea | Estado |
 |-------|--------|
 | Escribir los 10 primeros cuentos y leyendas del libro (`docs/historias/cuentos.md`), uno por lección de los tramos 1–25 | pendiente |
+| Repasar las frases de los villanos 1–10 (T01–T08, J01, T10): que ninguna regale la solución y suenen a cada personaje. Sergio (9-dic): «prefiero que repase las frases de los villanos del 1 al 10 de momento» | en curso |
 | Repasar las frases de los villanos 13–55: que la dificultad suba por tramos y ninguna regale la solución | pendiente |
 | Grimorio: nombres propios de los hechizos destacados (`docs/historias/grimorio.md`) | pendiente |
-| **Propuesta:** reacciones al fallar propias de cada villano (ahora son genéricas) | propuesta |
+| Reacciones al fallar propias de cada villano, de momento del 1 al 10 (confirmado por Sergio el 9-dic: «que cada uno de esos villanos reaccione a su manera, también me gusta») | en curso |
 
 ## Jugabilidad
 
 | Tarea | Estado |
 |-------|--------|
+| Rueda de hechizos: que no sea plana y que se vea claramente lo seleccionado. Sergio (9-dic): «La rueda me parece muy plana, me parece muy fea. […] cuando tengo seleccionado uno de los elementos, ataque o dirección, debería haberse como seleccionado de alguna manera, o sea, el reborde en amarillo o alguna cosa de esa, porque no se distingue bien y hay muchas veces que no sé cuál tengo seleccionado.» | en curso |
+| Usar las reacciones al fallar propias de cada villano cuando las tenga (las escribe el cuentacuentos en `datos/villanos_textos.json`, campo `fallos`) y las genéricas si no | en curso |
 | Efectos que no admiten tamaño (chispas de impacto, salpicaduras, carga del bastón) se ven pequeños a 2x: ajustarlos uno a uno | pendiente |
 | Orden al azar por tramo, como dice el diseño (cada tramo es una bolsa); el modo desarrollador mantiene el orden fijo | pendiente |
 | **Propuesta:** que cada villano contraataque a su manera (ahora todos lanzan el mismo proyectil morado) | propuesta |
