@@ -82,7 +82,9 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #wheel .deco{pointer-events:none}
 .sel{font-size:17px;text-align:center;min-height:2.1em;display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
 .sel .chip{padding:3px 10px;border:3px solid #3a3458;background:#1b1734;color:#8a84a8;box-shadow:0 0 0 2px var(--line)}
-.sel .chip.on{border-color:var(--gold);background:#4a4470;color:var(--ink);font-weight:600;box-shadow:0 0 0 2px var(--line),0 3px 0 2px var(--line)}
+.sel .chip.on{border-color:#fff;background:#4a4470;color:var(--ink);font-weight:600;box-shadow:0 0 0 2px var(--line),0 3px 0 2px var(--line)}
+.sel .chip.on::before{content:"";display:inline-block;width:7px;height:7px;margin:0 7px 1px 1px;background:#fff;border:2px solid var(--line);transform:rotate(45deg)}
+#wheel .pulso{animation:pulso 1.1s ease-in-out infinite alternate}@keyframes pulso{from{opacity:1}to{opacity:.55}}
 .wbtns{display:flex;gap:10px}
 .wbtns button{padding:10px 18px;border:3px solid var(--line);background:var(--panel);min-height:48px}
 </style>
@@ -670,11 +672,12 @@ function arc(r0,r1,a0,a1){
 function ink(hex){const n=parseInt(hex.slice(1),16);return ((n>>16)*.3+((n>>8)&255)*.59+(n&255)*.11)>140?"#17121f":"#ecebf5"}
 // Rueda con volumen: cada segmento lleva bisel (luz arriba a la izquierda, sombra abajo a la derecha, como en los sprites),
 // un aro de metal con runas por fuera, separadores entre anillos y una gema en el centro.
-// Lo elegido en cada anillo sale hacia fuera, se aclara y lleva reborde dorado con contorno de tinta; los demás de su anillo se apagan.
+// Lo elegido en cada anillo sale hacia fuera, se aclara, lleva contorno blanco grueso entre tinta (con un hilo de su color que
+// late suave) y una gema-rombo blanca en su borde exterior; los demás de su anillo se apagan. Nada dorado: el dorado es del haz.
 // Los adornos no reciben toques (clase deco): los radios de toque son los de siempre.
-const ORO = "#ffd84a", TINTA = "#17121f";
+const TINTA = "#17121f";
 let nClip = 0, beamR = 0;
-function seg(d, color, attrs, {on=false, apagado=false, copia=false, label="", lx=0, ly=0, rot=null, fs=12, tcol=null, op=1} = {}){
+function seg(d, color, attrs, {on=false, apagado=false, copia=false, label="", lx=0, ly=0, rot=null, fs=12, tcol=null, op=1, gema=null} = {}){
   const id = "sc" + (nClip++), tf = rot===null ? `x="${lx.toFixed(1)}" y="${(ly+4).toFixed(1)}"` : `transform="translate(${lx.toFixed(1)} ${ly.toFixed(1)}) rotate(${rot.toFixed(1)})" y="4"`;
   const fill = tcol || ink(color), halo = fill===TINTA ? "" : `stroke="${TINTA}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`;
   let o = `<g opacity="${op}"><clipPath id="${id}"><path d="${d}"/></clipPath>`;
@@ -682,8 +685,14 @@ function seg(d, color, attrs, {on=false, apagado=false, copia=false, label="", l
   o += `<g class="deco" clip-path="url(#${id})"><path d="${d}" fill="url(#luz)"/>`
      + `<path d="${d}" transform="translate(3 3)" fill="none" stroke="#fff" stroke-opacity="${on?.6:.38}" stroke-width="4"/>`
      + `<path d="${d}" transform="translate(-3 -3)" fill="none" stroke="${TINTA}" stroke-opacity=".5" stroke-width="4"/>`
-     + (on ? `<path d="${d}" fill="#fff" opacity=".14"/>` : "") + (apagado ? `<path d="${d}" fill="#0c0a18" opacity=".4"/>` : "") + `</g>`;
-  if (on) o += `<path class="deco" d="${d}" fill="none" stroke="${TINTA}" stroke-width="11" stroke-linejoin="round"/><path class="deco" d="${d}" fill="none" stroke="${ORO}" stroke-width="6" stroke-linejoin="round"/><path class="deco" d="${d}" fill="none" stroke="#fff6c4" stroke-width="1.5" stroke-linejoin="round"/>`;
+     + (on ? `<path d="${d}" fill="#fff" opacity=".2"/>` : "") + (apagado ? `<path d="${d}" fill="#0c0a18" opacity=".4"/>` : "") + `</g>`;
+  if (on) o += `<path class="deco" d="${d}" fill="none" stroke="${TINTA}" stroke-width="12" stroke-linejoin="round"/><path class="deco" d="${d}" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`
+             + `<path class="deco pulso" d="${d}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  if (on && gema){                                       // gema-rombo blanca en el borde exterior del elegido
+    const [gx, gy, ga] = gema, rr = `transform="translate(${gx.toFixed(1)} ${gy.toFixed(1)}) rotate(${(ga*180/Math.PI).toFixed(1)})"`;
+    o += `<g class="deco" ${rr}><path d="M0 -9L7 0L0 9L-7 0Z" fill="#fff" stroke="${TINTA}" stroke-width="2.5" stroke-linejoin="round"/>`
+       + `<path class="pulso" d="M0 -4L3 0L0 4L-3 0Z" fill="${color}" stroke="${TINTA}" stroke-width="1"/></g>`;
+  }
   if (label) o += `<text ${tf} text-anchor="middle" font-size="${fs}" fill="${on && fill!==TINTA ? '#fff6c4' : fill}" ${halo} opacity="${apagado?.85:1}">${label}</text>`;
   return o + `</g>`;
 }
@@ -703,58 +712,73 @@ function aro(r0, r1){                                    // aro de metal con run
 }
 const separador = r => `<g class="deco"><circle r="${r}" fill="none" stroke="${TINTA}" stroke-width="5"/><circle r="${r}" fill="none" stroke="#6c6490" stroke-width="1.5"/></g>`;
 function sale(am, dist){ return `transform="translate(${(dist*Math.sin(am)).toFixed(1)} ${(-dist*Math.cos(am)).toFixed(1)})"`; }
-// Haz eléctrico: anillo azul-blanco con cuerpo (resplandor ancho, cuerpo cian y núcleo blanco fino en el radio exacto,
-// que es lo que marca el tiempo y nunca se mueve). Azul y no dorado para no confundirlo con el reborde de lo elegido.
-// Casi siempre estable; a ratos (unas 2 de cada 3 veces cada 1,5 s) una sacudida de 0,2–0,35 s: zigzags cortos sobre
-// 2–4 tramos del anillo que cambian cada 60 ms y a veces un chispazo que salta hacia fuera o hacia dentro.
-// Todo sale de un azar fijo por tiempo (mismas sacudidas en cada partida y en las pruebas).
-// Con prefers-reduced-motion: solo el anillo con cuerpo, sin sacudidas ni respiración.
+// Haz eléctrico amarillo: todo el aro ondula y se quiebra siempre, como una descarga viva. Cada 65 ms cambia de forma:
+// quiebros a distancia irregular, con tramos tranquilos (±1 px) y tramos bravos (hasta ±7 px) que saltan de sitio, y a
+// ratos un pico más grande (hasta 10 px). La irregularidad oscila
+// alrededor del radio real: el resplandor ancho y la sombra de tinta son círculos en el radio exacto, y el centro de la
+// banda sigue siendo el radio, así que el límite de cada anillo se lee igual que antes.
+// Encima, unos pocos puntitos de tinta (1–3 px) que nacen sobre el aro, se apartan un poco y se apagan, como ceniza.
+// Amarillo dorado (el de antes) con resplandor dorado y sombra de tinta. Lo elegido ya no lleva reborde dorado (ver seg).
+// Todo sale de un azar fijo por tiempo (mismo haz en cada partida y en las pruebas). Un path para la banda, otro para el
+// núcleo y otro para la ceniza; sin filtros. Con prefers-reduced-motion: aro amarillo con cuerpo, quieto y sin ceniza.
 const HAZ_QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const azar = n => { const x = Math.sin(n*127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-function hazSVG(){
-  const r = beamR.toFixed(1);
+const HAZ_PASO = 65, HAZ_CENIZA = 12;
+function hazSVG(){                                      // nace ya con la forma de este instante (al repintar la rueda no parpadea)
+  const r = beamR.toFixed(1), e = performance.now() - t0, f = HAZ_QUIETO ? null : hazForma(beamR, e);
   return `<g class="deco" fill="none" stroke-linejoin="miter" stroke-linecap="round">`
-    + `<circle id="beamGlow" r="${r}" stroke="#3a9cff" stroke-width="24" opacity=".24"/>`
-    + `<circle id="beamSombra" r="${r}" stroke="#17121f" stroke-width="13" opacity=".35"/>`
-    + `<circle id="beamBody" r="${r}" stroke="#6ccfff" stroke-width="9" opacity=".8"/>`
-    + `<path id="beamArcG" d="" stroke="#3ab4ff" stroke-width="8" opacity=".6"/>`
-    + `<path id="beamArc" d="" stroke="#f2fdff" stroke-width="3"/>`
-    + `<circle id="beam" r="${r}" stroke="#ffffff" stroke-width="2.5"/></g>`;
+    + `<circle id="beamGlow" r="${r}" stroke="#ffc21a" stroke-width="22" opacity=".26"/>`
+    + `<circle id="beamSombra" r="${r}" stroke="#17121f" stroke-width="12" opacity=".4"/>`
+    + (HAZ_QUIETO
+      ? `<circle id="beamBody" r="${r}" stroke="#ffd84a" stroke-width="7"/><circle id="beam" r="${r}" stroke="#fff6c4" stroke-width="2.5"/>`
+      : `<path id="beamArc" d="${hazPath(beamR, f, 1)}" stroke="#ffd84a" stroke-width="5"/><path id="beam" d="${hazPath(beamR, f, .45)}" stroke="#fff6c4" stroke-width="2"/>`
+        + `<path id="beamCeniza" d="${hazCeniza(beamR, e)}" fill="#17121f" stroke="#ffc21a" stroke-width=".8" stroke-opacity=".55"/>`)
+    + `</g>`;
 }
-function hazSacude(e){                                   // ¿hay sacudida en el instante e (ms desde que se abrió la rueda)?
-  const P = 1500, p = Math.floor(e / P);
-  if (azar(p + .3) < .33) return -1;                     // en algunos tramos no pasa nada
-  const ini = p*P + 200 + azar(p) * 1000, largo = 200 + azar(p + .5) * 150;
-  return e >= ini && e < ini + largo ? p : -1;
-}
-function hazRayo(r, e, p){                               // zigzags y chispazo de una sacudida, en un solo path
-  const s = Math.floor(e / 60) + p * 1000, pt = (q, a) => `${(q*Math.sin(a)).toFixed(1)} ${(-q*Math.cos(a)).toFixed(1)}`;
-  let d = "";
-  const n = 2 + Math.floor(azar(s) * 3);
-  for (let i = 0; i < n; i++){
-    const a0 = azar(s + i*7.1) * 2*Math.PI, tramo = .45 + azar(s + i*3.3) * .6, amp = 4 + azar(s + i*1.9) * 4;
-    const m = Math.max(3, Math.round(tramo * r / 8));     // un quiebro cada 8 px de anillo
-    d += "M" + pt(r, a0);
-    for (let k = 1; k < m; k++) d += "L" + pt(r + (k % 2 ? 1 : -1) * amp * (.4 + .6 * azar(s + i*11 + k*.37)), a0 + k * tramo / m);
-    d += "L" + pt(r, a0 + tramo);
+function hazForma(r, e){                                 // radio y ángulo de cada quiebro del aro: tramos tranquilos y tramos bravos
+  const s = Math.floor(e / HAZ_PASO), n = Math.max(28, Math.round(2*Math.PI*r / 8)), off = new Array(n), ang = new Array(n);
+  const zonas = [0, 1, 2].map(z => [azar(s*.7 + z*5.3) * n, 2 + azar(s*.9 + z*2.1) * n / 8, .6 + azar(s + z*3.7) * 1.2]);
+  let sg = 1;
+  for (let k = 0; k < n; k++){
+    let env = .35;                                       // cuánto se agita este punto (suma de zonas bravas)
+    for (const [c, w, h] of zonas){ const dk = Math.min(Math.abs(k - c), n - Math.abs(k - c)); env += h * Math.exp(-dk*dk / (2*w*w)); }
+    sg = azar(s*2.1 + k*.37) < .78 ? -sg : sg;           // casi siempre alterna; a veces dos seguidos hacia el mismo lado
+    off[k] = sg * env * (1 + azar(s*1.3 + k*.618) * 3);
+    ang[k] = (k + (azar(s*.5 + k*.91) - .5) * .7) * 2*Math.PI / n;   // quiebros a distancia irregular
   }
-  if (azar(s + .77) < .55){                              // chispazo: un arco corto que salta del anillo
-    let a = azar(s + .91) * 2*Math.PI, q = r; const sg = azar(s + .13) < .6 ? 1 : -1;
-    d += "M" + pt(q, a);
-    for (let k = 0; k < 3; k++){ q += sg * (6 + azar(s + k*.71) * 5); a += (azar(s + k*.53) - .5) * 22 / r; d += "L" + pt(q, a); }
+  if (azar(s + .77) < .35){                              // pico: 5 puntos que se disparan hasta 7–10 px
+    const c = Math.floor(azar(s + .31) * n), amp = 7 + azar(s + .53) * 3;
+    for (let j = -2; j <= 2; j++){ const k = (c + j + n) % n; off[k] = (j % 2 ? -1 : 1) * amp * (1 - Math.abs(j) * .3); }
+  }
+  const m = off.reduce((x, y) => x + y, 0) / n;          // centrado: la media de la banda es el radio exacto
+  return {off: off.map(x => Math.max(-10, Math.min(10, x - m))), ang};
+}
+function hazPath(r, {off, ang}, f){                      // f: cuánto del desvío se aplica (1 banda, menos en el núcleo)
+  let d = "";
+  for (let k = 0; k < off.length; k++){ const a = ang[k], q = r + off[k]*f; d += (k ? "L" : "M") + (q*Math.sin(a)).toFixed(1) + " " + (-q*Math.cos(a)).toFixed(1); }
+  return d + "Z";
+}
+function hazCeniza(r, e){                                // puntitos de tinta que nacen en el aro, se apartan y se apagan
+  let d = "";
+  for (let i = 0; i < HAZ_CENIZA; i++){
+    const L = 450 + azar(i + .2) * 550, t = e + azar(i + .6) * L, c = Math.floor(t / L), u = t / L - c, z = c*17 + i;
+    const rad = (1.3 + azar(z + .4) * 1.7) * Math.sqrt(Math.sin(Math.PI * u));
+    if (rad < .5) continue;
+    const a = azar(z) * 2*Math.PI + (azar(z + .9) - .5) * .25 * u, q = r + (azar(z + .1) - .5) * 8 + (azar(z + .7) < .5 ? -1 : 1) * (2 + azar(z + .3) * 5) * u;
+    const x = q*Math.sin(a), y = -q*Math.cos(a), rr = rad.toFixed(1);
+    d += `M${(x - rad).toFixed(1)} ${y.toFixed(1)}a${rr} ${rr} 0 1 0 ${(2*rad).toFixed(1)} 0a${rr} ${rr} 0 1 0 ${(-2*rad).toFixed(1)} 0`;
   }
   return d;
 }
 function hazTick(e){
   const r = beamR.toFixed(1), el = id => document.getElementById(id);
-  for (const id of ["beam", "beamBody", "beamSombra", "beamGlow"]){ const b = el(id); if (b) b.setAttribute("r", r); }
-  const arc = el("beamArc"), arcG = el("beamArcG"), body = el("beamBody"), glow = el("beamGlow");
-  if (!arc || HAZ_QUIETO) return;
-  const p = hazSacude(e), d = p < 0 ? "" : hazRayo(beamR, e, p);
-  if (arc.getAttribute("d") !== d){ arc.setAttribute("d", d); arcG.setAttribute("d", d); }
-  const pulso = .5 + .5 * Math.sin(e / 180);              // respiración suave del cuerpo
-  body.setAttribute("stroke-width", p < 0 ? (8 + pulso*2).toFixed(1) : "12");
-  glow.setAttribute("opacity", p < 0 ? (.2 + pulso*.08).toFixed(2) : ".42");
+  for (const id of ["beamGlow", "beamSombra", "beamBody", "beam"]){ const b = el(id); if (b && b.tagName === "circle") b.setAttribute("r", r); }
+  const arc = el("beamArc"); if (!arc || HAZ_QUIETO) return;
+  const off = hazForma(beamR, e);
+  arc.setAttribute("d", hazPath(beamR, off, 1));
+  el("beam").setAttribute("d", hazPath(beamR, off, .45));
+  el("beamCeniza").setAttribute("d", hazCeniza(beamR, e));
+  el("beamGlow").setAttribute("opacity", (.22 + .08 * azar(Math.floor(e / HAZ_PASO) + .15)).toFixed(2));   // parpadeo leve
 }
 function wheelSVG(){
   R = hasTipo() ? R3 : R0; nClip = 0;
@@ -771,14 +795,14 @@ function wheelSVG(){
     const a0=k*step, a1=(k+1)*step, am=(a0+a1)/2, rm=(e0+R.e1)/2, on = sel.el===el, d = arc(e0,R.e1,a0+.012,a1-.012);
     const o = {label: SHORT[el]||el, lx: rm*Math.sin(am), ly: -rm*Math.cos(am), fs: n>12?10:12};
     s += seg(d, COL[el], `data-el="${el}"`, {...o, apagado: !!sel.el && !on});
-    if (on) alzados.push(`<g ${sale(am, 4)}>` + seg(d, COL[el], "", {...o, on:true, copia:true}) + `</g>`);
+    if (on) alzados.push(`<g ${sale(am, 4)}>` + seg(d, COL[el], "", {...o, on:true, copia:true, gema:[R.e1*Math.sin(am), -R.e1*Math.cos(am), am]}) + `</g>`);
   });
   if (hasDir()){
     [["Alto",-Math.PI/3,Math.PI/3],["Medio",Math.PI/3,Math.PI],["Bajo",Math.PI,5*Math.PI/3]].forEach(([dd,a0,a1])=>{
       const am=(a0+a1)/2, rm=(R.d0+R.d1)/2, on = sel.dir===dd, d = arc(R.d0,R.d1,a0+.025,a1-.025);
       const o = {label: dd, lx: rm*Math.sin(am), ly: -rm*Math.cos(am)};
       s += seg(d, "#4a4470", `data-dir="${dd}"`, {...o, apagado: !!sel.dir && !on});
-      if (on) alzados.push(`<g ${sale(am, 3)}>` + seg(d, "#6a5fb0", "", {...o, on:true, copia:true}) + `</g>`);
+      if (on) alzados.push(`<g ${sale(am, 3)}>` + seg(d, "#6a5fb0", "", {...o, on:true, copia:true, gema:[R.d1*Math.sin(am), -R.d1*Math.cos(am), am]}) + `</g>`);
     });
     s += separador(R.d1+2);
   }
@@ -789,7 +813,7 @@ function wheelSVG(){
       const abajo = Math.cos(am) < -0.2;
       const o = {label: t, lx: rm*Math.sin(am), ly: -rm*Math.cos(am), rot: am*180/Math.PI + (abajo ? 180 : 0), tcol: "#ecebf5"};
       s += seg(d, COLT[t], `data-tipo="${t}"`, {...o, apagado: !!sel.tipo && !on, op: ready||on ? 1 : .45});
-      if (on) alzados.push(`<g ${sale(am, 4)}>` + seg(d, COLT[t], "", {...o, on:true, copia:true}) + `</g>`);
+      if (on) alzados.push(`<g ${sale(am, 4)}>` + seg(d, COLT[t], "", {...o, on:true, copia:true, gema:[R.t1*Math.sin(am), -R.t1*Math.cos(am), am]}) + `</g>`);
     });
     s += separador(R.e1+2);
   }
@@ -808,7 +832,7 @@ function wheelSVG(){
   if (hasTipo()) s += `<text y="-2" text-anchor="middle" font-size="11" fill="${tc}">Elige</text><text y="11" text-anchor="middle" font-size="11" fill="${tc}">tipo</text>`;
   else s += `<text y="5" text-anchor="middle" font-size="14" fill="${tc}">Lanzar</text>`;
   $("wheel").innerHTML = s;
-  // debajo, lo elegido en fichas: con reborde dorado lo que ya está, en gris lo que falta
+  // debajo, lo elegido en fichas: con borde blanco y la misma gema-rombo lo que ya está, en gris lo que falta
   const ficha = (x, falta, estilo="") => x ? `<span class="chip on" style="${estilo}">${x}</span>` : `<span class="chip">${falta}</span>`;
   const ce = sel.el ? `background:${COL[sel.el]};color:${ink(COL[sel.el])}` : "";
   $("selTxt").innerHTML = [hasDir() ? ficha(sel.dir, "¿Altura?") : null, ficha(sel.el, "¿Elemento?", ce), hasTipo() ? ficha(sel.tipo, "¿Tipo?") : null].filter(Boolean).join(" ");
