@@ -12,7 +12,7 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 
 1. ~~**T01 Diablillo**~~: aprobado por Sergio (9-dic).
 2. **Caras menos humanas (nuevo criterio de Sergio, 9-dic):** «Es un poco Uncanny Valley esto. Estás haciendo los ojos muy pequeñitos, estás haciendo muy facciones humanas. […] Hazle las caras más tirando al anime, no tanto al humano, hazle los ojos más grandes, facciones más grandes de las caras, más dibujo.» El diablillo también lo tiene. Primero se prueba en T05 y T01 y se enseña a Sergio; si le gusta, se pasa a todos los villanos con cara y se apunta en `docs/estilo.md`. Sergio, al ver T07: «Sí, mucho mejor así. Intenta hacer eso con todo, por favor. Al menos con todo lo que estamos haciendo de momento.» → caras de los villanos 1–10 (T01–T08, J01, T10). Aclaración: «que no sean siempre los mismos ojos. Porque sean ojos de anime, no siempre tienen que ser ojos buenos. El diablillo tendrá ojos de dibujo, pero de dibujo malo. No pongas siempre los mismos ojos circulares para todo.»
-2. Pasar por el revisor los del tutorial hechos en la primera tanda (T03, T04, T05, T07, T08, T10, T12) antes de enseñárselos otra vez a Sergio.
+2. ~~Villanos 1–10~~: todos aprobados por Sergio (9-dic), con las caras de dibujo. Queda T12 de la primera tanda por pasar por el nuevo criterio.
 3. Seguir por la lección de tipos (26–30) y luego del 13 al 55.
 
 ### Personajes
@@ -20,15 +20,15 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 | # | ID | Personaje | Estado |
 |---|----|-----------|--------|
 | — | MAGO | El mago (de espaldas) | en revisión de Sergio (2x, sin hebilla a la vista) |
-| 1 | T01 | Diablillo de la chimenea | en revisión de Sergio (cara nueva de dibujo: ojos de malo almendrados con rendija, ceño, sonrisa con colmillos; resto como lo aprobó) — antes aprobado: Sergio (9-dic): «El diablo me parece que ha quedado perfecto». Evolución guardada en `docs/evolucion/diablillo/` |
-| 2 | T02 | Espantapájaros de paja | en revisión de Sergio (cara nueva de dibujo: ojos de fieltro desparejados y asustados, boca cosida en zigzag) |
-| 3 | T03 | Monstruo de hojarasca | en revisión de Sergio (le gustaba el montón; cara nueva de dibujo: ojos de brasa entornados de pereza malhumorada, morros con cinco dientes de hoja) |
-| 4 | T04 | Juguete de cuerda | en revisión de Sergio (llave a la espalda, engranaje en abertura; cara nueva de dibujo: ojos de muñeco fijos, bigote de manillar) |
-| 5 | T05 | Piedrecita gruñona | en revisión de Sergio (cara nueva de dibujo: ojos de gruñón con párpado caído, dientes de piedra; cejas de roca en ceño, boca gruñona con labios, base irregular hundida) |
-| 6 | T06 | Gota de gelatina | en revisión de Sergio (estaba aprobada; solo cambia la cara: ojos enormes presumidos, mofletes, boquita pícara. Ojo: la espina de pez junto al moflete puede parecer bigote de gato) |
-| 7 | T07 | Cazo con patas | en revisión de Sergio (panza curva de hierro fundido, óxido en placas, vapor en volutas, mango con abrazadera; ojos grandes de dibujo, ya con el criterio nuevo) |
+| 1 | T01 | Diablillo de la chimenea | aprobado — Sergio (9-dic): «Dalos todos por buenos» — antes en revisión (cara nueva de dibujo: ojos de malo almendrados con rendija, ceño, sonrisa con colmillos; resto como lo aprobó) — antes aprobado: Sergio (9-dic): «El diablo me parece que ha quedado perfecto». Evolución guardada en `docs/evolucion/diablillo/` |
+| 2 | T02 | Espantapájaros de paja | aprobado — Sergio (9-dic): «Dalos todos por buenos» — antes en revisión (cara nueva de dibujo: ojos de fieltro desparejados y asustados, boca cosida en zigzag) |
+| 3 | T03 | Monstruo de hojarasca | aprobado — Sergio (9-dic): «Dalos todos por buenos» — antes en revisión (le gustaba el montón; cara nueva de dibujo: ojos de brasa entornados de pereza malhumorada, morros con cinco dientes de hoja) |
+| 4 | T04 | Juguete de cuerda | aprobado — Sergio (9-dic): «Dalos todos por buenos» — antes en revisión (llave a la espalda, engranaje en abertura; cara nueva de dibujo: ojos de muñeco fijos, bigote de manillar) |
+| 5 | T05 | Piedrecita gruñona | aprobado — Sergio (9-dic): «Dalos todos por buenos» — antes en revisión (cara nueva de dibujo: ojos de gruñón con párpado caído, dientes de piedra; cejas de roca en ceño, boca gruñona con labios, base irregular hundida) |
+| 6 | T06 | Gota de gelatina | aprobado — Sergio (9-dic): «Dalos todos por buenos» — antes en revisión (estaba aprobada; solo cambia la cara: ojos enormes presumidos, mofletes, boquita pícara. Ojo: la espina de pez junto al moflete puede parecer bigote de gato) |
+| 7 | T07 | Cazo con patas | aprobado — Sergio (9-dic): «Dalos todos por buenos» — antes en revisión (panza curva de hierro fundido, óxido en placas, vapor en volutas, mango con abrazadera; ojos grandes de dibujo, ya con el criterio nuevo) |
 | 8 | T08 | Murciélago de escarcha | aprobado — Sergio (9-dic): «Me encantan. Dalos por buenos» — antes en revisión (alas enteras de hielo en facetas con escarcha desde los huesos, carámbanos cónicos, boca en la cara; cara de dibujo burlona con ojos rasgados) |
-| 9 | J01 | Señora de la Niebla | en revisión de Sergio (cara nueva de dibujo: ojos rasgados sin pupila, fríos y elegantes; sigue pendiente su fallo antiguo de mangas con polígonos rectos) |
+| 9 | J01 | Señora de la Niebla | aprobado — Sergio (9-dic): «Dalos todos por buenos» — antes en revisión (cara nueva de dibujo: ojos rasgados sin pupila, fríos y elegantes; sigue pendiente su fallo antiguo de mangas con polígonos rectos) |
 | 10 | T10 | Raíz carnívora | aprobado (con ojos) — Sergio (9-dic): «Me encantan. Dalos por buenos» — antes en revisión (cabeza redonda con orla de pinchos, boca con dientes grandes curvos, hojas en punta, tallo saliendo de la tierra; ojos de glotón tramposo — Sergio decide si los quiere) |
 | 11 | T11 | Bandido de niebla | en revisión de Sergio (rehecho) |
 | 12 | T12 | Escarabajo de hojalata | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |

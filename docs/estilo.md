@@ -1,10 +1,15 @@
 # Cómo se dibuja un villano
 
-La escena es de 320×288 y los villanos miden unos 128 px (el doble de la rejilla lógica de 160×144 en la que se mueve el juego). El modelo aprobado es el cíclope ([`img/referencia_ciclope.png`](img/referencia_ciclope.png)): **cualquier parte que se vea lleva el mismo trabajo que la más cuidada.**
+La escena es de 320×288 y los villanos miden unos 128 px (el doble de la rejilla lógica de 160×144 en la que se mueve el juego). Hay dos referencias aprobadas por Sergio:
+
+- **Cuerpos, materiales y luz:** el cíclope ([`img/referencia_ciclope.png`](img/referencia_ciclope.png)). Su cara es del estilo antiguo, más realista: no la copies.
+- **Caras:** los diez primeros villanos ([`img/referencia_caras.png`](img/referencia_caras.png)), aprobados el 9 de diciembre de 2026. Cada uno lleva los ojos de su carácter.
+
+**El criterio de Sergio:** encanto e integración antes que detalle pulido. Lo que importa es que nada parezca pegado, cuadrado o fuera de estilo, y que la cara tenga carácter. No hace falta pulir cada píxel: cuando Sergio dice que le gusta, no se rehace. A veces lo que falta no son más píxeles sino otro punto de vista (la chimenea del diablillo quedó perfecta al girarla un poco, en tres cuartos). La evolución del diablillo está en [`evolucion/diablillo/`](evolucion/diablillo/) como ejemplo.
 
 ## Las siete reglas
 
-1. **Detalle parejo.** Boca, orejas, manos, pies, cinturón y accesorios tienen el mismo nivel que el ojo. Nada se resuelve con una línea o un palo.
+1. **Detalle parejo.** Boca, orejas, manos, pies, cinturón y accesorios se leen tan bien como el ojo. Nada se resuelve con una línea o un palo, pero tampoco se recarga: mejor pocas piezas claras que mucho ruido menudo (a tamaño real, el ruido se convierte en mancha).
 2. **Piezas integradas, no capas.** La tinta (`#17121f`) solo rodea la silueta completa. Donde una pieza tapa a otra, la de atrás recibe sombra de contacto (abajo a la derecha) y la de delante un perfil en su tono más oscuro. Patas, brazos y cuellos nacen tapados por el cuerpo; un brazo o una pierna es una sola pieza, sin juntas de muñeco. Lo que sale de dentro (paja, pelo, humo) se pinta **antes** que lo que lo contiene, para que asome por la abertura.
 3. **Volumen por forma real.** Cilindros para tubos, patas y palos; esferas para remaches, ojos y rodillas; masas redondeadas que se solapan para músculos, mejillas y mandíbula, insinuadas sobre el volumen del conjunto para que no parezcan globos. **Contornos curvos** (spline `curva`), nunca polígonos de lados rectos con sombreado plano, salvo en objetos que de verdad son rectos, y aun así con bordes gastados.
 4. **Lo que se agarra, se agarra.** Primero la palma, luego el objeto por delante y los dedos cerrados por encima, con nudillos.
@@ -18,7 +23,8 @@ La escena es de 320×288 y los villanos miden unos 128 px (el doble de la rejill
 
 Se responde mirando la imagen ampliada, sin leer el código. Cada «no» es un fallo que hay que corregir.
 
-- [ ] ¿Todas las partes visibles tienen el mismo nivel de detalle que la mejor? (mira boca, orejas, manos, pies, accesorios, bordes de objetos)
+- [ ] ¿Todas las partes visibles se leen tan bien como la mejor? (mira boca, orejas, manos, pies, accesorios, bordes de objetos)
+- [ ] ¿Se lee bien a tamaño real, sin ruido que lo convierta en mancha?
 - [ ] ¿Ninguna pieza parece pegada encima? (cabezas que son una bola sobre el cuello, mangas que son óvalos, paja o pelo puestos por encima en vez de salir de dentro)
 - [ ] ¿No hay bordes rectos que deberían ser curvos o gastados? (llamas, telas, cabezas, rocas, ladrillos, losas)
 - [ ] ¿Brazos, patas y cuellos nacen del cuerpo, tapados por él, con sombra de contacto?
