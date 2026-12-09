@@ -2,54 +2,124 @@
   "T01": {
     "n": "Diablillo de la chimenea",
     "look": "Diablillo de hollín y llamas que asoma por una chimenea",
-    "say": "¡No me tires agua! ¡Agua no, que me apago!"
+    "say": "¡Qué calentito se está aquí! Mientras no caiga ni una gota por la chimenea…",
+    "fallos": {
+      "cura": "«¡Más leña! ¡Me has dejado como nuevo!»",
+      "roce": "«¡Uy, qué cerca! Pero por ahí no me pillas.»",
+      "lleno": "«¡De lleno! …Y ni me has despeinado las llamas.»",
+      "nada": "«¿Eh? ¿Has hecho algo? Ni me he enterado.»",
+      "tiempo": "«¿Y ese hechizo? ¡Se te ha ido todo en humo, ja, ja!»"
+    }
   },
   "T02": {
     "n": "Espantapájaros de paja",
     "look": "Paja y palos, sombrero de ala ancha",
-    "say": "Soy de paja seca y crujiente… ¡ni una chispa cerca de mí, eh!"
+    "say": "¡Fuera, cuervos, fuera! Paja seca y crujiente… ¡que nadie encienda una cerilla cerca!",
+    "fallos": {
+      "cura": "«¡Qué rico, un riego! Me has dejado como nuevo.»",
+      "roce": "«¡Uf, me ha rozado una pajita! Pero por ahí no me das.»",
+      "lleno": "«¡Paf, de lleno! Y ni una pajita fuera de su sitio.»",
+      "nada": "«¡Ja! Con eso no se asusta ni un cuervo. Ni lo he notado.»",
+      "tiempo": "«¡Ja! Te has quedado más quieto que yo en mi palo.»"
+    }
   },
   "T03": {
     "n": "Monstruo de hojarasca",
     "look": "Montón de hojas secas con dos ojos y una boca que cruje",
-    "say": "Que nadie abra la ventana, ¿eh? Me ha costado toda la tarde amontonarme."
+    "say": "Cric, crac… Toda la tarde amontonándome. ¡Que nadie abra la ventana, eh!",
+    "fallos": {
+      "cura": "«¡Cric! Eso me ha sentado de maravilla. ¡Me has curado!»",
+      "roce": "«¡Uy! Se me ha volado una hoja… pero por ahí no me das.»",
+      "lleno": "«¡Cras! De lleno… y no se me ha movido ni una hoja.»",
+      "nada": "«Cric, crac… ¿Decías algo? Ni me he enterado.»",
+      "tiempo": "«¡Ji, ji! Te has quedado ahí plantado como un árbol.»"
+    }
   },
   "T04": {
     "n": "Juguete de cuerda",
     "look": "Soldadito de cuerda con la llave girando en la espalda",
-    "say": "¡Tic, tac! Mientras nadie me atasque los engranajes con agua y tierra…",
-    "tip": "Novedad: toca dos elementos seguidos para mezclarlos. Lo que descubras se queda en la rueda."
+    "say": "¡Tic, tac, un, dos! Agua y tierra juntas, nunca: se me atascarían los engranajes.",
+    "tip": "Novedad: toca dos elementos seguidos para mezclarlos. Lo que descubras se queda en la rueda.",
+    "fallos": {
+      "cura": "«¡Tic, tac! ¡Me has dado cuerda! Ahora voy como nuevo.»",
+      "roce": "«¡Tic! Casi me paras… pero por ahí no me das.»",
+      "lleno": "«¡Clonc, de lleno! Pero mis engranajes siguen girando.»",
+      "nada": "«Tic, tac, tic, tac… ¿Pasaba algo? Ni me he enterado.»",
+      "tiempo": "«¡Tic, tac, tic, tac! A ti sí que se te ha acabado la cuerda.»"
+    }
   },
   "T05": {
     "n": "Piedrecita gruñona",
     "look": "Roca pequeña con cejas enfadadas",
-    "say": "Soy dura como una roca. Solo el fuego que sale de la tierra podría fundirme."
+    "say": "Grrr. A mí no me ablanda nada… salvo el fuego que brota de la tierra, y eso aquí no pasa.",
+    "fallos": {
+      "cura": "«¡Grrr, más piedra para mí! Ahora estoy más dura que antes.»",
+      "roce": "«¡Grrr! Me ha rozado, pero por ahí no me das.»",
+      "lleno": "«¡Clonc! De lleno… y ni un rasguño. Grrr.»",
+      "nada": "«Grrr. ¿Eso era todo? Ni lo he notado.»",
+      "tiempo": "«Grrr. Tanto pensar… ¡y eres más lento que una piedra!»"
+    }
   },
   "T06": {
     "n": "Gota de gelatina",
     "look": "Gelatina verde que tiembla",
-    "say": "¡Soy blandita y me escurro! Con agua y viento frío me quedaría tiesa…"
+    "say": "¡Bloing! Blandita y temblona. ¿Agua con viento helado? Uy, no, que me quedo tiesa como un polo.",
+    "fallos": {
+      "cura": "«¡Glup! Más agüita, más blandita… ¡Me has curado!»",
+      "roce": "«¡Bloing! Me ha rozado… pero por ahí no me das.»",
+      "lleno": "«¡Plof! De lleno… y aquí sigo, temblando tan tranquila.»",
+      "nada": "«¡Bloing, bloing! ¿Eso era un hechizo? Ni lo he notado.»",
+      "tiempo": "«¡Ji, ji! ¿Y ahora quién es el que tiembla?»"
+    }
   },
   "T07": {
     "n": "Cazo con patas",
     "look": "Cazo de hierro con patitas y la tapa como sombrero",
-    "say": "¡Soy de hierro! Cuando el fuego sube al cielo y truena, me escondo."
+    "say": "¡Clonc! Hierro del bueno. Pero si el fuego sube al cielo y truena… me calo la tapa hasta las cejas.",
+    "fallos": {
+      "cura": "«¡Clonc! ¡Como recién fregado! Me has dejado como nuevo.»",
+      "roce": "«¡Clanc! Me ha rozado el asa… pero por ahí no me das.»",
+      "lleno": "«¡Clonc, de lleno! …Y ni una abolladura.»",
+      "nada": "«Clonc, clonc… ¿Has dicho algo? Ni me he enterado.»",
+      "tiempo": "«¡Ja! Se te ha quedado el hechizo a medio cocer.»"
+    }
   },
   "T08": {
     "n": "Murciélago de escarcha",
     "look": "Murciélago con alas de hielo, vuela",
-    "say": "¡Desde aquí arriba no me alcanzas!",
-    "tip": "Novedad: aparece el anillo de alturas, en el centro. Elige primero la altura y luego el elemento."
+    "say": "¡Ji, ji, ji! Desde aquí arriba no me alcanzas. ¡Y qué fresquito se está, lejos de las hogueras!",
+    "tip": "Novedad: aparece el anillo de alturas, en el centro. Elige primero la altura y luego el elemento.",
+    "fallos": {
+      "cura": "«¡Ji, ji! ¡Más escarcha para mis alas! Me has curado.»",
+      "roce": "«¡Iiih! Me ha rozado un ala… pero por ahí no me das.»",
+      "lleno": "«¡Plaf, de lleno! …Y mis alas, tan heladitas como siempre.»",
+      "nada": "«¡Ji, ji, ji! ¿Has lanzado algo? Ni me he enterado.»",
+      "tiempo": "«¡Ji, ji! Mientras tú piensas, yo doy otra vuelta.»"
+    }
   },
   "J01": {
     "n": "Señora de la Niebla",
     "look": "Dama gigante de niebla con corona de humo. Primer jefe",
-    "say": "En mi niebla todos se pierden. Ningún viento ha llegado nunca hasta mi corona."
+    "say": "En mi niebla todos se pierden, pequeño mago. Jamás un soplo de viento ha llegado a mi corona.",
+    "fallos": {
+      "cura": "«Ah, más bruma… Gracias, pequeño mago: me has devuelto las fuerzas.»",
+      "roce": "«Apenas has rozado mi niebla. Por ahí no me alcanzarás.»",
+      "lleno": "«De lleno, sí… y aun así mi niebla sigue intacta.»",
+      "nada": "«¿Eso era tu hechizo? Mi niebla ni lo ha sentido.»",
+      "tiempo": "«¿Perdido en mi niebla? Todos acaban igual, pequeño mago.»"
+    }
   },
   "T10": {
     "n": "Raíz carnívora",
     "look": "Planta con dientes que asoma del suelo",
-    "say": "Te espero aquí abajo, bien enterradita."
+    "say": "Ñam, ñam… Te espero aquí abajo, bien enterradita. ¡Y si llueve, aún crezco más!",
+    "fallos": {
+      "cura": "«¡Ñam, agüita! Me has curado y encima crezco.»",
+      "roce": "«¡Ay! Me ha rozado… pero por ahí no me das. Ñam.»",
+      "lleno": "«¡Chomp! De lleno… y aquí sigo, bien plantada.»",
+      "nada": "«Ñam, ñam… ¿Decías algo? Ni me he enterado.»",
+      "tiempo": "«¡Ñam! Tú quédate quieto, que yo voy creciendo hacia ti.»"
+    }
   },
   "T11": {
     "n": "Bandido de niebla",
