@@ -150,7 +150,14 @@
   "B_ANGUILA": {
     "n": "Anguila de tormenta",
     "look": "Anguila azul con rayas que chisporrotean, flotando a tu altura",
-    "say": "¡Bzzt! Mientras no me toque nada que venga de la tierra, sigo cargadita."
+    "say": "¡Bzzt! Floto aquí delante, llenita de chispas. ¡Que no me toque nada del suelo, que se las traga!",
+    "fallos": {
+      "cura": "«¡Bzzzt! ¡Más rayos, más chispas! Me has recargado del todo.»",
+      "roce": "«¡Bzz…! Casi se me escapan las chispas… pero por ahí no me das.»",
+      "lleno": "«¡Zas, de lleno! …Y mis chispas, tan cargaditas como antes.»",
+      "nada": "«¡Bzzt, bzzt! ¿Has lanzado algo? Ni me he enterado.»",
+      "tiempo": "«¡Bzzt! Tanto pensar… ¡A ti sí que se te han fundido los plomos!»"
+    }
   },
   "B_MEDUSA": {
     "n": "Medusa flotante",
