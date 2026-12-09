@@ -41,7 +41,7 @@ if (FONDOS / "anim.json").exists():
                 if r and r not in FA["imgs"] and (FONDOS / r).exists(): FA["imgs"][r] = b64(FONDOS / r)
 s = s.replace("__FONDOS_ANIM__", json.dumps(FA))
 UI = {}
-for k in ["portada", "boton", "boton_pulsado", "cartel_papel", "cartel_rollo", "cartel_sello", "cartel_cintas", "cartel_chispas", "cartel_fase", "ico_jugar", "ico_tutorial"]:
+for k in ["portada_vertical", "portada", "boton", "boton_pulsado", "cartel_papel", "cartel_rollo", "cartel_sello", "cartel_cintas", "cartel_chispas", "cartel_fase", "ico_jugar", "ico_tutorial"]:
     f = rutas.RAIZ / "assets" / "ui" / f"{k}.png"
     if f.exists(): UI[k] = b64(f)
 # textos del tutorial, del hada y del cartel de fase (los escribe el cuentacuentos); si no están, el juego usa sus marcadores
