@@ -62,6 +62,9 @@ def fondo(k="F1"):
         # el matorral que F1 pone en el borde del camino (160, 214) se queda delante
         tapa = lambda x, y: ((x - 160) / 17) ** 2 + ((y - 208) / 10) ** 2 <= 1
         camino_orillas(F, fondos, geo["cam"], cam_c, cam_w, 124, fondos.H, contraste, geo["lomo"], n=260, evita=tapa)
+        # la pradera poblada a lo largo del camino (Sergio, 9-dic: «queda muy vacío»)
+        import portada_adornos
+        portada_adornos.puebla_apaisada(F, fondos, cam_c, cam_w, contraste, lambda x, y: 40 <= x <= 280 and y >= TERCIO - 4)
         return np.array(F.png())[..., :3].astype(float)
     except Exception as e:                                                   # si F1 está a medias, su PNG
         print("fondo: uso F1.png (", e, ")")
@@ -435,6 +438,9 @@ def f1_vertical():
             puestas += 1
             pet, cen = colores[rf.randint(len(colores))]
             flor_grande(F, x, y, pet, cen)
+        # la pradera poblada a lo largo del camino (Sergio, 9-dic: «queda muy vacío»)
+        import portada_adornos
+        portada_adornos.puebla_vertical(F, fo, cam_c, cam_w, contraste_v, lambda x, y: 40 <= x <= 280 and 326 <= y <= 474)
         fo.chispas(F, 150, 27, YY < Hh - 8, "#fff2b0", "#ffcc70", 2.5, 0.35, grande=0.1)
         return F.img.copy()
 
