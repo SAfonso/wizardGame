@@ -28,7 +28,7 @@ Más el `revisor`, que no tiene dominio propio: es el segundo par de ojos del ar
 1. Marca la tarea como `en curso`.
 2. Lanza al **artista** con el identificador y, si los hay, los comentarios de Sergio o del revisor. Dibuja, genera el PNG en `assets/sprites/hd/` y una vista ampliada en `build/revision/`.
 3. Lanza al **revisor** con el identificador y la ruta de la imagen, sin pasarle nada del razonamiento del artista. Devuelve `APROBADO` o fallos concretos.
-4. Si hay fallos, vuelve al paso 2 con esa lista. Máximo 3 vueltas; si a la tercera no está aprobado, marca `necesita a Sergio` con los fallos pendientes.
+4. La sesión principal filtra los fallos antes de devolverlos (criterio de Sergio, 9-dic: «el revisor está siendo excesivamente estricto»): si el diseño está bien según los gustos de Sergio, da el OK aunque el revisor pida más detalle; mantiene el peso del revisor en lo que no casa con el estilo, no encaja con el cuerpo o sigue pareciendo superpuesto. Si quedan fallos de ese tipo, vuelve al paso 2 con esa lista. Máximo 3 vueltas; si a la tercera no está aprobado, marca `necesita a Sergio` con los fallos pendientes.
 5. Con el visto bueno del revisor, marca `en revisión de Sergio`. Solo Sergio pasa una tarea a `aprobado`.
 
 ## Al terminar una tanda

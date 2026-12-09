@@ -19,6 +19,7 @@ export const meta = {
     palette: ["#120a26", "#2a1658", "#3d2f9c", "#3f68d4", "#3fa8ec", "#86e0ff", "#d6f8ff", "#ffffff"],
     accent: ["#7a3ae4", "#b682ff", "#ecd2ff"],
     wind: 1,
+    pop: 1, // wizardGame: cuánto salen despedidas las motas hacia los lados (1 = como en pixelfx; menos, para sprites anchos)
     seed: 5,
   },
 };
@@ -64,7 +65,7 @@ export function create(o) {
     }
     const life = kind === 2 ? R.range(0.7, 1.2) : kind === 1 ? R.range(0.25, 0.5) : R.range(0.9, 1.7);
     // a pop off the body, outward from its middle and up, before the wind takes it
-    const out = (b.x + 0.5) * R.range(2, 6);
+    const out = (b.x + 0.5) * R.range(2, 6) * (o.pop ?? 1);
     motes.push({
       x: b.x + 0.5, y: b.y + 0.5, vx: (out + R.range(-6, 16)) * (kind === 2 ? 0.4 : 1), vy: kind === 2 ? R.range(-30, -8) : R.range(-46, -8),
       life, max: life, c: b.c, kind, lift: R.range(0.4, 1.4), cool: COOL[R.chance(0.3) ? 1 : R.chance(0.3) ? 2 : 0], own: R.chance(0.2), rest: false, seed: R.range(0, 100),

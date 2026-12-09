@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evolución del Diablillo</title>
+<meta name="claude:search" content="Historia ilustrada de cómo se fue dibujando un villano de pixel art, un diablillo de hollín y llamas que asoma por una chimenea, en cinco versiones. Se pasa de una versión a otra con botones o flechas y cada una explica qué cambió y qué comentarios lo motivaron. Fondo oscuro de noche, letras pixeladas y sprites ampliados como en un bestiario de videojuego.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cálido y de taller, como enseñar los bocetos de un juego a un amigo.
+   IDEA: la ficha de un bestiario de videojuego que se pasa como un libro de bocetos.
+   PICTURE: el sprite grande, ampliado píxel a píxel, con los cinco pasos debajo.
+   COLOUR and TYPE: noche de chimenea (#17121f), ladrillo, brasa naranja y oro; Silkscreen + Nunito.
+   LAYOUT: visor grande arriba, carrete de pasos, texto de cada paso y la moraleja al final. */
+:root{color-scheme:dark;--bg:#17121f;--panel:#221b30;--ink:#ecebf5;--soft:#b9b4cc;--oro:#ffd84a;--brasa:#ff7a2f;--ladrillo:#9a4a32}
+:root[data-theme=light]{color-scheme:light;--bg:#f4eee4;--panel:#fffaf1;--ink:#24182c;--soft:#5d5068;--oro:#b8860b;--brasa:#c4501a;--ladrillo:#9a4a32}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1,h2,.paso b{font-family:Silkscreen,monospace;font-weight:400;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,50px);margin:0 0 10px}
+h2{font-size:clamp(22px,3vw,30px);margin:0 0 12px}
+.lead{color:var(--soft);max-width:62ch;margin:0}
+.visor{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin-top:28px}
+.lienzo{background:radial-gradient(circle at 50% 35%,#3a2440 0,#1b1424 70%);border-radius:14px;aspect-ratio:1;display:grid;place-items:center;box-shadow:inset 0 -40px 80px rgba(255,122,47,.08),0 0 0 3px #2e2540}
+.lienzo img{width:92%;image-rendering:pixelated;transition:opacity .25s}
+.num{font-family:Silkscreen,monospace;color:var(--brasa);font-size:15px}
+.texto h2{margin-top:4px}
+.texto p{margin:0 0 12px;max-width:62ch}
+.cita{border-left:4px solid var(--oro);padding:6px 0 6px 14px;margin:14px 0;color:var(--ink)}
+.cita span{display:block;font-size:14px;color:var(--soft)}
+.nav{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+button{font:16px Silkscreen,monospace;background:var(--panel);color:var(--ink);border:2px solid #3b3150;border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.carrete{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:20px 2px 8px}
+.paso{flex:0 0 150px;scroll-snap-align:start;background:var(--panel);border:2px solid transparent;border-radius:12px;padding:8px;cursor:pointer;text-align:left;color:var(--ink);font:inherit}
+.paso img{width:100%;image-rendering:pixelated;border-radius:8px;display:block;background:#1b1424}
+.paso b{display:block;font-size:13px;margin-top:8px}
+.paso small{color:var(--soft);font-size:13px}
+.paso[aria-current=true]{border-color:var(--oro)}
+.moraleja{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:18px}
+.moraleja div{background:var(--panel);border-radius:12px;padding:18px;border-top:4px solid var(--ladrillo)}
+.moraleja b{display:block;margin-bottom:6px}
+.pie{color:var(--soft);font-size:14px}
+@media(max-width:760px){.visor{grid-template-columns:minmax(0,1fr)}.moraleja{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.lienzo img{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>El Diablillo de la chimenea</h1>
+  <p class="lead">Cinco versiones del primer villano del tutorial. Se dibuja, lo mira el revisor, lo mira Sergio y se vuelve a dibujar hasta que queda. La pista nunca cambia: un diablillo de hollín y llamas que asoma por una chimenea.</p>
+  <div class="visor">
+    <div class="lienzo"><img id="grande" alt=""></div>
+    <div class="texto" id="texto" aria-live="polite"></div>
+  </div>
+  <div class="carrete" id="carrete" role="tablist" aria-label="Versiones"></div>
+</header>
+<section class="band">
+  <h2>Qué enseña este ejemplo</h2>
+  <div class="moraleja">
+    <div><b>Mejorar no es reinventar</b>En las cinco versiones es el mismo villano con la misma pista. Solo sube la calidad.</div>
+    <div><b>Cada comentario se vuelve regla</b>«Demasiado cuadrado» pasó a la guía de estilo y vale ya para cualquier piedra o ladrillo del juego.</div>
+    <div><b>El gusto lo pone el autor</b>El revisor sacó la chimenea de la rejilla perfecta, pero al final faltaba un cambio de punto de vista, no más píxeles.</div>
+  </div>
+  <p class="pie">Sprites a 128 × 128 píxeles (el original, a 64 × 64), ampliados sin suavizar.</p>
+</section>
+<script>
+{
+const P=[
+ {img:"0_original.png",t:"Original",sub:"64 × 64",h:"El prototipo",p:["Se entiende qué es, pero es un bloque: llamas en corona, boca de rejilla y una chimenea de ladrillos en rejilla perfecta."]},
+ {img:"1_doble_resolucion.png",t:"Doble resolución",sub:"128 × 128",h:"Primer paso a 2x",p:["Aparecen ojos con iris, orejas, cuernos y grietas de brasa en el cuerpo."],c:["La chimenea, la losa y el bordillo son demasiado cuadrados.","Sergio. Ya había pedido antes que las llamas no fueran triángulos de lados rectos."]},
+ {img:"2_vuelta1_losa_gastada.png",t:"Losa gastada",sub:"Primera vuelta",h:"Solo lo que se pidió",p:["La losa ondula, tiene esquinas rotas y mellas. El bordillo tiene mordiscos y la luz le da a trozos. Los ladrillos se gastan en las esquinas."],c:["La chimenea se sigue leyendo como un rectángulo.","El revisor, entre once fallos: también pedía manos, llamas curvas, cuernos y hollín."]},
+ {img:"3_vuelta2_revisor.png",t:"Tras el revisor",sub:"Segunda vuelta",h:"El gran salto",p:["La chimenea se quiebra, con ladrillos de tamaños distintos y desconchones. Las llamas son lenguas curvas, los cuernos tienen anillos, las garras se agarran a la losa y la sonrisa tiene colmillos."],c:["Lo de los dedos, las orejas y los cuernos no me parece tan relevante. De hecho, me gusta bastante así.","Sergio. Se paró la tercera vuelta del revisor."]},
+ {img:"4_final_chimenea_en_angulo.png",t:"Final",sub:"En ángulo",h:"Un cambio de punto de vista",p:["La chimenea gira un poco: se ve un lateral de ladrillo en sombra, el canto de la losa y, detrás del diablillo, la boca tiznada de la chimenea, iluminada por sus propias llamas."],c:["El diablo me parece que ha quedado perfecto.","Sergio."]}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const car=document.getElementById("carrete"),gr=document.getElementById("grande"),tx=document.getElementById("texto");
+car.innerHTML=P.map((x,i)=>`<button class="paso" role="tab" data-i="${i}"><img src="${x.img}" alt=""><b>${i} · ${esc(x.t)}</b><small>${esc(x.sub)}</small></button>`).join("");
+let i=0;
+function ver(n){
+  i=Math.max(0,Math.min(P.length-1,n));const x=P[i];
+  gr.src=x.img;gr.alt=`Versión ${i}: ${x.t}`;
+  tx.innerHTML=`<div class="num">Versión ${i} de ${P.length-1} · ${esc(x.sub)}</div><h2>${esc(x.h)}</h2>${x.p.map(p=>`<p>${esc(p)}</p>`).join("")}`+
+   (x.c?`<p class="cita">«${esc(x.c[0])}»<span>${esc(x.c[1])}</span></p>`:"")+
+   `<div class="nav"><button id="ant" ${i?"":"disabled"}>← Anterior</button><button id="sig" ${i<P.length-1?"":"disabled"}>Siguiente →</button></div>`;
+  document.getElementById("ant").onclick=()=>ver(i-1);document.getElementById("sig").onclick=()=>ver(i+1);
+  car.querySelectorAll(".paso").forEach((b,k)=>b.setAttribute("aria-current",k===i));
+  car.children[i].scrollIntoView({block:"nearest",inline:"nearest"});
+}
+car.addEventListener("click",e=>{const b=e.target.closest(".paso");if(b)ver(+b.dataset.i)});
+document.addEventListener("keydown",e=>{if(e.key==="ArrowRight")ver(i+1);if(e.key==="ArrowLeft")ver(i-1)});
+ver(P.length-1);
+}
+</script>
+</body>
+</html>

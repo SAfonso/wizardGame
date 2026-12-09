@@ -16,6 +16,7 @@ export const meta = {
   actor: 2,
   options: {
     palette: ["#0e1636", "#1a2f66", "#2557a3", "#3488d6", "#5fc0f0", "#a2e6ff", "#dcf8ff", "#ffffff"],
+    lift: 1, // wizardGame: cuánto saltan hacia arriba los pedazos (1 = como en pixelfx; menos, si la cabeza toca el techo)
     seed: 14,
   },
 };
@@ -126,7 +127,7 @@ export function create(o) {
       for (const [x, y, c] of px) map.set(`${Math.round(x + 0.5 - cx)},${Math.round(y + 0.5 - cy)}`, c);
       const dx = cx - IX, dy = cy - IY, d = Math.hypot(dx, dy) || 1, sp = R.range(55, 115);
       const life = R.range(1.3, 1.85);
-      pieces.push({ id: pieces.length + 1, x: X0 + cx, y: Y0 + cy, vx: (dx / d) * sp + R.range(-18, 18), vy: (dy / d) * sp * 0.6 - R.range(110, 220), a: 0, va: R.range(-9, 9), r, map, life, max: life, rest: false, n: px.length });
+      pieces.push({ id: pieces.length + 1, x: X0 + cx, y: Y0 + cy, vx: (dx / d) * sp + R.range(-18, 18), vy: (dy / d) * sp * 0.6 - R.range(110, 220) * (o.lift ?? 1), a: 0, va: R.range(-9, 9), r, map, life, max: life, rest: false, n: px.length });
     }
     for (let i = 0; i < 64; i++) {
       const a = -Math.PI / 2 + R.range(-1.45, 1.45), sp = R.range(60, 180);

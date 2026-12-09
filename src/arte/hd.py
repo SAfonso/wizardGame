@@ -144,13 +144,7 @@ def gelatina():
         b = L.elipse(x, y, r, r) & m
         L.img[b, :3] = rgb(gel[2]); L.img[b & ~ndimage.binary_erosion(b), :3] = rgb(gel[1])
         L.px([(int(x - r / 2), int(y - r / 2))], "#f8ffe8")
-    # ojos flotando dentro, con su membrana
-    for ex in (50, 76):
-        ojo = L.elipse(ex, 56, 7, 8) & m
-        L.img[ojo, :3] = (L.img[ojo, :3] * 0.55).astype(np.uint8)
-        L.capa(L.volumen(L.elipse(ex, 57, 3.6, 5.2), ["#2a4a18", "#183010", "#0c1a08"], dither=0.1), contorno=None)
-        L.px([(ex - 2, 54), (ex - 1, 53)], "#c8f0a0")
-        L.trazo([(ex - 6, 50), (ex - 2, 48), (ex + 3, 49)], gel[2])
+    cara_gelatina(L, m, gel)
     # brillos especulares nítidos arriba-izquierda y reflejo del borde
     L.trazo([(28, 42), (31, 37), (35, 33), (39, 30), (43, 27)], "#f8ffe8")
     L.trazo([(29, 44), (32, 39), (36, 35)], "#d8ffa0")
@@ -164,6 +158,43 @@ def gelatina():
     for x, y in [(9, 48), (57, 47)]:
         L.capa(L.volumen(L.E(x, y, 1.5, 1.8), gel[1:], dither=0.1))
     return L
+
+
+def cara_gelatina(L, m, gel):
+    """Cara de dibujo de la gelatina: presumida y temblona («¡bloing!»). Ojos enormes y brillantes con el párpado
+    de arriba entornado, de quien se sabe guapa, y el borde de abajo subido por los mofletes; colorete, rayitas de
+    temblor junto a los ojos y una boquita pequeña y pícara de lado. Se pinta con ojo_dibujo sobre el lienzo antiguo."""
+    from villanos_hd import ojo_dibujo
+    from hd2 import Comp
+    C = Comp(L.w, L.h); C.rgb = L.img[..., :3]; C.dueno = np.where(L.img[..., 3] > 0, 0, -1)
+    dentro = m & ~ndimage.binary_dilation(~m, iterations=2)
+    IRIS = ["#d8ffb0", "#9ef070", "#5cc848", "#2e9a3a", "#16642c", "#0a3a1c"]
+    for x0, s in ((48.0, 1), (80.0, -1)):
+        C.oscurece(C.elipse(x0 + 0.8, 51.6, 11.2, 12.0) & dentro, 0.86)             # la gelatina se espesa alrededor
+        ojo_dibujo(C, x0, 50.0, 9.6, 11.0, IRIS, s, ceno=0.38, inclina=-0.25, mejilla=0.34, almendra=0.15,
+                   pupila="#06200e", pupila_t=0.9, mira=(s * 0.8, 0.0), linea="#0e2410",
+                   blanco=("#fbfff0", "#e8f6d0", "#b8d8a0"), solo=dentro)
+        # tercer brillo, el de la presumida: una estrellita en el iris
+        ix, iy = x0 + s * 0.8 + s * 9.6 * 0.08 + 2.6, 50.0 + 11.0 * 0.12 + 1.4
+        C.px([(ix, iy - 1), (ix - 1, iy), (ix, iy), (ix + 1, iy), (ix, iy + 1)], "#ffffff")
+        # mofletes: colorete de dibujo, un velo rosado con tres rayitas encima y un brillito
+        mx = x0 - s * 1.5
+        C.tinte(C.elipse(mx, 63.8, 6.4, 3.0) & dentro, "#ff7c98", 0.3)
+        for k in (-3, 0, 3):
+            C.trazo([(mx + k - 0.8, 65.2), (mx + k + 1.0, 62.4)], "#ff9cb4", solo=dentro)
+        # rayitas de temblor junto al ojo, por fuera: ¡bloing!
+        xo = x0 - s * 12.6
+        for dy, l in ((-6.0, 2.6), (6.0, 2.6)):
+            C.trazo([(xo, 50 + dy), (xo - s * l, 50 + dy * 1.25)], gel[4] if s > 0 else gel[0], solo=dentro)
+        C.trazo([(xo - s * 0.6, 50), (xo - s * 3.2, 50)], gel[4] if s > 0 else gel[0], solo=dentro)
+    # boquita pequeña y pícara, ladeada: sube por un lado y asoma la punta de la lengua
+    bo = C.poly([(57.0, 69.6), (60.6, 70.8), (64.0, 70.6), (68.4, 68.2), (69.4, 69.4), (66.6, 73.0), (62.6, 74.0), (59.0, 72.6)]) & dentro
+    C.rgb[bo] = np.array([0x1a, 0x3a, 0x14], np.uint8)
+    C.rgb[bo & ~ndimage.binary_erosion(bo)] = np.array([0x0c, 0x22, 0x0a], np.uint8)
+    lengua = C.elipse(63.6, 73.0, 2.6, 1.6) & bo
+    C.rgb[lengua] = np.array([0xe0, 0x6a, 0x7a], np.uint8); C.px([(62.8, 72.6)], "#ffb0bc")
+    C.px([(69.6, 67.6), (70.4, 66.8)], gel[5])                                       # el hoyuelo de la comisura que sube
+    L.img[..., :3] = C.rgb
 
 
 # ---------------------------------------------------------------- cañoncito de hierro (128x112)
