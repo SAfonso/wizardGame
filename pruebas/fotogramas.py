@@ -8,7 +8,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(); pg = await b.new_page(viewport={"width": 480, "height": 900})
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
-        await pg.goto((rutas.BUILD / "index.html").as_uri()); await pg.wait_for_timeout(400)
+        await pg.goto((rutas.BUILD / "index.html").as_uri() + "#dev"); await pg.wait_for_timeout(400)
         filas = []
         for caso in casos:
             i, el, d = caso[:3]; tp = caso[3] if len(caso) > 3 else None

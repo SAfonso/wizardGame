@@ -31,7 +31,7 @@ async def main():
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
         await pg.clock.install()
-        await pg.goto((rutas.BUILD / "index.html").as_uri()); await pg.wait_for_timeout(800)
+        await pg.goto((rutas.BUILD / "index.html").as_uri() + "#dev"); await pg.wait_for_timeout(800)
         await pg.clock.pause_at(await pg.evaluate("Date.now()") + 1000)
         await pg.evaluate("i => { const o = document.getElementById('devSel'); o.value = i; document.getElementById('devGo').click(); }", VILLANO)
         await pg.clock.run_for(50); await pg.click("#goBtn"); await pg.clock.run_for(50)

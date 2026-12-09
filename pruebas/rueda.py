@@ -31,7 +31,7 @@ async def main():
         b = await p.chromium.launch(); pg = await b.new_page(viewport={"width": 460, "height": 640}, device_scale_factor=2)
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.clock.install()
-        await pg.goto((rutas.BUILD / "index.html").as_uri()); await pg.wait_for_timeout(800)
+        await pg.goto((rutas.BUILD / "index.html").as_uri() + "#dev"); await pg.wait_for_timeout(800)
         await pg.clock.pause_at(await pg.evaluate("Date.now()") + 1000)
         ims = []
         for k, (i, toques, ms) in enumerate(CASOS, 1):

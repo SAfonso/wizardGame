@@ -43,7 +43,7 @@ async def main():
         b = await p.chromium.launch(); pg = await b.new_page(viewport={"width": 480, "height": 900})
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
         await pg.clock.install()
-        await pg.goto((rutas.BUILD / "index.html").as_uri()); await pg.wait_for_timeout(500)
+        await pg.goto((rutas.BUILD / "index.html").as_uri() + "#dev"); await pg.wait_for_timeout(500)
         await pg.clock.pause_at(await pg.evaluate("Date.now()") + 1000)
         fuera, lejos, fotos = [], [], {}
         sel = lambda k, L: [x for x in L if x in filtro[k].split(",")] if k in filtro else L

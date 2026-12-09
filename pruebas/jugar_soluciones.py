@@ -5,7 +5,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(); pg = await b.new_page(viewport={"width": 420, "height": 860})
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
-        await pg.goto((rutas.BUILD / "index.html").as_uri()); await pg.wait_for_timeout(600)
+        await pg.goto((rutas.BUILD / "index.html").as_uri() + "#dev"); await pg.wait_for_timeout(600)
         n = await pg.evaluate("document.getElementById('devSel').options.length")
         print("villanos en el selector:", n)
         malos = []

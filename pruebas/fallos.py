@@ -29,7 +29,7 @@ async def main():
         b = await p.chromium.launch(); pg = await b.new_page(viewport={"width": 420, "height": 860})
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
         await pg.clock.install()
-        await pg.goto((rutas.BUILD / "index.html").as_uri()); await pg.wait_for_timeout(600)
+        await pg.goto((rutas.BUILD / "index.html").as_uri() + "#dev"); await pg.wait_for_timeout(600)
         reales = await pg.evaluate("window.__villanos.slice(0, 10).map(x => [x.id, x.fallos || null])")
         print("villanos 1-10 con frases propias:", [i for i, f in reales if f] or "ninguno todavía")
         await pg.evaluate("p => { for (const i in p){ if (p[i]) window.__villanos[i].fallos = p[i]; else delete window.__villanos[i].fallos; } }", {str(k): x for k, x in PRUEBA.items()})

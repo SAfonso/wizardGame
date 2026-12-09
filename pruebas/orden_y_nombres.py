@@ -38,7 +38,7 @@ async def main():
         b = await p.chromium.launch(); pg = await b.new_page(viewport={"width": 460, "height": 900})
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
         await pg.clock.install()
-        await pg.goto((rutas.BUILD / "index.html").as_uri()); await pg.wait_for_timeout(600)
+        await pg.goto((rutas.BUILD / "index.html").as_uri() + "#dev"); await pg.wait_for_timeout(600)
         await pg.clock.pause_at(await pg.evaluate("Date.now()") + 1000)
         for s, d, t, esperado in NOMBRES:
             n = await pg.evaluate("([s, d, t]) => window.__nombre(s, d, t)", [s, d, t])
