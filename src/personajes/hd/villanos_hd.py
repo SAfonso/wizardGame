@@ -137,6 +137,61 @@ def ojo(C, x, y, rx, ry, iris, pupila="#0c0806", brillo="#ffffff", rasgado=False
         C.pieza(lid, C.color(C.I_borde(lid, spec=0.2), parpado), perfil=parpado[-1])
 
 
+def ojo_dibujo(C, x, y, rx, ry, iris, s, ceno=0.35, inclina=0.45, mejilla=0.0, blanco=("#fffaf0", "#efe4d0", "#c8b8a0"),
+               linea="#17121f", pupila="#120a08", rasgado=False, mira=(0.0, 0.0), solo=None, almendra=0.0, giro=0.0):
+    """Ojo de dibujo (estilo anime): grande, con contorno claro, iris grande con degradado y dos brillos blancos.
+    s: +1 si el lagrimal queda a la derecha (ojo izquierdo del dibujo), -1 si queda a la izquierda.
+    ceno: cuánto corta el párpado de arriba; inclina: cuánto baja ese corte hacia el lagrimal (enfado).
+    mejilla: cuánto sube el borde de abajo (ojos que sonríen, pícaros). almendra: 0 óvalo, 1 almendra de puntas
+    afiladas; giro: radianes que baja el lagrimal. La forma se elige según el carácter: no todos el mismo círculo.
+    Pinta directamente, sin piezas nuevas."""
+    xx, yy = C.xx, C.yy
+    g = giro * s
+    u = (xx - x) * math.cos(g) + (yy - y) * math.sin(g); w_ = -(xx - x) * math.sin(g) + (yy - y) * math.cos(g)
+    q = np.clip(1 - (u / rx) ** 2, 0, 1)
+    m = (np.abs(w_) < ry * (np.sqrt(q) * (1 - almendra) + q * almendra)) & (np.abs(u) < rx)
+    corte = y - ry + ceno * ry + (xx - x) * s * inclina * ry / rx
+    m &= yy > corte
+    if mejilla: m &= yy < y + ry - mejilla * ry * np.clip(1 - ((xx - x) / rx) ** 2, 0, 1)
+    if solo is not None: m &= solo
+    if not m.any(): return m
+    # el blanco: sombra del párpado arriba, claro abajo
+    tb = np.clip((yy - corte) / (ry * 1.2), 0, 1)
+    cb = np.array([rgb(c) for c in blanco])
+    ib = np.clip((1 - tb) * 2.2 + (BAYER[yy.astype(int) % 4, xx.astype(int) % 4] - .5) * 0.5, 0, len(blanco) - 1).astype(int)
+    C.rgb[m] = cb[ib][m]
+    # iris grande: oscuro arriba (bajo el párpado) y claro abajo, con un aro más oscuro
+    ix, iy = x + mira[0] + s * rx * 0.08, y + mira[1] + ry * 0.12
+    irx, iry = rx * 0.62, ry * 0.86
+    di = np.sqrt(((xx - ix) / irx) ** 2 + ((yy - iy) / iry) ** 2)
+    ir = m & (di <= 1)
+    v = np.clip((iy + iry - yy) / (2 * iry), 0, 1) * 0.75 + np.clip(di - 0.72, 0, 1) * 2.0
+    ci = np.array([rgb(c) for c in iris])
+    k = np.clip((v * (len(iris) - 1) + (BAYER[yy.astype(int) % 4, xx.astype(int) % 4] - .5) * 0.5).round(), 0, len(iris) - 1).astype(int)
+    C.rgb[ir] = ci[k][ir]
+    pr = C.elipse(ix, iy + iry * 0.05, irx * (0.26 if rasgado else 0.5), iry * (0.78 if rasgado else 0.52)) & m
+    C.rgb[pr] = rgb(pupila)
+    # el contorno: línea gruesa arriba (con pestaña hacia fuera), fina y partida abajo
+    borde = m & ~ndimage.binary_erosion(m)
+    arriba = m & (yy < corte + 1.9) | (borde & (yy < y))
+    arriba |= borde & (np.abs(xx - x) > rx * 0.8)
+    C.rgb[arriba & m] = rgb(linea)
+    abajo = borde & (yy >= y) & ~arriba & (np.abs(xx - x) < rx * 0.75)
+    C.rgb[abajo] = (np.array(rgb(linea)) * 0.55 + np.array(rgb(blanco[2])) * 0.45).astype(np.uint8)
+    # la sombra que echa el párpado sobre el iris, justo debajo de la línea
+    sp = m & ~arriba & (yy < corte + 3.0) & ir
+    C.rgb[sp] = (C.rgb[sp] * 0.7).astype(np.uint8)
+    # dos brillos: uno grande arriba hacia la luz y uno pequeño abajo
+    b1 = C.elipse(ix - irx * 0.38, iy - iry * 0.3, max(1.1, irx * 0.36), max(1.1, iry * 0.3)) & m & ~arriba
+    C.rgb[b1] = rgb("#ffffff")
+    b2 = C.elipse(ix + irx * 0.4, iy + iry * 0.42, max(0.6, irx * 0.16), max(0.6, iry * 0.14)) & m & ~arriba
+    C.rgb[b2] = rgb("#ffffff")
+    # pestaña: la línea de arriba se alarga un poco hacia fuera
+    xo = x - s * rx; yo = corte[int(np.clip(round(y), 0, C.h - 1)), int(np.clip(round(xo), 0, C.w - 1))]
+    C.trazo([(xo + s * 1.0, yo + 1.0), (xo - s * 0.6, yo - 0.4), (xo - s * 1.6, yo - 1.4)], linea, solo=solo)
+    return m
+
+
 def llama(C, x, y, w, h, lean=0.0):
     """Lengua de fuego: base ancha, punta que se inclina; color por altura y núcleo claro."""
     m = C.poly([(x - w, y), (x - w * 0.8, y - h * 0.35), (x - w * 0.35 + lean * 0.6, y - h * 0.7), (x + lean, y - h), (x + w * 0.45 + lean * 0.5, y - h * 0.6), (x + w * 0.9, y - h * 0.3), (x + w, y)])
@@ -194,28 +249,31 @@ def piedrecita():
     # el pie de la roca, hundido: los últimos píxeles se apagan contra la tierra
     pie = roca & (C.yy > 85)
     C.oscurece(pie & (C.yy > 87.5), 0.78); C.oscurece(pie & (C.yy > 89.5), 0.7)
-    # cuencas: la roca se hunde bajo las cejas y ahí están los ojos
-    for x0 in (48, 80):
-        C.oscurece(C.elipse(x0, 57, 9, 4.6) & roca, 0.6)
-        C.oscurece(C.elipse(x0, 57.5, 6.5, 3) & roca, 0.75)
-        ojo(C, x0, 57.5, 3.2, 1.8, ["#ffe27a", "#ffb43c", "#c8601a"], rasgado=False)
-    # cejas: dos salientes gruesos de la propia roca, fruncidos hacia el centro; arista de arriba al sol,
-    # cara de abajo en sombra y una sombra fuerte que cae sobre los ojos
+    # ---- la cara, dibujada y no retratada: ojos grandes de dibujo, cejas de roca en ceño y una boca gruñona
+    # simple. Cuencas apenas insinuadas: la roca se hunde un poco alrededor de cada ojo.
+    ojos = np.zeros_like(roca)
+    for x0, s in ((46, 1), (82, -1)):
+        C.oscurece(C.elipse(x0 + s * 0.6, 58.6, 11.6, 9.6) & roca, 0.8)
+        C.oscurece(C.elipse(x0 + s * 0.6, 59.2, 10.4, 8.4) & roca, 0.85)
+        # ojos de gruñón: anchos, con el párpado de arriba plano y caído que tapa medio iris
+        ojos |= ojo_dibujo(C, x0, 58.5, 9.6, 8.4, ["#fff2a8", "#ffd250", "#f8a030", "#de6a1e", "#a83c14", "#5e1e0c"], s,
+                           ceno=0.44, inclina=0.12, solo=roca, mira=(s * 0.8, 0.6))
+    # cejas: dos losas gruesas de la propia roca, fruncidas hacia el centro y apoyadas sobre el párpado;
+    # forma clara y gráfica: arista de arriba al sol, canto de abajo en sombra y sombra que cae sobre los ojos
     for d_ in (1, -1):
         X = lambda x: 64 + (x - 64) * d_
-        sup = [(X(32), 49.5), (X(39), 45.2), (X(48), 45.8), (X(56), 49.2), (X(62), 53.4)]
-        inf = [(X(61.5), 57.2), (X(55), 54.6), (X(46), 52.4), (X(38), 52.2), (X(32.5), 52.8)]
+        sup = [(X(30.5), 50.0), (X(34), 45.4), (X(42), 43.2), (X(52), 45.4), (X(60), 49.4), (X(64.6), 53.4)]
+        inf = [(X(63.4), 57.0), (X(57), 55.6), (X(48), 54.0), (X(40), 53.0), (X(33), 52.0)]
         ceja = C.poly(curva(sup + inf, n=6)) & roca
-        # sombra que la ceja echa hacia abajo, sobre la cuenca y el ojo (antes de pintarla, para que quede debajo)
-        caida = ndimage.shift(ceja.astype(float), (2.6, 0.8), order=0) > 0
-        caida2 = ndimage.shift(ceja.astype(float), (4.2, 1.2), order=0) > 0
-        C.oscurece(caida & ~ceja & roca, 0.42); C.oscurece(caida2 & ~caida & ~ceja & roca, 0.7)
-        nyc = np.clip((C.yy - 50.5 - (C.xx - 46) * 0.12 * d_) / 3.5, -1, 1)          # tubo inclinado: arriba luz, abajo sombra
+        caida = ndimage.shift(ceja.astype(float), (2.0, 0.8), order=0) > 0
+        caida2 = ndimage.shift(ceja.astype(float), (3.4, 1.2), order=0) > 0
+        C.oscurece(caida & ~ceja & roca, 0.55); C.oscurece(caida2 & ~caida & ~ceja & roca & ~ojos, 0.78)
+        nyc = np.clip((C.yy - 49.0 - (C.xx - 46) * 0.25 * d_) / 4.0, -1, 1)              # losa inclinada: arriba luz, abajo sombra
         Ic = C._I(np.zeros_like(nyc) - 0.25 * d_, nyc, np.sqrt(1 - nyc * nyc) + 0.15, spec=0.12)
         C.pieza(ceja, C.color(np.clip((Ic - 0.35) * 1.5 + 0.45, 0, 1), ROCA, dither=0.35))
         borde = ceja & ~ndimage.binary_erosion(ceja)
         arriba = borde & (ndimage.shift(ceja.astype(float), (1, 0), order=0) == 0) & ~(ndimage.shift(ceja.astype(float), (-1, 0), order=0) == 0)
-        arriba2 = ceja & ndimage.shift(arriba.astype(float), (1, 0), order=0).astype(bool) & (C.xx * d_ < X(50) * d_)
+        arriba2 = ceja & ndimage.shift(arriba.astype(float), (1, 0), order=0).astype(bool) & (C.xx * d_ < X(52) * d_)
         C.rgb[arriba2] = rgb(ROCA[1])
         surco = roca & ~ceja & ndimage.shift(arriba.astype(float), (-1, 0), order=0).astype(bool)
         C.oscurece(surco, 0.72)                                                 # el surco donde la ceja sale de la frente
@@ -223,32 +281,43 @@ def piedrecita():
         C.rgb[arriba & (((C.xx.astype(int) * 7) % 11) < 2)] = rgb(ROCA[2])
         abajo = borde & (ndimage.shift(ceja.astype(float), (-1, 0), order=0) == 0)
         C.rgb[abajo] = rgb(ROCA[9])                                             # canto de abajo, en sombra
-        for x, y in [(X(42), 48), (X(52), 49.5), (X(37), 50)]: C.px([(x, y)], ROCA[7])   # poros
-    # boca: grieta gruñona con las comisuras caídas; labio de roca arriba que echa sombra al hueco y labio
-    # de abajo con la arista al sol
-    hueco_pts = [(49.5, 79.2), (54, 75.2), (60, 73.2), (66, 72.8), (72, 73.6), (77.5, 76.4), (80, 79.6),
-                 (75.5, 77.6), (70, 76.2), (64, 76.4), (58, 77.2), (53, 78.6)]
-    hueco = C.poly(curva(hueco_pts, n=6))
-    lab_sup = C.poly(curva([(47, 78.6), (53, 72.4), (60, 70.2), (67, 69.6), (74, 70.8), (80, 74.4), (82.5, 79.4),
-                            (77.5, 75.4), (71, 73), (64, 72.6), (57, 73.6), (52, 76)], n=6)) & ~hueco
-    lab_inf = C.poly(curva([(50, 80.4), (55, 78.4), (60, 77.4), (66, 76.8), (72, 77.4), (79, 80.8),
-                            (74, 82), (67, 81.4), (60, 81.6), (54, 82.2)], n=6)) & ~hueco
-    for lab, n0 in ((lab_sup, -0.7), (lab_inf, -0.35)):
-        tl = np.clip((C.yy - (75.5 if lab is lab_sup else 79.3)) / 2.6, -1, 1)
-        Il = C._I(np.zeros_like(tl) - 0.2, tl + n0 * 0.3, np.sqrt(np.clip(1 - tl * tl, 0, 1)) + 0.25, spec=0.1)
-        C.pieza(lab, C.color(np.clip(Il * 0.9, 0, 1), ROCA, dither=0.3))
-    # el hueco: negro al fondo, con el labio de arriba echándole sombra y algo de luz rebotada abajo
-    C.pieza(hueco, plano_color(C, "#3a3228"))
-    C.rgb[hueco & (ndimage.shift(hueco.astype(float), (1, 0), order=0) > 0) & (ndimage.shift(hueco.astype(float), (-1, 0), order=0) > 0)] = rgb("#14100c")
-    C.rgb[hueco & (ndimage.shift(hueco.astype(float), (1, 0), order=0) == 0)] = rgb("#0c0806")
-    sup_ar = lab_sup & (ndimage.shift(lab_sup.astype(float) + hueco, (1, 0), order=0) == 0)
-    C.rgb[sup_ar & (C.xx < 72)] = rgb(ROCA[1]); C.rgb[sup_ar & (C.xx >= 72)] = rgb(ROCA[4])
-    inf_ar = lab_inf & ndimage.binary_dilation(hueco)
-    C.rgb[inf_ar & (C.xx < 70)] = rgb(ROCA[0]); C.rgb[inf_ar & (C.xx >= 70)] = rgb(ROCA[3])
-    inf_ab = lab_inf & (ndimage.shift(lab_inf.astype(float), (-1, 0), order=0) == 0)
-    C.rgb[inf_ab] = rgb(ROCA[8])
-    C.oscurece(ndimage.binary_dilation(lab_inf, iterations=1) & ~lab_inf & ~hueco & roca & (C.yy > 80), 0.72)
-    for pts in [[(80.5, 79.5), (84, 82), (85, 85)], [(49.5, 79.5), (46, 82)]]:            # la grieta sigue por las comisuras
+        C.rgb[ndimage.shift(abajo.astype(float), (-1, 0), order=0).astype(bool) & ceja & ~arriba] = rgb(ROCA[7])
+        for x, y in [(X(40), 45.6), (X(50), 46.4), (X(36), 47.4)]: C.px([(x, y)], ROCA[7])   # poros
+    for pts in [[(62.6, 51), (63.4, 47.4), (62.8, 44.6)], [(65.6, 51.4), (65, 48.6)]]:            # arrugas del ceño, de grieta
+        C.trazo(pts, ROCA[9], solo=roca); C.trazo([(x + 1, y) for x, y in pts], ROCA[2], solo=roca)
+    # boca gruñona: un hueco ancho en arco (comisuras caídas) con los dientes de piedra apretados.
+    # Sin labios: el borde es la propia roca, con la arista de abajo al sol.
+    arco = lambda x, y0: y0 + 0.0135 * (x - 64) ** 2
+    hueco = (C.yy > arco(C.xx, 70.6)) & (C.yy < arco(C.xx, 82.0)) & C.elipse(64, 76, 22.0, 30)
+    hueco = ndimage.binary_opening(hueco, iterations=1) & roca
+    C.pieza(hueco, plano_color(C, "#160e0c"))
+    C.rgb[hueco & (C.yy > arco(C.xx, 75.6)) & (C.yy < arco(C.xx, 77.6))] = rgb("#2e1a14")   # algo de luz rebotada al fondo
+    # dientes: bloques de piedra clara, cuadrados y gastados; cuatro arriba y tres abajo, apretados
+    def muela(x0, x1, ya, yb, arriba_):
+        cx = (x0 + x1) / 2
+        pts = [(x0, ya), (x1, ya), (x1 + 0.2, (ya + yb) / 2), (x1 - 0.8, yb), (x0 + 0.8, yb), (x0 - 0.2, (ya + yb) / 2)]
+        dm = C.poly(curva(pts, n=4)) & hueco
+        t = np.clip((C.yy - ya) / max(1.0, yb - ya), 0, 1)
+        Idn = np.clip(0.98 - (C.xx - x0) / (x1 - x0) * 0.28 - ((1 - t) if arriba_ else t) * 0.0 - (0.0 if arriba_ else 0.12)
+                      - (t * 0.25 if arriba_ else (1 - t) * 0.3), 0, 1)
+        C.rgb[dm] = C.color(Idn, ROCA, dither=0.25)[dm]
+        C.rgb[dm & ~np.roll(dm, 1, axis=1)] = rgb(ROCA[0])                       # canto de la izquierda, a la luz
+        C.rgb[dm & ~np.roll(dm, -1, axis=1)] = rgb(ROCA[6])                      # canto de la derecha, en sombra
+        if arriba_: C.rgb[dm & ~np.roll(dm, 1, axis=0)] = rgb(ROCA[5])            # la raíz, bajo el borde
+        C.px([(x0 + 1.2, ya + (1.6 if arriba_ else 1.0))], ROCA[0])
+    for x0, x1 in [(46.4, 53.6), (54.8, 62.6), (63.8, 71.6), (72.8, 80.4)]:
+        ya = arco((x0 + x1) / 2, 70.6) + 1.3
+        muela(x0, x1, ya, ya + 4.6, True)
+    for x0, x1 in [(50.4, 58.0), (59.2, 67.4), (68.6, 76.4)]:
+        yb = arco((x0 + x1) / 2, 82.0) - 1.3
+        muela(x0, x1, yb - 4.0, yb, False)
+    # el borde de la boca: grueso y oscuro arriba (la roca echa sombra dentro), arista clara abajo
+    C.oscurece(ndimage.binary_dilation(hueco, iterations=1) & ~hueco & roca & (C.yy < arco(C.xx, 76)), 0.5)
+    C.oscurece(ndimage.binary_dilation(hueco, iterations=2) & ~ndimage.binary_dilation(hueco) & roca & (C.yy < arco(C.xx, 76)), 0.75)
+    lab_ab = ndimage.binary_dilation(hueco, iterations=1) & ~hueco & roca & (C.yy >= arco(C.xx, 76))
+    C.rgb[lab_ab & (C.xx < 72)] = rgb(ROCA[0]); C.rgb[lab_ab & (C.xx >= 72)] = rgb(ROCA[3])
+    C.oscurece(ndimage.binary_dilation(lab_ab, iterations=2) & ~ndimage.binary_dilation(hueco) & roca & (C.yy > arco(C.xx, 83.8)), 0.8)
+    for pts in [[(85.2, 82.8), (87.4, 85.6), (87.6, 88)], [(42.8, 82.6), (40.6, 85.4)]]:  # la grieta sigue por las comisuras
         C.trazo(pts, ROCA[9], solo=roca); C.trazo([(x - 1, y) for x, y in pts], ROCA[2], solo=roca)
     # musgo arriba: mata con hebras, y una ramita
     for k in range(30):
@@ -708,46 +777,55 @@ def diablillo():
     for d in (-1, 1):                                                              # y las mejillas, por arriba
         C.tinte(cab_m & C.elipse(64 + d * 12.6, 41.0, 3.6, 2.0), "#f28a32", 0.2 if d < 0 else 0.16)
     grietas_ardientes(C, cab_m, [curva([(77.4, 29.4), (78.6, 32), (78, 34.4)], 4, cerrada=False)], ancho=1.0, alcance=2.5)   # una brasa en la sien
-    for d in (-1, 1):                                                              # ceño de hueso y ojos de brasa hundidos
-        C.oscurece(C.elipse(64 + d * 7, 38, 6.4, 4) & cab_m, 0.55)
-        C.trazo([(64 + d * 2, 34), (64 + d * 7, 32.6), (64 + d * 12.6, 34.4)], CARB[1], solo=cab_m)
-        C.trazo([(64 + d * 2, 35), (64 + d * 12.6, 35.4)], CARB[7], solo=cab_m)
-        ojo(C, 64 + d * 7, 38.4, 3.6, 2.4, ["#fffbe0", "#ffe27a", "#ffb43c", "#cc3a1a"], pupila="#3a0806", rasgado=True)
-    C.trazo([(62, 42), (64, 43.4), (66, 42)], CARB[1], solo=cab_m)
-    C.px([(62.4, 43.6), (65.6, 43.6)], "#1a0e10")
+    # ojos de dibujo, pero de dibujo malo: almendras afiladas que bajan hacia el centro, iris de brasa con la
+    # pupila en rendija y el párpado de arriba cortado en diagonal, como un ceño. El fuego de dentro los alumbra.
+    for d in (-1, 1):
+        x0 = 64 + d * 7.4
+        C.oscurece(C.elipse(x0, 38.6, 7.6, 5.4) & cab_m, 0.72)                     # la cuenca, apenas
+        C.tinte(C.elipse(x0, 39.4, 8.4, 6.0) & cab_m, "#e0501a", 0.22)              # el resplandor de la brasa en la piel
+        ojo_dibujo(C, x0, 38.6, 6.4, 4.8, ["#fff6a8", "#ffd848", "#ffa22e", "#f2641c", "#c03214", "#6e1408"], -d,
+                   ceno=0.2, inclina=0.55, almendra=0.7, giro=0.22, rasgado=True, pupila="#2a0604",
+                   blanco=("#fff8d0", "#ffdc90", "#e89a52"), linea="#120a10", mira=(-d * 0.6, 0.3), solo=cab_m)
+        # el ceño: una cuña gruesa de hueso que baja hacia la nariz, con la luz del fuego en el canto de arriba
+        ce = C.poly(curva([(64 + d * 1.6, 36.0), (64 + d * 6, 32.4), (64 + d * 11.6, 31.2), (64 + d * 14.4, 32.6),
+                           (64 + d * 11, 33.6), (64 + d * 6.4, 35.0), (64 + d * 2.6, 38.2)], 4)) & cab_m
+        C.rgb[ce] = rgb(CARB[7])
+        C.rgb[_borde_hacia(ce, 0, -1, 1)] = rgb(CARB[1]); C.tinte(_borde_hacia(ce, 0, -1, 1), "#ff9a3a", 0.35)
+    C.px([(62.6, 43.2), (65.4, 43.2)], "#1a0e10")                                       # las narices, dos agujeros
 
-    # sonrisa de oreja a oreja: boca hundida con brasa dentro, encías, dientes desiguales con colmillos y labio de abajo con grosor
+    # sonrisa de oreja a oreja, de dibujo: un hueco con la brasa dentro y pocos dientes grandes; colmillos largos
+    # arriba en las esquinas y dos colmillitos abajo
     bo = C.poly(curva([(49, 44.6), (56.5, 47.8), (64, 48.4), (71.5, 47.8), (79, 44.6), (76, 52.2), (64, 56.4), (52, 52.2)], 8))
-    fondo = np.clip(0.1 + 0.9 * np.clip((C.yy - 49) / 6.5, 0, 1) * np.clip(1 - np.abs(C.xx - 64) / 12, 0, 1), 0, 1)
+    fondo = np.clip(0.1 + 0.9 * np.clip((C.yy - 48.5) / 6.5, 0, 1) * np.clip(1 - np.abs(C.xx - 64) / 12, 0, 1), 0, 1)
     pal_b = ["#120306", "#260708", "#440c0c", "#741a10", "#b0361a", "#ee6c1e"]
     C.pieza(bo, np.array([rgb(c) for c in pal_b])[np.clip((fondo * 5.99 + (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] - .5) * 0.5).astype(int), 0, 5)].astype(np.uint8))
-    sup = lambda x: 48.4 - ((x - 64) / 15) ** 2 * 3.8                                  # línea del labio de arriba
-    inf = lambda x: 56.4 - ((x - 64) / 13.5) ** 2 * 4.4                                # línea del labio de abajo
-    encia = bo & (C.yy < np.vectorize(sup)(C.xx) + 1.8)
-    C.pieza(encia, C.color(np.clip(0.62 - (C.yy - 45) * 0.06, 0, 1), tonos(["#d86a58", "#9a3430", "#62181a", "#30080a"], 6), dither=0.3))
-    encia_b = bo & (C.yy > np.vectorize(inf)(C.xx) - 1.6)
-    C.pieza(encia_b, C.color(np.clip(0.7 - (C.yy - 51) * 0.05, 0, 1), tonos(["#e87a5a", "#a83a2a", "#6a1a1a", "#30080a"], 6), dither=0.3))
-    def diente(x, y0, w, h, colm, abajo, mellado=False):
+    sup = lambda x: 48.4 - ((x - 64) / 15) ** 2 * 3.8                                  # borde de arriba de la boca
+    inf = lambda x: 56.4 - ((x - 64) / 13.5) ** 2 * 4.4                                # borde de abajo
+    def diente(x, y0, w, h, abajo, lean=0.0, zona=None):
         s_ = -1 if abajo else 1
-        punta = (x + (0.5 if colm else 0.1), y0 + s_ * (h * 0.7 if mellado else h))
-        pts = [(x - w / 2, y0 - s_ * 0.8), (x + w / 2, y0 - s_ * 0.8), (x + w * 0.46, y0 + s_ * h * 0.45), punta,
-               (x - w * 0.42, y0 + s_ * h * (0.7 if mellado else 0.6))]
-        dd = C.poly(curva(pts, 4)) & bo
-        raiz_ = np.clip((s_ * (y0 - C.yy) + 1.4) / 2, 0, 1)                             # junto a la encía, en sombra
-        Id = np.clip(1.05 - (C.xx - x + w * 0.3) / w * 0.32 - raiz_ * 0.4 - (0.1 if abajo else 0), 0, 1)
-        C.pieza(dd, C.color(Id, DIENTE, dither=0.2))
-        if not abajo: C.px([(x - w * 0.2, y0 + h * 0.4)], DIENTE[0])
-    for x, w, h, colm, mel in [(52.8, 2.2, 2.6, False, False), (55.8, 2.8, 5.4, True, False), (59, 2.6, 3.4, False, False), (62, 2.6, 3.8, False, True),
-                               (65, 2.8, 3.6, False, False), (68.2, 2.4, 3.0, False, False), (71.6, 3.0, 5.8, True, False), (75, 2.2, 2.6, False, True)]:
-        diente(x, sup(x) + 1.2, w, h, colm, False, mel)
-    for x, w, h, colm in [(56, 2.4, 2.4, False), (59.6, 2.6, 2.0, False), (66.6, 2.6, 2.6, False), (70.4, 2.6, 3.4, True)]:
-        diente(x, inf(x) - 1.0, w, h, colm, True)
+        pts = [(x - w / 2, y0 - s_ * 1.2), (x + w / 2, y0 - s_ * 1.2), (x + w * 0.42 + lean * 0.4, y0 + s_ * h * 0.55),
+               (x + lean, y0 + s_ * h), (x - w * 0.42 + lean * 0.4, y0 + s_ * h * 0.55)]
+        if zona is not None:                                                           # colmillo: cuña curva que acaba en punta
+            pts = [(x - w / 2, y0 - 1.2), (x + w / 2, y0 - 1.2), (x + w * 0.44 + lean * 0.2, y0 + h * 0.35), (x + w * 0.26 + lean * 0.6, y0 + h * 0.7),
+                   (x + lean, y0 + h), (x - w * 0.2 + lean * 0.7, y0 + h * 0.72), (x - w * 0.42 + lean * 0.3, y0 + h * 0.38)]
+        dd = C.poly(curva(pts, 4) if zona is None else pts) & (bo if zona is None else zona)
+        Id = np.clip(1.0 - (C.xx - x + w * 0.3) / w * 0.4 - np.clip(s_ * (y0 - C.yy) + 1.6, 0, 2) * 0.12 - (0.12 if abajo else 0), 0, 1)
+        C.rgb[dd] = C.color(Id, DIENTE, dither=0.15)[dd]
+        C.rgb[dd & ~np.roll(dd, -1, axis=1) & (C.xx > x - 0.5) & np.roll(dd, 1, axis=1)] = rgb(DIENTE[-2])   # canto en sombra: el diente se lee solo
+        C.px([(x - w * 0.22, y0 + s_ * h * 0.25)], DIENTE[0])                          # brillo
+        return dd
+    for x, w, h in [(60.8, 4.4, 2.8), (67.0, 4.4, 2.6)]:                                 # dos dientes delante, cortos
+        diente(x, sup(x) + 1.0, w, h, False)
+    for x, w, h, lean in [(57.8, 3.4, 3.8, 0.4), (70.4, 3.4, 4.2, -0.4)]:                # colmillitos de abajo
+        diente(x, inf(x) - 0.8, w, h, True, lean)
     C.trazo(curva([(49.6, 44.2), (56.5, 47.2), (64, 47.7), (71.5, 47.2), (78.4, 44.2)], 4, cerrada=False), CARB[1], solo=cab_m & ~bo)   # labio de arriba
     lab = C.poly(curva([(52, 52.4), (58, 54.8), (64, 55.8), (70, 54.8), (76, 52.4), (74.6, 56.0), (69.6, 59.6), (64, 60.6), (58.4, 59.6), (53.4, 56.0)], 6)) & ~bo
     C.pieza(lab, C.color(np.clip(C.I_borde(lab, R=2.0, spec=0.35) * 0.45 + 0.42 - np.clip((C.yy - 57.5) * 0.12, 0, 0.3), 0, 1), CARB))
-    C.rgb[_borde_hacia(lab, 0, 1, 1)] = rgb(CARB[8])                                       # el canto de abajo del labio
-    C.trazo(curva([(57, 56.4), (64, 57.6), (71, 56.4)], 4, cerrada=False), CARB[1], solo=lab)
-    C.tinte(lab & (C.yy < 57.6), "#f2701f", 0.2)                                          # la brasa de la boca alumbra el labio
+    C.rgb[_borde_hacia(lab, 0, 1, 1)] = rgb(CARB[8])                                       # el canto de abajo de la barbilla
+    C.tinte(lab & (C.yy < 57.6), "#f2701f", 0.2)                                          # la brasa de la boca alumbra la barbilla
+    for x, w, h, lean in [(54.2, 4.6, 9.6, 1.0), (73.8, 4.6, 10.0, -1.0)]:                 # colmillos largos: asoman por encima de la barbilla
+        cm_ = diente(x, sup(x) + 1.0, w, h, False, lean, zona=bo | lab)
+        C.oscurece(ndimage.shift(cm_.astype(float), (1, 1), order=0).astype(bool) & lab & ~cm_, 0.6)
     C.oscurece(C.elipse(64, 61.6, 7, 1.4) & ~lab & (C.dueno >= 0), 0.7)                   # sombra del labio sobre la barbilla
 
     # ---- la chimenea: ladrillos viejos de largo y alto desiguales, juntas de mortero hundidas, esquinas comidas

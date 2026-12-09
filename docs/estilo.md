@@ -8,9 +8,9 @@ La escena es de 320×288 y los villanos miden unos 128 px (el doble de la rejill
 2. **Piezas integradas, no capas.** La tinta (`#17121f`) solo rodea la silueta completa. Donde una pieza tapa a otra, la de atrás recibe sombra de contacto (abajo a la derecha) y la de delante un perfil en su tono más oscuro. Patas, brazos y cuellos nacen tapados por el cuerpo; un brazo o una pierna es una sola pieza, sin juntas de muñeco. Lo que sale de dentro (paja, pelo, humo) se pinta **antes** que lo que lo contiene, para que asome por la abertura.
 3. **Volumen por forma real.** Cilindros para tubos, patas y palos; esferas para remaches, ojos y rodillas; masas redondeadas que se solapan para músculos, mejillas y mandíbula, insinuadas sobre el volumen del conjunto para que no parezcan globos. **Contornos curvos** (spline `curva`), nunca polígonos de lados rectos con sombreado plano, salvo en objetos que de verdad son rectos, y aun así con bordes gastados.
 4. **Lo que se agarra, se agarra.** Primero la palma, luego el objeto por delante y los dedos cerrados por encima, con nudillos.
-5. **Ojos que se leen.** Cuenca en sombra, globo o lente, iris con degradado y pupila, un brillo y párpados con grosor.
+5. **Caras de dibujo, no de retrato.** Ojos grandes y expresivos, de anime o dibujo animado: contorno claro (más grueso arriba), iris grande con degradado, uno o dos brillos blancos grandes y el párpado de arriba cortando el ojo para darle gesto. **La forma del ojo se elige según el carácter del villano** (redondo, almendrado, rasgado, entornado, con pupila en rendija, sin pupila…): un gruñón lleva el párpado plano y caído bajo el ceño; un malo, almendras afiladas que bajan hacia el centro y pupila en rendija. Grandes, sí, pero cada villano distinto: nunca el mismo círculo repetido. Cejas, boca y dientes, también grandes y simplificados: pocas piezas que se lean de lejos. Nada de rasgos humanos realistas (ojos pequeños, arrugas, labios, narices o dentaduras detalladas) y tampoco el «ojito» de punto sin vida de las primeras versiones.
 6. **Texturas propias de cada material.** Pelaje y pelo en mechones con luz y sombra; metal con brillo especular y luz rebotada; roca porosa con aristas claras; cuero con costuras; madera con veta y nudos; tela que cuelga con pliegues; fuego en lenguas curvas con el núcleo caliente abajo y que ilumina lo que tiene cerca.
-7. **Siempre la misma luz.** Arriba a la izquierda, rampas de 6 a 10 tonos con cambio de matiz y un tramado suave. Nada de estilo cartoon: proporciones creíbles, sin ojitos ni naricitas.
+7. **Siempre la misma luz.** Arriba a la izquierda, rampas de 6 a 10 tonos con cambio de matiz y un tramado suave. Cuerpos, materiales y volumen siguen con este trabajo aunque la cara sea de dibujo (regla 5).
 
 **Variantes de familia:** el mismo dibujo con otro material conserva su forma y su material base; cambia el matiz de sombras y reflejos y se le añaden encima los detalles del nuevo material (escarcha, cristales, baba, grietas de brasa). Nunca se recolorea el sprite entero.
 
@@ -23,7 +23,8 @@ Se responde mirando la imagen ampliada, sin leer el código. Cada «no» es un f
 - [ ] ¿No hay bordes rectos que deberían ser curvos o gastados? (llamas, telas, cabezas, rocas, ladrillos, losas)
 - [ ] ¿Brazos, patas y cuellos nacen del cuerpo, tapados por él, con sombra de contacto?
 - [ ] ¿Lo que se sujeta está agarrado de verdad?
-- [ ] ¿Los ojos se leen como ojos?
+- [ ] ¿La cara es de dibujo? (ojos grandes con contorno claro, iris grande y brillos blancos; cejas, boca y dientes grandes y simples; nada de ojos pequeños, labios, arrugas ni dentadura humana)
+- [ ] ¿La forma de los ojos cuenta el carácter del villano y no es el mismo ojo redondo de otro?
 - [ ] ¿Cada material tiene su textura y la luz viene siempre de arriba a la izquierda?
 - [ ] ¿Se lee el material y la postura que piden su solución? (sus pistas visuales siguen ahí)
 - [ ] ¿Es reconocible como el mismo villano que antes? (no se cambia el diseño sin que lo pida Sergio)
@@ -37,6 +38,8 @@ Se responde mirando la imagen ampliada, sin leer el código. Cada «no» es un f
 - Cuerpos y mangas con polígonos rectos (Señora de la Niebla).
 - Patas, cabeza y remaches superpuestos; boca del cañón como un círculo de Paint; ojos que no se entienden (primera versión del cañón y la tortuga).
 - Cinturón que era un palo; boca, orejas, manos y pies con menos detalle que el ojo (primera versión del cíclope).
+- Caras «Uncanny Valley»: ojos muy pequeñitos y facciones demasiado humanas (Piedrecita con labios de piedra, diablillo con dentadura humana). Sergio: «Hazle las caras más tirando al anime, no tanto al humano, hazle los ojos más grandes, facciones más grandes de las caras, más dibujo.»
+- Los mismos ojos redondos para todos. Sergio: «el diablillo tendrá ojos de dibujo, pero de dibujo malo, ¿sabes? Que se note. No pongas siempre los mismos ojos circulares para todo.»
 - El sombrero del mago de espaldas no lleva la hebilla a la vista: la hebilla va delante.
 - Recolorear una variante entera (cañón violeta, cañón verde) queda feo.
 
@@ -47,4 +50,4 @@ Todo está en `src/arte/` y en la cabecera de `src/personajes/hd/villanos_hd.py`
 - `Comp` (en `hd2.py`): lienzo por piezas. `pieza(máscara, color, perfil)` pinta encima de lo anterior; `final()` añade sombras de contacto, perfiles interiores y la tinta de la silueta.
 - Máscaras: `elipse`, `poly`, `capsula`; `curva(puntos)` convierte unos pocos puntos de control en un contorno suave.
 - Sombreado: `I_esfera`, `I_cil`, `I_cil_h`, `I_cil_v`, `I_borde`, `union_I` (masas que se solapan), `tela` (pliegues), y `color(I, rampa)` con tramado.
-- Detalles: `mechon`, `dedos`, `ojo`, `lengua` (fuego), `grietas_ardientes`, `hoja`.
+- Detalles: `mechon`, `dedos`, `ojo_dibujo` (ojo de dibujo: `ceno` y `inclina` para el párpado, `almendra` y `giro` para la forma, `rasgado` para la pupila en rendija, `mejilla` para ojos que sonríen), `ojo` (el antiguo, solo para lentes y ojos que no son caras), `lengua` (fuego), `grietas_ardientes`, `hoja`.
