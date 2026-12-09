@@ -1,5 +1,6 @@
 # El haz del tiempo de la rueda: un aro de luz sobre el borde exterior que se CONSUME (Sergio, 9-dic: «un círculo que,
-# en vez de irse haciendo, va marcha atrás»). Villano 26 (los tres anillos), con «Alto» y «Arena» elegidos.
+# en vez de irse haciendo, va marcha atrás»), y desde el 9-dic en el sentido de las agujas del reloj («al revés, de
+# derecha a izquierda»). Villano 26 (los tres anillos), con «Alto» y «Arena» elegidos.
 # Uso: herramientas/py pruebas/haz.py
 #   -> build/revision/haz_cuenta.png (lleno · 2/3 · 1/3 · casi agotado), haz_tira.png y haz_tira.gif (12 fotogramas cada
 #      50 ms en el último tercio), haz_quieto.png (con prefers-reduced-motion) y haz_tutorial.png (la rueda reducida).
@@ -24,6 +25,9 @@ TOCA = """([a, x]) => { const t = document.querySelector(`#wheel [data-${a}="${x
 ARCO = """() => { const p = document.getElementById('beamArc'); if (!p) return null; const d = p.getAttribute('d') || '';
   if (/Z$/.test(d) || /A[^A]*A/.test(d)) return 1; const n = (d.match(/-?[\\d.]+/g) || []).map(Number); if (n.length < 4) return 0;
   const x = n[n.length - 2], y = n[n.length - 1]; let a = Math.atan2(x, -y); if (a < 0) a += 2 * Math.PI; return a / (2 * Math.PI); }"""
+# dónde se ve la punta que se consume, en la pantalla (el aro va reflejado en espejo si window.__haz().horario)
+PUNTA = """() => { const p = document.getElementById('beamArc'), d = p.getAttribute('d') || ''; const n = (d.match(/-?[\\d.]+/g) || []).map(Number);
+  if (n.length < 4) return null; const s = window.__haz().horario ? -1 : 1; return [s * n[n.length - 2], n[n.length - 1]]; }"""
 MEDIA = """() => { const r = window.__haz().r, n = document.getElementById('beamArc').getAttribute('d').match(/-?[\\d.]+/g).map(Number);
   let s = 0; for (let k = 0; k < n.length; k += 2) s += Math.hypot(n[k], n[k+1]) - r; return s / (n.length / 2); }"""
 ESTADO = """() => ({q: window.__haz().q, color: document.getElementById('beamArc').getAttribute('stroke'),
@@ -82,6 +86,19 @@ async def main():
             cuenta.append(await foto())
             print(f"  {nombre}: queda {await pg.evaluate('window.__haz().q'):.3f}, arco dibujado {await pg.evaluate(ARCO):.3f}")
         junta(cuenta, "haz_cuenta.png")
+        # sentido (Sergio, 9-dic: «al revés, de derecha a izquierda»): la punta que se consume va en el sentido de las
+        # agujas del reloj: a 3/4 está a la derecha y, cruzando por abajo, va de derecha a izquierda
+        await pg.click("#cancelBtn"); await pg.click("#goBtn"); await pg.clock.run_for(20)
+        await pg.evaluate(TOCA, ["dir", "Alto"]); await pg.evaluate(TOCA, ["el", "Arena"])
+        puntas = {}
+        for q in (0.9, 0.75, 0.55, 0.45, 0.25, 0.1):
+            await pg.clock.run_for(int((1 - q) * DUR)); puntas[q] = await pg.evaluate(PUNTA)
+            await pg.click("#cancelBtn"); await pg.click("#goBtn"); await pg.clock.run_for(20)
+            await pg.evaluate(TOCA, ["dir", "Alto"]); await pg.evaluate(TOCA, ["el", "Arena"])
+        print("  punta (x, y) según lo que queda:", {q: [round(c) for c in p] for q, p in puntas.items()})
+        comprueba(puntas[0.75][0] > 0 and puntas[0.25][0] < 0, "la punta baja por la derecha y sube por la izquierda (sentido de las agujas)")
+        comprueba(puntas[0.55][0] > puntas[0.45][0] and puntas[0.55][1] > 0, "por abajo, la punta va de derecha a izquierda")
+        comprueba(puntas[0.9][1] < 0 and puntas[0.9][0] > 0 and puntas[0.1][0] < 0, "arriba: empieza a gastarse por la derecha y lo último que queda está a la izquierda")
         # el arco nunca crece y sigue al tiempo, a lo largo de todo el recorrido (de nuevo, abriendo otra vez)
         await pg.click("#cancelBtn"); await pg.click("#goBtn"); await pg.clock.run_for(20)
         await pg.evaluate(TOCA, ["dir", "Alto"]); await pg.evaluate(TOCA, ["el", "Arena"])

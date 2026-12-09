@@ -18,7 +18,7 @@ async def main():
             await pg.wait_for_timeout(100)
             for _ in range(45):
                 await pg.wait_for_timeout(200)
-                m = await pg.inner_text("#msg")
+                m = await pg.evaluate("document.getElementById('msg').textContent")
                 if "puntos" in m or "Te ha" in m or "esquivas" in m: break
             ok = "puntos" in m
             print(("OK " if ok else "MAL"), d, "|", m[:70])

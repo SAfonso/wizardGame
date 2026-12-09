@@ -1,5 +1,5 @@
 import rutas
-import asyncio
+import asyncio, io
 from playwright.async_api import async_playwright
 from PIL import Image
 async def main():
@@ -10,9 +10,8 @@ async def main():
         for i in range(12, 55):
             await pg.evaluate("i => { const o = document.getElementById('devSel'); o.value = i; document.getElementById('devGo').click(); }", i)
             await pg.wait_for_timeout(120)
-            await pg.locator("#cv").screenshot(path="/tmp/e.png")
-            ims.append(Image.open("/tmp/e.png").convert("RGB").resize((320, 288)))
-        cols = 9; o = Image.new("RGB", (cols * 324, ((len(ims) + cols - 1) // cols) * 292))
-        for k, im in enumerate(ims): o.paste(im, ((k % cols) * 324, (k // cols) * 292))
+            ims.append(Image.open(io.BytesIO(await pg.locator("#screen").screenshot())).convert("RGB").resize((160, 320), Image.LANCZOS))
+        cols = 11; o = Image.new("RGB", (cols * 164, ((len(ims) + cols - 1) // cols) * 324))
+        for k, im in enumerate(ims): o.paste(im, ((k % cols) * 164, (k // cols) * 324))
         rutas.REVISION.mkdir(parents=True, exist_ok=True); o.save(rutas.REVISION / "escenas.png"); await b.close()
 asyncio.run(main())

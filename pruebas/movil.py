@@ -1,10 +1,13 @@
-# El juego en el móvil (vertical): portada, tutorial (hada hablando, rueda abierta) y villanos con su frase en 360×640,
-# 390×844, 430×932 y una tableta (768×1024). En cada tamaño comprueba:
-#  - que no hay scroll vertical ni en la portada ni en el juego (ni la página ni la columna);
-#  - que la escena, el hada, la frase del villano y el botón principal están dentro de la pantalla;
+# El juego en el móvil (vertical) a pantalla completa: portada, tutorial (hada hablando, rueda abierta) y villanos con su
+# bocadillo en 360×640, 390×844, 430×932 y una tableta (768×1024). En cada tamaño comprueba:
+#  - que no hay scroll ni en la portada ni en el juego (ni la página ni la columna);
+#  - que la escena ocupa TODA la pantalla de juego (la columna entera, de arriba abajo) y que la barra, el hada, los
+#    bocadillos y el botón grande están DENTRO de la escena (Sergio, 9-dic: «debería estar todo en la pantalla de juego»);
+#  - que el bocadillo del villano no le tapa la cara (como mucho pisa un poco lo alto de la cabeza) ni se mete bajo la barra;
+#  - que tocar en cualquier parte de la pantalla (no solo en el bocadillo) cierra el bocadillo del hada y que, al
+#    cerrarse, el villano queda a la vista (nada encima de él);
 #  - que la rueda abierta (con el hada del haz en el tutorial y con los tres anillos en el juego) cabe entera;
-#  - botones de al menos 44 px de alto y textos de al menos 14 px (salvo el enlace discreto de desarrollador);
-#  - que la escena ocupa el ancho (o casi) cuando cabe.
+#  - botones de al menos 44 px de alto y textos de al menos 14 px (salvo el enlace discreto de desarrollador).
 # Además, con imágenes lentas (cada imagen tarda 1,5–2,5 s en llegar), que la pantalla de carga tapa todo, que no se
 # puede empezar hasta tenerlas, y que el tutorial arranca con el mago SIN bastón y el fondo dibujado (la plaza), nunca
 # el de reserva por código. Saca la tira en build/revision/movil.png. Sin errores de consola.
@@ -44,20 +47,54 @@ PEQUENOS = """() => { const mal = [];
     if ((e.tagName === 'BUTTON' || e.getAttribute('role') === 'button') && e.getBoundingClientRect().height < 44 - 0.5)
       mal.push('botón ' + (e.id || e.className) + ' ' + Math.round(e.getBoundingClientRect().height) + 'px');
   } return [...new Set(mal)]; }"""
-ANCHO_ESCENA = "() => document.getElementById('screen').getBoundingClientRect().width / document.getElementById('caseEl').clientWidth"
+# la escena cubre la pantalla de juego entera, y el lienzo cubre la escena
+ESCENA = """() => { const c = document.getElementById('caseEl').getBoundingClientRect(), s = document.getElementById('screen').getBoundingClientRect(),
+  v = document.getElementById('cv').getBoundingClientRect();
+  return {cubre: Math.abs(s.top) <= 1 && Math.abs(s.bottom - innerHeight) <= 1 && Math.abs(s.left - c.left) <= 1 && Math.abs(s.right - c.right) <= 1,
+          // el lienzo llega abajo y a los lados; si el móvil es más alargado, por arriba sigue el color del cielo del fondo
+          lienzo: v.bottom >= s.bottom - 1 && Math.abs(v.width - s.width) <= 1 && (v.top <= s.top + 1 || getComputedStyle(document.getElementById('screen')).getPropertyValue('--cielo').trim() !== ''),
+          ancho: c.width / innerWidth}; }"""
+# los elementos van dentro de la escena (rectángulo de #screen)
+EN_ESCENA = """ids => { const s = document.getElementById('screen').getBoundingClientRect();
+  return ids.map(id => { const r = document.getElementById(id).getBoundingClientRect(); if (!r.width) return id + ': no se ve';
+    return r.top >= s.top - 1 && r.bottom <= s.bottom + 1 && r.left >= s.left - 1 && r.right <= s.right + 1 ? null : id + ': fuera de la escena'; }).filter(Boolean); }"""
+# el bocadillo del villano: bajo la barra, y sin taparle la cara (pisa como mucho el 12 % de arriba de su caja)
+BOCA = """() => { const b = document.getElementById('vBoca').getBoundingClientRect(), c = window.__cajaV(), barra = document.getElementById('barra').getBoundingClientRect();
+  if (!c || !b.width) return 'no se ve';
+  if (b.top < barra.bottom - 1) return 'se mete bajo la barra';
+  const x = Math.min(b.right, c.right) - Math.max(b.left, c.left), y = Math.min(b.bottom, c.bottom) - Math.max(b.top, c.top);
+  if (x > 4 && y > Math.max(4, (c.bottom - c.top) * 0.12)) return `tapa al villano ${Math.round(y)} px`;
+  return null; }"""
+# en el centro del villano no hay nada encima (se ve el lienzo)
+VILLANO_VISTO = """() => { const c = window.__cajaV(); if (!c) return false; const e = document.elementFromPoint((c.left + c.right) / 2, c.top + (c.bottom - c.top) * 0.45);
+  return !!e && e.id === 'cv'; }"""
 
 async def foto(pg):
     return Image.open(io.BytesIO(await pg.screenshot())).convert("RGB")
 
-async def revisa(pg, cuando, ids, w, h, ancho_min=None):
+async def revisa(pg, cuando, ids, w, h, escena=None, boca=False):
     comprueba(await pg.evaluate(SIN_SCROLL), f"{w}×{h} {cuando}: sin scroll")
     fuera = await pg.evaluate(DENTRO, ids)
     comprueba(not fuera, f"{w}×{h} {cuando}: se ven {', '.join(ids)}" + (f" ({'; '.join(fuera)})" if fuera else ""))
     peq = await pg.evaluate(PEQUENOS)
     comprueba(not peq, f"{w}×{h} {cuando}: botones ≥ 44 px y textos ≥ 14 px" + (f" ({'; '.join(peq[:6])})" if peq else ""))
-    if ancho_min:
-        a = await pg.evaluate(ANCHO_ESCENA)
-        comprueba(a >= ancho_min, f"{w}×{h} {cuando}: la escena ocupa el {a:.0%} del ancho (≥ {ancho_min:.0%})")
+    if escena:
+        e = await pg.evaluate(ESCENA)
+        comprueba(e["cubre"] and e["lienzo"], f"{w}×{h} {cuando}: la escena ocupa toda la pantalla de juego ({e})")
+        comprueba(e["ancho"] >= (0.99 if w < 700 else 0.7), f"{w}×{h} {cuando}: la pantalla de juego ocupa el {e['ancho']:.0%} del ancho")
+        f2 = await pg.evaluate(EN_ESCENA, escena)
+        comprueba(not f2, f"{w}×{h} {cuando}: {', '.join(escena)} dentro de la escena" + (f" ({'; '.join(f2)})" if f2 else ""))
+    if boca:
+        m = await pg.evaluate(BOCA)
+        comprueba(m is None, f"{w}×{h} {cuando}: el bocadillo del villano no le tapa la cara" + (f" ({m})" if m else ""))
+
+async def toca_fuera(pg, w, h, que, x=None, y=None):
+    """toca en cualquier parte de la pantalla (no en el bocadillo del hada) y comprueba que el hada calla"""
+    await pg.wait_for_timeout(320)
+    antes = await pg.evaluate("window.__estado().hada")
+    await pg.mouse.click(x if x is not None else w * 0.8, y if y is not None else h * 0.62)
+    cerrado = await espera(pg, f"window.__estado().hada !== {json.dumps(antes)}", seg=3, que=f"{w}×{h} tocar fuera cierra el hada ({que})")
+    comprueba(cerrado, f"{w}×{h}: tocar en cualquier parte cierra el bocadillo del hada ({que})")
 
 async def toca_hada(pg, id="hada"):
     await pg.wait_for_timeout(320); await pg.click("#" + id)
@@ -83,19 +120,22 @@ async def un_tamano(b, w, h, dpr, P):
     await pg.click("#tutBtn")
     await hada_dice(pg, "hola", P); await pg.wait_for_timeout(300)
     d = await pg.evaluate("window.__dib()")
-    comprueba(d["mago"] == "MAGO_SIN_BASTON" and d["fondo"] == "F0", f"{w}×{h}: el tutorial empieza en la plaza con el mago sin bastón ({d['mago']}, {d['fondo']})")
-    await revisa(pg, "tutorial (hola)", ["screen", "hada"], w, h, ancho_min=0.94)
+    comprueba(d["mago"] == "MAGO_SIN_BASTON" and d["fondo"] in ("F0", "V0"), f"{w}×{h}: el tutorial empieza en la plaza con el mago sin bastón ({d['mago']}, {d['fondo']})")
+    await revisa(pg, "tutorial (hola)", ["screen", "hada"], w, h, escena=["barra", "hada"])
     fotos.append(("tutorial: hola", await foto(pg)))
-    await toca_hada(pg)
+    await toca_fuera(pg, w, h, "hola, tocando el suelo")
     await espera(pg, "document.getElementById('cogerBtn').classList.contains('on')", que="aparece Coger")
-    await revisa(pg, "tutorial (Coger)", ["screen", "hada", "cogerBtn"], w, h)
+    await revisa(pg, "tutorial (Coger)", ["screen", "hada", "cogerBtn"], w, h, escena=["hada", "cogerBtn"])
     await pg.click("#cogerBtn", force=True)
     await hada_dice(pg, "baston_cogido", P); await toca_hada(pg)
     await hada_dice(pg, "rueda", P); await toca_hada(pg)
     await hada_dice(pg, "lee", P); await pg.wait_for_timeout(400)
-    await revisa(pg, "tutorial (lee: hada + monstruo + botón)", ["screen", "hada", "vName", "vSay", "goBtn"], w, h, ancho_min=0.75)
+    await revisa(pg, "tutorial (lee: hada + monstruo + botón)", ["screen", "hada", "vName", "vSay", "goBtn"], w, h,
+                 escena=["hada", "vBoca", "goBtn", "barra"], boca=True)
     fotos.append(("tutorial: lee", await foto(pg)))
-    await toca_hada(pg)
+    c = await pg.evaluate("window.__cajaV()")
+    await toca_fuera(pg, w, h, "lee, tocando al monstruo", (c["left"] + c["right"]) / 2, c["top"] + (c["bottom"] - c["top"]) * 0.6)
+    comprueba(await pg.evaluate(VILLANO_VISTO), f"{w}×{h}: al cerrar el hada, el monstruo queda a la vista")
     await espera(pg, "!document.getElementById('goBtn').disabled", que="el botón se activa")
     await pg.click("#goBtn")
     await espera(pg, "document.getElementById('wheelHada').classList.contains('on')", que="el hada explica el haz")
@@ -109,13 +149,28 @@ async def un_tamano(b, w, h, dpr, P):
     await pg.click("#jugarBtn")
     await espera(pg, "window.__estado().hada !== null", que="consejo del villano 1")
     await pg.wait_for_timeout(400)
-    await revisa(pg, "villano 1 con el consejo del hada", ["screen", "hada", "vName", "vSay", "goBtn"], w, h, ancho_min=0.75)
+    await revisa(pg, "villano 1 con el consejo del hada", ["screen", "hada", "vName", "vSay", "goBtn"], w, h,
+                 escena=["hada", "vBoca", "goBtn", "barra"], boca=True)
     fotos.append(("villano 1 + hada", await foto(pg)))
-    await toca_hada(pg); await pg.wait_for_timeout(300)
+    await toca_fuera(pg, w, h, "consejo, tocando el botón de abajo", w / 2, h - 40); await pg.wait_for_timeout(300)
+    comprueba(await pg.evaluate("!document.getElementById('wheelBox').classList.contains('on')"), f"{w}×{h}: el toque que cierra el hada no abre la rueda")
+    comprueba(await pg.evaluate(VILLANO_VISTO), f"{w}×{h}: al cerrar el consejo, el villano 1 queda a la vista")
+    fotos.append(("villano 1 despejado", await foto(pg)))
     V = await pg.evaluate("window.__villanos.map(v => v.id)")
     await pg.evaluate(f"window.__ve({V.index('B_GIGANTE')})"); await pg.wait_for_timeout(400)
-    await revisa(pg, "villano con la frase más larga", ["screen", "vName", "vLook", "vSay", "goBtn"], w, h, ancho_min=0.9 if h >= 800 else 0.7)
-    fotos.append(("frase larga", await foto(pg)))
+    for vid in ("B_GIGANTE", "J01", "V_SAPO_GEL", "T08"):        # el más grande, la más alta, la frase más larga y uno que vuela
+        await pg.evaluate(f"window.__ve({V.index(vid)})"); await pg.wait_for_timeout(400)
+        if await pg.evaluate("window.__estado().hada") is not None: await toca_fuera(pg, w, h, f"consejo con {vid}")   # el 8 trae el de las alturas
+        await revisa(pg, f"villano {vid}", ["screen", "vName", "vSay", "goBtn"], w, h, escena=["vBoca", "goBtn", "barra"], boca=True)
+        comprueba(await pg.evaluate(VILLANO_VISTO), f"{w}×{h}: {vid} a la vista")
+        if vid == "B_GIGANTE": fotos.append(("villano grande", await foto(pg)))
+    # tocar al villano enseña cómo es, en su bocadillo
+    c = await pg.evaluate("window.__cajaV()")
+    await pg.mouse.click((c["left"] + c["right"]) / 2, c["top"] + (c["bottom"] - c["top"]) * 0.5); await pg.wait_for_timeout(200)
+    comprueba(await pg.is_visible("#vLook") and not await pg.is_visible("#vSay"), f"{w}×{h}: tocar al villano enseña cómo es")
+    await revisa(pg, "con la descripción", ["vLook"], w, h, escena=["vBoca"], boca=True)
+    await pg.mouse.click((c["left"] + c["right"]) / 2, c["top"] + (c["bottom"] - c["top"]) * 0.5); await pg.wait_for_timeout(200)
+    comprueba(await pg.is_visible("#vSay"), f"{w}×{h}: otro toque vuelve a lo que dice")
     await pg.evaluate(f"window.__ve({V.index('C28')})"); await pg.wait_for_timeout(300)
     await pg.click("#goBtn"); await espera(pg, "document.getElementById('wheelBox').classList.contains('on')")
     await pg.wait_for_timeout(400)
@@ -153,10 +208,10 @@ async def lento(b, P):
     await espera(pg, "window.__estado().modo === 'tut'")
     for _ in range(12):
         d = await pg.evaluate("window.__dib()")
-        if d["mago"] != "MAGO_SIN_BASTON" or d["fondo"] != "F0": break
+        if d["mago"] != "MAGO_SIN_BASTON" or d["fondo"] not in ("F0", "V0"): break
         await pg.wait_for_timeout(100)
     comprueba(d["mago"] == "MAGO_SIN_BASTON", f"imágenes lentas: el tutorial arranca con el mago sin bastón ({d['mago']})")
-    comprueba(d["fondo"] == "F0" and d["reservaVista"] == 0, f"imágenes lentas: con la plaza dibujada, nunca el fondo de reserva ({d['fondo']}, {d['reservaVista']})")
+    comprueba(d["fondo"] in ("F0", "V0") and d["reservaVista"] == 0, f"imágenes lentas: con la plaza dibujada, nunca el fondo de reserva ({d['fondo']}, {d['reservaVista']})")
     comprueba(d["conBastonAntes"] == 0, "imágenes lentas: nunca el mago con bastón antes de Coger")
     await hada_dice(pg, "hola", P)
     tut = Image.open(io.BytesIO(await pg.screenshot())).convert("RGB")

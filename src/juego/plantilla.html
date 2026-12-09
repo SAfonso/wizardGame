@@ -30,25 +30,59 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 </head>
 <body>
 <style>
-/* la columna: toda la pantalla de alto; los hijos no encogen salvo la escena, que cede lo que haga falta */
-.case{position:relative;max-width:600px;margin:0 auto;height:100vh;height:100dvh;overflow-x:hidden;overflow-y:auto;background:var(--case);display:flex;flex-direction:column;
-  padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+/* La pantalla de juego es TODA la pantalla del móvil (Sergio, 9-dic: «no debería ser la pantalla de juego un cuadrado y
+   todo lo demás fuera»). La columna mide 100dvh de alto y, como mucho, 9:16 de ancho (en tabletas y ordenadores va
+   centrada). Dentro, la escena (lienzo de 160×320 lógicos, 320×640 reales) cubre todo a lo ancho; si el móvil es más
+   alargado, sobra cielo por arriba; si es más corto, se recorta un poco por arriba y por abajo. Encima, como interfaz de
+   videojuego: la barra fina arriba, los bocadillos, los avisos y el botón grande abajo. */
+.case{position:relative;width:100%;max-width:min(600px,56.25vh);max-width:min(600px,56.25dvh);margin:0 auto;height:100vh;height:100dvh;overflow:hidden;background:var(--case);display:flex;flex-direction:column}
 .case > *{flex-shrink:0}
-@media (min-width:608px){.case{border-inline:4px solid var(--line)}}
-.case.modoDev{height:auto;min-height:100dvh;overflow:visible}
-.top{display:flex;justify-content:space-between;align-items:center;padding:max(4px,env(safe-area-inset-top)) 10px 4px;font:15px/1 "Pixelify Sans",sans-serif;color:var(--dim);gap:8px}
+.case.modoDev{height:auto;min-height:100dvh;overflow:visible;max-width:600px}
+.juego{position:relative;flex:none;height:100vh;height:100dvh;overflow:hidden;-webkit-user-select:none;user-select:none;--barra:48px;--altoBoton:76px}
+.screen{position:absolute;inset:0;overflow:hidden;background:var(--cielo,#07060d)}
+#cv{position:absolute;left:0;top:0;display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
+/* barra fina de arriba: menú, villano, puntos e intentos */
+.top{position:absolute;left:0;right:0;top:0;z-index:8;display:flex;justify-content:space-between;align-items:center;gap:8px;
+  padding:max(2px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 2px max(8px,env(safe-area-inset-left));
+  font:15px/1 "Pixelify Sans",sans-serif;color:#d8d4ee;background:linear-gradient(rgba(12,10,24,.86),rgba(12,10,24,.62));border-bottom:2px solid rgba(23,18,31,.85)}
 .top b{color:var(--ink);font-weight:600}
-.escena{flex:0 1 auto;min-height:150px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--line);border-block:4px solid var(--line)}
-.case.modoDev .escena{flex-shrink:0}
-.screen{position:relative;flex:none;width:100%;aspect-ratio:160/144;background:#07060d}
-.screen canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
-.banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--line);color:var(--gold);padding:6px 12px;font:14px/1.2 Silkscreen,monospace;white-space:nowrap;display:none}
-.banner.on{display:block}
-.cine{position:absolute;left:0;right:0;bottom:0;padding:18px 12px 10px;text-align:center;background:linear-gradient(transparent,rgba(7,6,13,.92) 30%);display:none}
-.cine.on{display:block;animation:sube .5s ease-out}
+.top button{background:var(--panel);border:2px solid var(--line);font:14px Silkscreen,monospace;color:var(--ink);padding:4px 12px;min-height:44px;min-width:44px}
+.tries{display:flex;gap:5px}.tries i{width:12px;height:12px;background:var(--gold);border:2px solid var(--line)}.tries i.off{background:#3a3458}
+.case.enTut .tries,.case.enTut .lblPts{visibility:hidden}
+/* el botón grande de abajo */
+.btn9.go{position:absolute;z-index:4;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(10px,calc(env(safe-area-inset-bottom) + 6px));
+  min-height:62px!important;font-size:22px!important}
+.btn9.go[disabled]{filter:grayscale(.7) brightness(.75);cursor:default}
+.go[disabled]:active{transform:none}
+/* el bocadillo del villano: encima de él (o a su lado si no cabe), con la cola hacia él; el nombre, en una pestaña encima */
+.vBoca{position:absolute;z-index:3;display:block;min-height:46px;background:#fff6dc;color:#2a1c10;border:3px solid var(--line);box-shadow:0 4px 0 var(--line);
+  padding:9px 12px 7px;font-size:16px;line-height:1.3;cursor:pointer}
+.vBoca .nom{position:absolute;left:8px;top:-16px;margin:0;padding:3px 8px 2px;font:600 14px/1 "Pixelify Sans",sans-serif;color:var(--gold);background:var(--line);white-space:nowrap;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis}
+.vBoca p{margin:0}
+.vBoca .look{display:none;font-style:italic;color:#5a4030}
+.vBoca.verLook .say{display:none}.vBoca.verLook .look{display:block}
+.vBoca .cola{position:absolute;width:16px;height:16px;background:#fff6dc;border:3px solid var(--line);border-top:0;border-left:0}
+.vBoca.abajo .cola{bottom:-10px;transform:rotate(45deg)}
+.vBoca.lado .cola{right:-10px;transform:rotate(-45deg)}
+.juego.sinV .vBoca,.case.sinVillano .vBoca,.case.sinDlg .vBoca{display:none}
+.case.sinVillano .go{visibility:hidden}
+/* avisos y resultados: un cartel encima del botón, a la derecha del mago */
+.avisos{position:absolute;z-index:3;right:max(8px,env(safe-area-inset-right));left:42%;bottom:calc(var(--altoBoton) + 8px);display:flex;flex-direction:column;gap:6px;align-items:stretch;pointer-events:none}
+.carta{margin:0;padding:6px 9px;background:rgba(23,18,31,.88);border:3px solid var(--line);box-shadow:0 0 0 2px rgba(255,255,255,.12) inset;font-size:15px;line-height:1.3;animation:sube .3s ease-out}
+#aviso:has(#banner:empty):has(#msg:empty),#tip:empty{display:none}
+#banner{display:block;font:15px/1.2 Silkscreen,monospace;color:var(--gold)}#banner:empty{display:none}
+#msg{display:block;color:#fff6c4}
+#tip{color:#9bdcff}
+.juego.hadaAbajo .avisos,.juego:has(.cartel.on) .avisos{visibility:hidden}   /* con el cartel de fase, fuera */
+/* de una en una: si hay aviso o resultado, la nota de la lección espera (vuelve cuando el aviso se va) */
+#avisos:has(#msg:not(:empty)) #tip,#avisos:has(#banner:not(:empty)) #tip{display:none}
 @keyframes sube{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.cine p{margin:0}.cine1{font:14px Silkscreen,monospace;color:var(--gold)}.cine2{font-size:22px;font-weight:600;line-height:1.1;margin:2px 0 2px}.cine3{font-size:14px;color:var(--dim)}
-.cine button{margin-top:8px;padding:8px 18px;border:3px solid var(--line);background:var(--gold);color:var(--line);font-weight:600;min-height:44px}
+/* la cinemática del hada desbloqueada */
+.cine{position:absolute;z-index:9;left:0;right:0;bottom:0;padding:28px 14px max(14px,calc(env(safe-area-inset-bottom) + 10px));text-align:center;background:linear-gradient(transparent,rgba(7,6,13,.94) 26%);display:none}
+.cine.on{display:block;animation:sube .5s ease-out}
+.cine p{margin:0}.cine1{font:14px Silkscreen,monospace;color:var(--gold)}.cine2{font-size:24px;font-weight:600;line-height:1.1;margin:2px 0 2px}.cine3{font-size:15px;color:#d8d4ee}
+.cine button{margin-top:12px;width:100%;min-height:58px}
+.juego.enCine .go,.juego.enCine .vBoca,.juego.enCine .avisos{visibility:hidden}
 .verHadas{padding:0 16px 18px;font-size:13px;color:var(--dim);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .verHadas button{padding:6px 10px;border:2px solid var(--line);background:var(--panel);font-size:14px;min-height:44px}
 </style>
@@ -100,31 +134,33 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .coger.on{display:flex;align-items:center;gap:8px;animation:bota .7s ease-in-out infinite alternate}
 .coger i{width:10px;height:10px;background:#fff6c4;border:2px solid var(--line);transform:rotate(45deg)}
 @keyframes bota{from{transform:translate(-50%,-100%)}to{transform:translate(-50%,calc(-100% - 6px))}}
-/* ---- el hada que habla: retrato con alas y bocadillo; se avanza tocando */
-.hada{display:none;margin:10px 12px 0;gap:8px;align-items:flex-start;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* ---- el hada que habla, DENTRO de la escena: retrato con alas y bocadillo. Mientras habla, tocar en cualquier parte
+   de la pantalla avanza (la capa «toque» lo recoge); al callar, el enemigo queda despejado. Va arriba, bajo la barra; si
+   ahí taparía el bocadillo del villano, baja junto al botón. */
+.hada{display:none;gap:6px;align-items:flex-start;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hada.on{display:flex;animation:sube .35s ease-out}
-.hada canvas{width:68px;height:70px;image-rendering:pixelated;flex:none;margin-top:-4px}
+#hada{position:absolute;z-index:7;left:max(6px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));top:calc(var(--barra) + 8px)}
+#hada.abajo{top:auto;bottom:calc(var(--altoBoton) + 10px)}
+.hada canvas{width:64px;height:66px;image-rendering:pixelated;flex:none;margin-top:-6px;filter:drop-shadow(0 3px 0 rgba(23,18,31,.6))}
 .burbuja{position:relative;flex:1;background:#fff6dc;color:#2a1c10;border:3px solid var(--line);padding:7px 12px 5px;box-shadow:0 4px 0 var(--line)}
 .burbuja::before{content:"";position:absolute;left:-12px;top:16px;border:9px solid transparent;border-right:12px solid var(--line);border-left:0}
 .burbuja::after{content:"";position:absolute;left:-7px;top:19px;border:6px solid transparent;border-right:8px solid #fff6dc;border-left:0}
 .burbuja b{font:600 14px/1.2 "Pixelify Sans",sans-serif;color:#7a3aa0}
-.burbuja p{margin:2px 0 0;font-size:17px;line-height:1.3}
+.burbuja p{margin:2px 0 0;font-size:16px;line-height:1.3}
 .sigue{display:block;text-align:right;font:14px/1.2 "Pixelify Sans",sans-serif;color:#8a6a4a;margin-top:2px;animation:parpadea 1.1s steps(2) infinite}
 .hada.espera .sigue{visibility:hidden}
 @keyframes parpadea{50%{opacity:.25}}
-.wheelIn .hada{margin:0;width:100%;z-index:1}
-.foco:not(.coger){position:relative;z-index:1}.foco{outline:3px solid #fff6c4;outline-offset:3px;animation:foco .9s ease-in-out infinite alternate}
+.wheelIn .hada{margin:0;width:100%;position:relative;z-index:2}
+.toque{position:absolute;inset:0;z-index:6;display:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.toque.on{display:block}
+.wheelBox .toque{position:fixed;z-index:1}
+.foco:not(.coger):not(.go){position:relative;z-index:1}.foco{outline:3px solid #fff6c4;outline-offset:3px;animation:foco .9s ease-in-out infinite alternate}
 @keyframes foco{from{box-shadow:0 0 0 2px var(--line),0 0 0 6px rgba(255,216,74,.0)}to{box-shadow:0 0 0 2px var(--line),0 0 0 9px rgba(255,216,74,.45)}}
-.case.sinVillano .dlg,.case.sinVillano .go,.case.sinDlg .dlg{display:none}
-/* en el tutorial, el hueco del hada se queda aunque calle un momento: así la escena no salta de tamaño entre paso y paso */
-.case.enTut .hada:not(.on){display:flex;visibility:hidden}
-.case.sinVillano .hada{margin-block:auto}      /* el hada sola, sin diálogo ni botón: centrada en el hueco de abajo */
-.case.enTut .tries,.case.enTut #score,.case.enTut #best{visibility:hidden}
 /* ---- cartel de fase superada: se desenrolla, cae el sello, ondean las cintas, saltan chispas; al tocar, se enrolla */
-.cartel{position:absolute;inset:0;display:none;background:rgba(7,6,13,.4);cursor:pointer;z-index:3;animation:velo .25s ease-out both}
+.cartel{position:absolute;inset:0;display:none;background:rgba(7,6,13,.4);cursor:pointer;z-index:9;animation:velo .25s ease-out both}
 .cartel.on{display:block}
 @keyframes velo{from{background:rgba(7,6,13,0)}}
-.cWrap{position:absolute;left:11.25%;top:14%;width:77.5%;aspect-ratio:248/116;container-type:inline-size}
+.cWrap{position:absolute;left:8%;top:30%;width:84%;aspect-ratio:248/116;container-type:inline-size}
 .cWrap img,.cWrap i{position:absolute;image-rendering:pixelated;display:block}
 .cPapel{left:0;top:0;width:100%;height:79.31%;animation:desenrolla .6s .1s cubic-bezier(.3,.7,.4,1) both}
 .cRollo{top:0;width:11.29%;height:79.31%}
@@ -144,7 +180,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   70%{transform:translateY(-18%) scale(1.05) rotate(-3deg)}85%{transform:translateY(0) scale(.97) rotate(1deg)}100%{transform:none}}
 .chispa{width:6.45%;height:13.79%;background-size:400% 100%;opacity:0;animation:chispa .5s steps(1) both;animation-iteration-count:4}
 @keyframes chispa{0%{opacity:1;background-position:0 0}25%{background-position:33.333% 0}50%{background-position:66.667% 0}75%{background-position:100% 0}100%{opacity:0}}
-.cToca{position:absolute;left:0;right:0;bottom:7%;margin:0;text-align:center;font:14px Silkscreen,monospace;color:#fff6c4;text-shadow:0 2px 0 var(--line);animation:aparece .3s 1.6s both}
+.cToca{position:absolute;left:0;right:0;bottom:calc(var(--altoBoton) + 14px);margin:0;text-align:center;font:14px Silkscreen,monospace;color:#fff6c4;text-shadow:0 2px 0 var(--line);animation:aparece .3s 1.6s both}
 .cartel.cierra{animation:veloFuera .55s ease-in both}
 .cartel.cierra .cPapel{animation:enrolla .45s ease-in both}
 .cartel.cierra .cRollo.izq{animation:rolloIzq .45s ease-in reverse both}
@@ -167,59 +203,35 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
       <button class="devLink" id="devLink">modo desarrollador</button>
     </div>
   </section>
-  <div class="top"><button id="menuBtn" aria-label="Volver al menú">Menú</button><span id="lblVill"><span id="lblTxt">Villano</span> <b id="nVill">1</b></span><span>Puntos <b id="score">0</b></span><span>Récord <b id="best">0</b></span></div>
-  <div class="escena" id="escena"><div class="screen" id="screen"><canvas id="cv" width="320" height="288"></canvas><div class="banner" id="banner"></div>
-    <button class="coger" id="cogerBtn"><i></i>Coger</button>
-    <div class="cartel" id="cartel" role="button" tabindex="0" aria-label="Fase superada: toca para seguir"><div class="cWrap" id="cWrap">
-      <img class="cPapel" alt=""><img class="cRollo izq" alt=""><img class="cRollo der" alt="">
-      <p class="cL1" id="cL1"></p><p class="cL2" id="cL2"></p><img class="cCintas" alt=""><img class="cSello" alt="">
-      <i class="chispa" style="left:-3%;top:-9%;animation-delay:1.2s"></i><i class="chispa" style="left:96%;top:-6%;animation-delay:1.35s"></i>
-      <i class="chispa" style="left:-1%;top:68%;animation-delay:1.5s"></i><i class="chispa" style="left:94%;top:70%;animation-delay:1.3s"></i>
-      <i class="chispa" style="left:30%;top:60%;animation-delay:1.65s"></i><i class="chispa" style="left:64%;top:62%;animation-delay:1.45s"></i></div>
-      <p class="cToca">Toca para seguir</p></div>
-    <div class="cine" id="cine"><p class="cine1">¡Nueva hada!</p><p class="cine2" id="cineNombre"></p><p class="cine3" id="cineTexto"></p><button id="cineBtn">Continuar</button></div></div></div>
-  <div class="hada" id="hada" role="button" tabindex="0" aria-live="polite"><canvas width="128" height="132"></canvas><div class="burbuja"><b class="hadaNom"></b><p class="hadaTxt"></p><span class="sigue">Toca para seguir ▸</span></div></div>
-
+  <div class="juego" id="juego">
+    <div class="screen" id="screen"><canvas id="cv" width="320" height="640"></canvas>
+      <div class="vBoca" id="vBoca" role="button" tabindex="0" aria-live="polite" aria-label="Lo que dice el villano (toca para ver cómo es)"><p class="nom" id="vName">…</p><p class="say" id="vSay"></p><p class="look" id="vLook"></p><i class="cola" id="vCola"></i></div>
+      <div class="avisos" id="avisos"><p class="carta" id="tip"></p><div class="carta" id="aviso"><span id="banner"></span><span id="msg" aria-live="polite"></span></div></div>
+      <button class="coger" id="cogerBtn"><i></i>Coger</button>
+      <div class="hada" id="hada" role="button" tabindex="0" aria-live="polite"><canvas width="128" height="132"></canvas><div class="burbuja"><b class="hadaNom"></b><p class="hadaTxt"></p><span class="sigue">Toca para seguir ▸</span></div></div>
+      <div class="cartel" id="cartel" role="button" tabindex="0" aria-label="Fase superada: toca para seguir"><div class="cWrap" id="cWrap">
+        <img class="cPapel" alt=""><img class="cRollo izq" alt=""><img class="cRollo der" alt="">
+        <p class="cL1" id="cL1"></p><p class="cL2" id="cL2"></p><img class="cCintas" alt=""><img class="cSello" alt="">
+        <i class="chispa" style="left:-3%;top:-9%;animation-delay:1.2s"></i><i class="chispa" style="left:96%;top:-6%;animation-delay:1.35s"></i>
+        <i class="chispa" style="left:-1%;top:68%;animation-delay:1.5s"></i><i class="chispa" style="left:94%;top:70%;animation-delay:1.3s"></i>
+        <i class="chispa" style="left:30%;top:60%;animation-delay:1.65s"></i><i class="chispa" style="left:64%;top:62%;animation-delay:1.45s"></i></div>
+        <p class="cToca">Toca para seguir</p></div>
+      <div class="cine" id="cine"><p class="cine1">¡Nueva hada!</p><p class="cine2" id="cineNombre"></p><p class="cine3" id="cineTexto"></p><button class="btn9 oro" id="cineBtn">Continuar</button></div>
+    </div>
+    <div class="toque" id="toque" aria-hidden="true"></div>
+    <div class="top" id="barra"><button id="menuBtn" aria-label="Volver al menú">Menú</button><span id="lblVill"><span id="lblTxt">Villano</span> <b id="nVill">1</b></span><span class="lblPts">Puntos <b id="score">0</b></span><div class="tries" id="tries" aria-label="intentos"></div></div>
+    <button class="btn9 oro go" id="goBtn">Preparar ataque</button>
+  </div>
 <style>
-.dlg{padding:10px 14px 4px;display:grid;gap:6px}
-.name{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.name h1{font-size:22px;line-height:1.05;margin:0;font-weight:600}
-.tries{display:flex;gap:6px}.tries i{width:12px;height:12px;background:var(--gold);border:2px solid var(--line)}.tries i.off{background:#3a3458}
-.say{background:var(--panel);border:3px solid var(--line);padding:9px 12px;font-size:17px;line-height:1.35;min-height:3.7em}
-.look{font-size:14px;color:var(--dim);margin:0}
-.msg{min-height:1.45em;font-size:15px;color:var(--gold);margin:0}
-.tip{font-size:14px;color:#9bdcff;margin:0}
-.go{margin:auto 14px max(12px,calc(env(safe-area-inset-bottom) + 6px));padding:14px;font-size:19px;font-weight:600;background:var(--gold);color:var(--line);border:4px solid var(--line);box-shadow:0 5px 0 var(--line);min-height:56px}
-.go:active{transform:translateY(3px);box-shadow:0 2px 0 var(--line)}
-.go[disabled]{opacity:.4;cursor:default}
-.legend{padding:0 16px 18px;font-size:14px;color:var(--dim)}
-/* pantallas bajas (360×640 y parecidas): todo un poco más apretado para que la escena encoja lo menos posible */
-@media (max-height:700px){
-  .dlg{padding-top:8px;gap:4px}.name h1{font-size:20px}.say{font-size:16px;padding:7px 10px;min-height:3.6em}
-  .burbuja{padding:5px 10px 4px}.burbuja p{font-size:16px;line-height:1.25}.hada canvas{width:56px;height:58px}
-  .go{padding:10px;min-height:50px;font-size:18px}
-  /* mientras el hada habla, ella señala lo que importa: fuera la descripción, la nota y el mensaje vacío, para que la
-     escena no encoja de más */
-  .case:has(#hada.on) .look,.case:has(#hada.on) .tip,.case:has(#hada.on) .msg:empty{display:none}
-  .case:has(#hada.on) .dlg{padding-top:6px}
-}
 .dev{margin:0 16px 12px;color:#8a84a8;font-size:14px}.dev summary{cursor:pointer;font:14px Silkscreen,monospace;padding:12px 0;min-height:44px}
 .dev .verHadas{padding:6px 0 10px}
+.legend{padding:0 16px 18px;font-size:14px;color:var(--dim)}
 </style>
-  <div class="dlg">
-    <div class="name"><h1 id="vName">…</h1><div class="tries" id="tries" aria-label="intentos"></div></div>
-    <p class="look" id="vLook"></p>
-    <div class="say" id="vSay"></div>
-    <p class="tip" id="tip"></p>
-    <p class="msg" id="msg" aria-live="polite"></p>
-  </div>
-  <button class="go" id="goBtn">Preparar ataque</button>
   <details class="dev" id="dev"><summary>Modo desarrollador</summary>
   <div class="verHadas">Ver al hada desbloqueada: <button data-h="0">El Hada de los Elementos</button><button data-h="1">El Hado del Amor</button><button data-h="2">El Hada Helada</button><button data-h="3">El Hado de los Sabores</button><button data-h="4">El Hado Oscuro</button><button data-h="5">El Hada Mantium</button></div>
   <div class="verHadas">Modo desarrollador: empezar en <select id="devSel" style="font:inherit;padding:6px;border:2px solid var(--line);background:var(--panel);color:inherit;max-width:60vw"></select><button id="devGo">Empezar aquí</button></div></details>
   <p class="legend">Prototipo: del villano 1 al 55, hasta el Hada Helada, en orden fijo (en el juego, fuera del tutorial y la lección de tipos, salen al azar). Pensar es libre; al abrir la rueda corre el haz de luz. Efectos de <a href="https://github.com/patch-gg/pixelfx" style="color:inherit">pixelfx</a> (licencia MIT), que adapta los de Sprite Fusion.</p>
 </div>
-
 <style>
 .wheelBox{position:fixed;inset:0;background:rgba(7,6,13,.82);display:none;place-items:center;z-index:5;
   padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
@@ -238,6 +250,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #wheel .pulso{animation:pulso 1.1s ease-in-out infinite alternate}@keyframes pulso{from{opacity:1}to{opacity:.55}}
 .hz{font-size:clamp(20px,6.2vw,27px);font-weight:600;line-height:1.1;text-align:center;min-height:1.15em;color:var(--ink);text-shadow:0 2px 0 var(--line),2px 0 0 var(--line),-2px 0 0 var(--line),0 -2px 0 var(--line)}
 .hz .falta{color:#8a84a8}
+.sel .aviso.bueno{color:#b4f0d0;animation:aparece .3s ease-out}
 .sel .aviso{color:var(--gold);font-weight:600;animation:avisa .5s ease-out}@keyframes avisa{0%,40%{transform:translateX(-4px)}20%,60%{transform:translateX(4px)}to{transform:none}}
 .wbtns{display:flex;gap:10px}
 .wbtns button{padding:10px 18px;border:3px solid var(--line);background:var(--panel);min-height:48px}
@@ -252,6 +265,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 </style>
 <div class="carga" id="carga" role="status" aria-live="polite"><p>Cargando…</p><span><i></i></span></div>
 <div class="wheelBox" id="wheelBox" role="dialog" aria-label="Rueda de hechizos">
+  <div class="toque" id="toqueRueda" aria-hidden="true"></div>
   <div class="wheelIn">
     <div class="hada" id="wheelHada" role="button" tabindex="0" aria-live="polite"><canvas width="128" height="132"></canvas><div class="burbuja"><b class="hadaNom"></b><p class="hadaTxt"></p><span class="sigue">Toca para seguir ▸</span></div></div>
     <svg id="wheel" viewBox="-200 -200 400 400"></svg>
@@ -360,7 +374,7 @@ if (!imgs.TUT3) marcador("TUT3", 80, 40, (g, r) => {        // gusanito: verde, 
   bicho(g, r, "#728640", "#98a85c", "#3e4e1a", {rx: 20, ry: 17, base: 19, sep: 8, alto: 8, boca: 5});
 });
 const den = im => im.hd ? 2 : 1;                         // píxeles del sprite por píxel lógico de la escena
-function dib(g, im, x, y){ g.drawImage(im, x, y, im.width / den(im), im.height / den(im)); }
+function dib(g, im, x, y){ if (!im.width || !im.height) return; g.drawImage(im, x, y, im.width / den(im), im.height / den(im)); }   // sin cargar aún: nada
 
 let st = {i:0, tries:0, score:0, ckI:0, ckScore:0, known:["Fuego","Agua","Tierra","Aire"], over:false, gone:false};
 let best = 0; try{best = +localStorage.getItem("mago-proto-best") || 0}catch(e){}
@@ -370,7 +384,12 @@ const v = () => tut ? tut.m : V[st.i];
 
 // ---------- escena
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const STARS = Array.from({length:40},()=>[Math.floor(rnd()*160),Math.floor(rnd()*54)]);
+const STARS = Array.from({length:80},()=>[Math.floor(rnd()*160),Math.floor(rnd()*130)]);
+// Geometría de la escena vertical (en píxeles lógicos; el lienzo va a 2x, 320×640): la plataforma del villano en
+// (112,165) rx36 ry8 y la del mago en (42,274) rx42 ry10, con el mago (56×72) en x10–66, y208–280. Barra 0–24, botón
+// 285–320 y bocadillos entre 24 y 70 (o junto al villano). Los fondos verticales V0–V4 (320×640) se pintan con ella.
+const ANCHO = 160, ALTO = 320, SUELO = 167;
+const VX = 112, MAGO_XY = {x: 10, y: 208};
 function plat(g,cx,cy,rx,ry){ // plataforma ovalada, como en los combates de los Pokémon originales
   for(let y=-ry;y<=ry;y++){const w=Math.round(rx*Math.sqrt(1-(y/ry)**2)); g.fillStyle=y<-ry/3?"#4a4470":y<ry/3?"#3a3458":"#2e2a40"; g.fillRect(cx-w,cy+y,w*2,1)}
   g.fillStyle="#17121f"; for(let x=-rx;x<=rx;x++){const h=Math.round(ry*Math.sqrt(1-(x/rx)**2)); g.fillRect(cx+x,cy+h,1,1); g.fillRect(cx+x,cy-h,1,1)}
@@ -391,7 +410,7 @@ const numV = () => tut ? 0 : (V[st.i].num || st.i + 1);
 const FA = __FONDOS_ANIM__;
 const faImg = {}; for (const k in FA.imgs){ const im = new Image(); im.src = FA.imgs[k]; faImg[k] = im; }
 let animFondo = !QUIETO && !location.hash.startsWith("#dev");
-const FCV = document.createElement("canvas"); FCV.width = 320; FCV.height = 288;
+const FCV = document.createElement("canvas"); FCV.width = 320; FCV.height = 288;   // 320×640 con los fondos verticales
 const fg = FCV.getContext("2d"); fg.imageSmoothingEnabled = false;
 let fsim = null, fCoste = {ms: 0, n: 0};
 const fsem = {s: 12345}, frnd = () => (fsem.s = (fsem.s * 16807) % 2147483647) / 2147483647, fu = (a, b) => a + (b - a) * frnd();
@@ -401,15 +420,17 @@ function faNace(p, edad){
     vida, edad: edad ? frnd() * vida : 0, f0: p.primer_fotograma === 0 ? 0 : Math.floor(frnd() * p.fotogramas), fase: frnd()};
 }
 function faSim(n){                                   // estado de la animación de un fondo: arranca ya poblado
-  const d = FA.datos["F" + n]; if (!d) return null;
+  const v = esV(n), key = (v ? "V" : "F") + n, d = FA.datos[key]; if (!d) return null;
   fsem.s = 12345 + n;
-  return {n, d, t0: performance.now(), t: 0, ult: -1, parts: d.particulas.map(p => Array.from({length: p.cantidad}, () => faNace(p, true)))};
+  const h = v ? 640 : 288; if (FCV.height !== h){ FCV.height = h; fg.imageSmoothingEnabled = false; }
+  return {n, key, d, w: 320, h, evita: (v ? FA.evitaV : FA.datos.evita_villano) || [0, 0, 1, 1], t0: performance.now(), t: 0, ult: -1,
+    parts: d.particulas.map(p => Array.from({length: p.cantidad}, () => faNace(p, true)))};
 }
 const listo = im => im && im.complete && im.naturalWidth > 0;
 function faFot(im, w, h, i, x, y){ fg.drawImage(im, i * w, 0, w, h, x, y, w, h); }
 function pintaAnim(S, dt){
-  const c0 = performance.now(), d = S.d, t = S.t, g = fg, B = imgs["F" + S.n];
-  g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, 320, 288);
+  const c0 = performance.now(), d = S.d, t = S.t, g = fg, B = imgs[S.key];
+  g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, S.w, S.h);
   if (listo(B)) g.drawImage(B, 0, 0);
   for (const rc of d.recortes){ const im = faImg[rc.archivo]; if (!listo(im)) continue;
     const u = t / rc.seg, i = Math.floor(u) % rc.fotogramas;
@@ -429,11 +450,11 @@ function pintaAnim(S, dt){
     x = Math.round(x); y = Math.round(y);
     if (fj.espejo){ g.save(); g.translate(x + fj.w, y); g.scale(-1, 1); faFot(im, fj.w, fj.h, i, 0, 0); g.restore(); }
     else faFot(im, fj.w, fj.h, i, x, y); }
-  const [ex, ey, erx, ery] = FA.datos.evita_villano, em = Math.max(erx, ery) / 12;
+  const [ex, ey, erx, ery] = S.evita, em = Math.max(erx, ery) / 12;
   d.particulas.forEach((p, k) => { const im = faImg[p.sprite], L = S.parts[k];
     for (let j = 0; j < L.length; j++){ let q = L[j];
       q.edad += dt; q.x += q.vx * dt; q.y += q.vy * dt;
-      if (q.edad > q.vida || !(q.y > -20 && q.y < 308 && q.x > -20 && q.x < 340)) q = L[j] = faNace(p, false);
+      if (q.edad > q.vida || !(q.y > -20 && q.y < S.h + 20 && q.x > -20 && q.x < S.w + 20)) q = L[j] = faNace(p, false);
       if (!listo(im)) continue;
       let al = p.alfa * Math.min(1, q.edad / p.fundido, (q.vida - q.edad) / p.fundido), x = q.x;
       if (p.vaiven) x += p.vaiven[0] * Math.sin(2 * Math.PI * (t / p.vaiven[1] + q.fase));
@@ -445,8 +466,9 @@ function pintaAnim(S, dt){
   fCoste.ms += performance.now() - c0; fCoste.n++;
 }
 function fondoVivo(n){                               // el lienzo del fondo animado, al día; null si va quieto
-  if (!animFondo || !FA.datos["F" + n] || !listo(imgs["F" + n])) return null;
-  if (!fsim || fsim.n !== n) fsim = faSim(n);
+  const key = (esV(n) ? "V" : "F") + n;
+  if (!animFondo || !FA.datos[key] || !listo(imgs[key])) return null;
+  if (!fsim || fsim.key !== key) fsim = faSim(n);
   const ahora = performance.now();
   const parado = document.hidden || $("wheelBox").classList.contains("on");
   if (fsim.ult < 0 || (!parado && ahora - fsim.ult >= 40)){
@@ -457,32 +479,76 @@ function fondoVivo(n){                               // el lienzo del fondo anim
 }
 window.__animFondo = on => { animFondo = !!on && !QUIETO; fsim = null; return animFondo; };
 window.__fondoCoste = () => ({ms: fCoste.n ? fCoste.ms / fCoste.n : 0, n: fCoste.n});
+// Cada fondo: el vertical (V0–V4, 320×640) si existe; si no, el apaisado de antes (F0–F4, 320×288) colocado con su
+// plataforma del villano en su sitio (desplazado (-8, +158) píxeles reales), recortado por encima de su plataforma del
+// mago, con el cielo de su fila de arriba por encima, su suelo por debajo y una plataforma del mago dibujada aparte.
+const fondoImg = n => imgs["V" + n]?.complete ? imgs["V" + n] : imgs["F" + n];
+const esV = n => !!imgs["V" + n]?.complete;
+const F_DX = -4, F_DY = 79, F_CORTE = 252;           // en lógicos: dónde va el F; y la fila (real) del F donde se corta
+const tonos = new Map();
+function tonosDe(n){                                  // cielo y suelo medios de un fondo F, y las sombras de su plataforma
+  if (tonos.has(n)) return tonos.get(n);
+  const F = imgs["F" + n], c = document.createElement("canvas"); c.width = 320; c.height = 288;
+  const g = c.getContext("2d"); g.drawImage(F, 0, 0);
+  const media = (x, y, w, h) => { const d = g.getImageData(x, y, w, h).data; let r = 0, gg = 0, b = 0;
+    for (let i = 0; i < d.length; i += 4){ r += d[i]; gg += d[i + 1]; b += d[i + 2]; } const k = d.length / 4; return [r / k, gg / k, b / k]; };
+  const css = (c, f = 1) => `rgb(${c.map(x => Math.round(Math.min(255, x * f))).join(",")})`;
+  const cielo = media(0, 0, 320, 2), suelo = media(170, F_CORTE - 14, 150, 14);
+  const t = {cielo: css(cielo), suelo: css(suelo), motas: css(suelo, .8), luz: css(suelo, 1.25), sombra: css(suelo, .62), borde: css(suelo, .4)};
+  tonos.set(n, t); return t;
+}
+function platPintada(g, cx, cy, rx, ry, t){            // la plataforma del mago para los fondos F: tierra con borde, del color del suelo
+  for (let y = -ry; y <= ry + 3; y++){ const yy = Math.min(y, ry), w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (yy / ry) ** 2)));
+    g.fillStyle = y > ry - 2 ? t.borde : y > 0 ? t.sombra : y < -ry / 2 ? t.luz : t.suelo; g.fillRect(cx - w, cy + y, w * 2, 1); }
+  g.fillStyle = "#17121f"; for (let x = -rx; x <= rx; x++){ const h = Math.round(ry * Math.sqrt(1 - (x / rx) ** 2)); g.fillRect(cx + x, cy - h, 1, 1); g.fillRect(cx + x, cy + h + 3, 1, 1); }
+}
+function pintaUno(g, n, alfa, anima = true){            // solo se anima el fondo actual (el que se va, quieto)
+  const F = fondoImg(n); if (!F?.complete) return false;
+  const vivo = anima ? fondoVivo(n) : null;
+  g.globalAlpha = alfa;
+  if (esV(n)){ if (vivo) g.drawImage(vivo, 0, 0, ANCHO, ALTO); else dib(g, F, 0, 0); g.globalAlpha = 1; return true; }
+  const t = tonosDe(n), src = vivo || F, hC = F_CORTE / 2;
+  g.fillStyle = t.cielo; g.fillRect(0, 0, ANCHO, F_DY + 1);
+  g.drawImage(src, 0, 0, 320, F_CORTE, F_DX, F_DY, 160, hC);
+  g.drawImage(src, 319, 0, 1, F_CORTE, 160 + F_DX, F_DY, -F_DX, hC);          // la columna de la derecha que queda al desplazarlo
+  g.fillStyle = t.suelo; g.fillRect(0, F_DY + hC, ANCHO, ALTO - F_DY - hC);
+  g.fillStyle = t.motas; for (let y = F_DY + hC + 2; y < ALTO; y += 6) for (let x = (y * 7) % 13; x < ANCHO; x += 17) g.fillRect(x, y, 2, 1);
+  platPintada(g, 42, 274, 42, 10, t);
+  g.globalAlpha = 1; return true;
+}
+let cieloCss = "";
 function pintaFondo(g){
-  const F = imgs["F" + fondo.n];
+  const F = fondoImg(fondo.n);
   if (!F?.complete) return false;
   const k = fondo.prev != null ? Math.min(1, (performance.now() - fondo.t) / 800) : 1;
-  if (k < 1 && imgs["F" + fondo.prev]?.complete) dib(g, imgs["F" + fondo.prev], 0, 0); else fondo.prev = null;
-  const vivo = fondoVivo(fondo.n);
-  g.globalAlpha = k; if (vivo) g.drawImage(vivo, 0, 0, 160, 144); else dib(g, F, 0, 0); g.globalAlpha = 1;
+  if (k < 1 && fondoImg(fondo.prev)?.complete) pintaUno(g, fondo.prev, 1, false); else fondo.prev = null;
+  pintaUno(g, fondo.n, k);
+  const c = esV(fondo.n) ? (tonos.get("V" + fondo.n) || cieloV(fondo.n)) : tonosDe(fondo.n).cielo;   // el cielo que sobra por arriba en móviles alargados
+  if (c !== cieloCss){ cieloCss = c; $("screen").style.setProperty("--cielo", c); }
   return true;
+}
+function cieloV(n){
+  const c = document.createElement("canvas"); c.width = 320; c.height = 1; const g = c.getContext("2d"); g.drawImage(imgs["V" + n], 0, 0, 320, 1, 0, 0, 320, 1);
+  const d = g.getImageData(0, 0, 320, 1).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4){ r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+  const x = `rgb(${Math.round(r / 320)},${Math.round(gg / 320)},${Math.round(b / 320)})`; tonos.set("V" + n, x); return x;
 }
 let cargado = false;                              // todas las imágenes decodificadas (ver precarga)
 const dibujado = {mago: null, fondo: null, conBastonAntes: 0, reservaVista: 0};   // lo que pinta draw(), para las pruebas
 window.__dib = () => ({...dibujado});
 function draw(){
-  const g = cx; g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false; g.clearRect(0,0,160,144);
+  const g = cx; g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false; g.clearRect(0, 0, ANCHO, ALTO);
   if (cine) return drawCine(g);
-  const conPng = pintaFondo(g); dibujado.fondo = conPng ? "F" + fondo.n : "reserva";
-  if (!conPng && cargado && imgs["F" + fondo.n]) dibujado.reservaVista++;   // no debería pasar nunca: la precarga lo evita
+  const conPng = pintaFondo(g); dibujado.fondo = conPng ? (esV(fondo.n) ? "V" : "F") + fondo.n : "reserva";
+  if (!conPng && cargado && fondoImg(fondo.n)) dibujado.reservaVista++;   // no debería pasar nunca: la precarga lo evita
   if (!conPng){                       // sin los PNG de fondo: el cielo y las plataformas de antes
-  ["#07060d","#0c0a18","#131026","#1b1734"].forEach((c,k)=>{g.fillStyle=c; g.fillRect(0,k*16,160,16)});
+  ["#07060d","#0c0a18","#110e22","#131026","#171430","#1b1734"].forEach((c,k)=>{g.fillStyle=c; g.fillRect(0,k*24,160,24)});
   g.fillStyle="#3a3458"; STARS.forEach(([x,y])=>g.fillRect(x,y,1,1));
-  g.fillStyle="#e8e4f8"; g.fillRect(22,12,9,9); g.fillStyle="#bcb8cc"; g.fillRect(28,12,3,9); g.fillRect(22,19,9,2);
-  g.fillStyle="#2f2956"; for(let x=0;x<160;x++){const h=7+Math.round(5*Math.sin(x/15)+2*Math.sin(x/6)); g.fillRect(x,64-h,1,h)}
-  g.fillStyle="#1c1a2a"; g.fillRect(0,64,160,80);
-  g.fillStyle="#24213a"; for(let y=68;y<144;y+=8) for(let x=(y*7)%13;x<160;x+=19) g.fillRect(x,y,3,1);
-  plat(g,116,86,36,8);                      // la del villano, al fondo a la derecha
-  plat(g,38,141,42,10);                     // la del mago, delante a la izquierda
+  g.fillStyle="#e8e4f8"; g.fillRect(22,40,9,9); g.fillStyle="#bcb8cc"; g.fillRect(28,40,3,9); g.fillRect(22,47,9,2);
+  g.fillStyle="#2f2956"; for(let x=0;x<160;x++){const h=7+Math.round(5*Math.sin(x/15)+2*Math.sin(x/6)); g.fillRect(x,143-h,1,h)}
+  g.fillStyle="#1c1a2a"; g.fillRect(0,143,160,177);
+  g.fillStyle="#24213a"; for(let y=147;y<320;y+=8) for(let x=(y*7)%13;x<160;x+=19) g.fillRect(x,y,3,1);
+  plat(g,VX,165,36,8);                      // la del villano, al fondo a la derecha
+  plat(g,42,274,42,10);                     // la del mago, delante a la izquierda
   }
   const vi = v(), im0 = vi && imgs[vi.id];
   if (im0?.complete && !st.gone && !(tut && tut.vacio)){
@@ -490,7 +556,7 @@ function draw(){
     const im = vImg();
     const bx = vBox();
     g.save();
-    if (an.hunde) { g.beginPath(); g.rect(0, 0, 160, bx.y + bx.h); g.clip(); }     // se hunde en el suelo
+    if (an.hunde) { g.beginPath(); g.rect(0, 0, ANCHO, bx.y + bx.h); g.clip(); }     // se hunde en el suelo
     dib(g, an.vFlash > 0 ? tinte(im, "#ffffff") : im, bx.x + Math.round(an.vdx), bx.y + Math.round(an.vdy));
     g.restore(); g.globalAlpha = 1;
   }
@@ -507,13 +573,14 @@ function draw(){
   dibujado.mago = MAGO?.complete ? (MAGO === imgs.MAGO ? "MAGO" : "MAGO_SIN_BASTON") : null;
   if (tut && !tut.baston && dibujado.mago === "MAGO" && cargado) dibujado.conBastonAntes++;
   if (MAGO?.complete){
-    if (an.estela > 0){ g.globalAlpha = 0.3; dib(g, tinte(MAGO, "#9bdcff"), 12 + Math.round(an.ex || 0), 82 + Math.round(an.ey || 0)); g.globalAlpha = 1; }   // estela de la esquiva o del golpe
-    dib(g, an.mFlash > 0 ? tinte(MAGO, "#ff5a50") : MAGO, 12 + Math.round(an.mdx), 82 + Math.round(an.mdy));   // de espaldas y cortado por abajo
+    if (an.estela > 0){ g.globalAlpha = 0.3; dib(g, tinte(MAGO, "#9bdcff"), MAGO_XY.x + Math.round(an.ex || 0), MAGO_XY.y + Math.round(an.ey || 0)); g.globalAlpha = 1; }   // estela de la esquiva o del golpe
+    dib(g, an.mFlash > 0 ? tinte(MAGO, "#ff5a50") : MAGO, MAGO_XY.x + Math.round(an.mdx), MAGO_XY.y + Math.round(an.mdy));   // de espaldas, en su plataforma
   }
 }
 const tintes = new Map();
 function tinte(im, color){            // silueta de un color, para el destello de golpe
   const k = (im.src ? im.src.slice(-40) : im.dataset.k) + color; if (tintes.has(k)) return tintes.get(k);
+  if (!im.width || !im.height) return im;                // aún sin cargar: sin tinte (y sin guardarlo)
   const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
   c.hd = im.hd; const g = c.getContext("2d"); g.drawImage(im, 0, 0); g.globalCompositeOperation = "source-atop"; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
   tintes.set(k, c); return c;
@@ -533,12 +600,12 @@ function vImg(){                      // el sprite del villano, estirado si la m
 }
 function vBox(){
   const vi = v(), base = imgs[vi.id], im = vImg(), w = Math.round(im.width / den(im)), h = Math.round(im.height / den(im));
-  let y = 88 - h; if (vi.pos==="A") y = 14 + Math.round((base.height / den(base) - h) / 2);
-  return {x: Math.round(116 - w/2), y: Math.max(0, y), w, h};
+  let y = SUELO - h; if (vi.pos==="A") y = SUELO - 74 + Math.round((base.height / den(base) - h) / 2);   // los que vuelan, en el aire sobre su plataforma
+  return {x: Math.round(VX - w/2), y: Math.max(0, y), w, h};
 }
 
 // ---------- efectos (pixelfx, MIT; adapta los efectos de Sprite Fusion)
-const F = PFX, frame = F.createFrame(320, 288), ESC = 2;
+const F = PFX, frame = F.createFrame(320, 640), ESC = 2;
 const an = {bola:null, rastro:[], vdx:0, vdy:0, mdx:0, mdy:0, vFlash:0, mFlash:0, shake:0, amp:0, estela:0, hunde:false, esc:1};
 let VIVOS = [], tPrev = performance.now();
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -592,12 +659,12 @@ function bucle(now){
   for (const k of ["vFlash","mFlash","shake","estela"]) an[k] = Math.max(0, an[k] - dt);
   draw();
   if (VIVOS.length){
-    const id = cx.getImageData(0, 0, 320, 288), fondo = new Uint32Array(id.data.buffer.slice(0));
+    const id = cx.getImageData(0, 0, 320, 640), fondo = new Uint32Array(id.data.buffer.slice(0));
     F.clearFrame(frame); for (const e of VIVOS){ try { pinta(e, frame); } catch (err) { console.error(err); e.roto = true; } }
     F.composite(frame, id.data, fondo); cx.putImageData(id, 0, 0);
   }
   if (cine?.vista) drawHada(cx);
-  pintaRetratos(); pintaPortada();
+  pintaRetratos(); pintaPortada(); vigilaBocadillo();
   const z = cv.clientWidth / 160, sx = an.shake > 0 ? Math.round((Math.random() * 2 - 1) * an.amp) : 0, sy = an.shake > 0 ? Math.round((Math.random() * 2 - 1) * an.amp) : 0;
   cv.style.transform = `translate(${sx * z}px,${sy * z}px)`;
   requestAnimationFrame(bucle);
@@ -622,7 +689,7 @@ const PAL = {
   ceniza: ["#0c0b10","#1c1a22","#2e2c36","#44424e","#5e5c68","#7c7a86","#a2a0aa","#cccad2"],
   agua: ["#06142a","#0c2a52","#14467e","#1e66a8","#3a8ad0","#64b0ec","#a0d8ff","#e4f6ff"],
 };
-const BASTON = {x:57, y:88};
+const BASTON = {x: MAGO_XY.x + 45, y: MAGO_XY.y + 6};   // la punta del bastón del mago
 PAL.piedra = ["#120c0c","#251917","#3b2a24","#553d31","#715440","#8f6e52","#b8966e","#e6d0a8"];
 PAL.rayo = ["#0a0a26","#141a52","#1e3488","#2c5cc8","#4a90f0","#84c4ff","#c8ecff","#ffffff"];
 PAL.hielo = ["#151a3d","#212f6b","#2c58aa","#3a8bd8","#62c8f4","#a6ecff","#dcfbff","#ffffff"];
@@ -688,7 +755,7 @@ const HECHIZO = {
   "Arenas movedizas": {fin:"barro", todos:{m:"pie", fx:"whirlpool", o:{palette:PAL.arena}, vida:1.8}},
   Luz:       {fin:"luz", todos:{m:"pie", fx:"holyPillar", vida:2.0}},
 };
-const SUELO = 88;                                      // la línea de los pies de los villanos que están en el suelo
+// (SUELO, la línea de los pies de los villanos que están en el suelo, va arriba con la geometría)
 function suelo(){ const p = pieV(); return {x: p.x, y: Math.max(p.y, SUELO)}; }   // bajo los que vuelan, el suelo
 // ancho: [izquierda, derecha] que ocupa el efecto respecto a su punto (en píxeles de la escena); se desplaza lo justo
 // para que quepa entero en la escena (las olas, las lanzas de hielo, el trueno)
@@ -739,7 +806,7 @@ async function animaGolpe(el, dir){                     // se lanza hacia el vil
   const pal = rampa(COL[el] || "#c684ff"), b = vBox(), T = punto(dir);
   lanza("spellCharge", {x:BASTON.x - 4, y:BASTON.y + 8, palette: pal}, 0.5);
   await wait(420);
-  const dx = Math.min(70, b.x - BASTON.x + 4), dy = Math.max(-46, Math.min(0, T.y - BASTON.y));
+  const dx = Math.min(70, b.x - BASTON.x + 4), dy = Math.max(-110, Math.min(0, T.y - BASTON.y));   // sube hasta el villano, que está más arriba
   an.estela = 0.6; an.ex = 0; an.ey = 0;
   await anima({mdx: dx, mdy: dy}, 0.22);
   const H = HECHIZO[el] || {}, h = H.todos || H[dir] || H.Medio || {}, imp = h.imp || ["hitSpark", {palette: pal}, 0.5];
@@ -767,10 +834,10 @@ function proyDe(el){                                   // el proyectil de cada e
 }
 async function animaEscudo(el, dir){                    // el villano te ataca, el escudo para la bola, rebota y se convierte en tu elemento
   const pal = rampa(COL[el] || "#c684ff"), b = vBox(), T = punto(dir), ang = (p, q) => Math.atan2(q.y - p.y, q.x - p.x);
-  const de = {x: b.x + 2, y: Math.round(b.y + b.h * 0.45)}, S = {x: 64, y: 102};
+  const de = {x: b.x + 2, y: Math.round(b.y + b.h * 0.45)}, S = {x: MAGO_XY.x + 52, y: MAGO_XY.y + 20};
   lanza("spellCharge", {x: de.x, y: de.y + 8, palette: VIOLETA}, 0.6);          // el villano carga su ataque
   await tween("vdx", [1, 2, 3, 3], 0.45);
-  lanza("divineShield", {x: 46, y: 140, radius: 30, actor: actorDe(imgs.MAGO), palette: pal}, 2.0).mago = true;   // el mago va cortado por abajo, y su escudo con él
+  lanza("divineShield", {x: MAGO_XY.x + 34, y: MAGO_XY.y + 58, radius: 30, actor: actorDe(imgs.MAGO), palette: pal}, 2.0).mago = true;   // el escudo rodea al mago
   const bala = lanza("fireball", {x: de.x, y: de.y, angle: ang(de, S), radius: 5, palette: VIOLETA}, null);
   tween("vdx", [-4, -2, 0], 0.2);
   mueve(bala, de, S, 0.6, 2); await wait(600); bala.fx.stop();
@@ -805,7 +872,7 @@ async function animaElemento(el, dir, cola = 1, sinCarga = false){
   if (!sinCarga){ lanza("spellCharge", {x:BASTON.x - 4, y:BASTON.y + 8, palette: rampa(COL[el] || "#c684ff")}, 0.5); await wait(450); }
   const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
   if (h.m === "proy"){
-    const de = h.desde === "cielo" ? {x: T.x - 34, y: -8} : BASTON, seg = h.seg || 0.5;   // del cielo entra desde fuera, en diagonal
+    const de = h.desde === "cielo" ? {x: T.x - 50, y: Math.max(-8, T.y - 70)} : BASTON, seg = h.seg || 0.5;   // del cielo cae en diagonal desde arriba a la izquierda
     const e = lanza(h.fx, {x:de.x, y:de.y, angle: h.arco ? 0 : ang(de, T), ...o}, null);
     mueve(e, de, T, seg, h.arco); await wait(seg * 1000); e.fx.stop();
     if (h.imp) impacto(h.imp, T);
@@ -816,7 +883,7 @@ async function animaElemento(el, dir, cola = 1, sinCarga = false){
     const de = h.desde === "cielo" ? {x: T.x - 46, y: Math.max(4, T.y - 36)} : BASTON;
     const a = ang(de, T), dist = Math.hypot(T.x - de.x, T.y - de.y), c = Math.cos(a), s_ = Math.sin(a);
     const extra = h.largo ? {[h.largo]: Math.round(dist)} : {};
-    if (h.fx === "frostBreath") extra.power = Math.max(1, (dist + 14) / 72);          // que el soplo llegue al villano y no mucho más
+    if (h.fx === "frostBreath") extra.power = Math.max(1, (dist + 14) / 72 * (dist > 80 ? 1.08 : 1));   // que el soplo llegue al villano y no mucho más (de lejos, en diagonal, un poco más)
     if (h.fx === "fireBreath") extra.speed = Math.round(320 * Math.max(1, (dist + 12) / 64));
     const [bx, by] = h.boca || [0, 0];                  // boca: dónde nace el chorro dentro del efecto; se coloca en el bastón
     const e = lanza(h.fx, {x: Math.round(de.x - (bx * c - by * s_)), y: Math.round(de.y - (bx * s_ + by * c)), angle:a, ...extra, ...o}, h.vida);
@@ -846,7 +913,7 @@ async function animaElemento(el, dir, cola = 1, sinCarga = false){
     lanza(h.fx, {x: x0, y: sp.y, reach: Math.min(70, Math.round((156 - x0) / 1.55)), ...o}, h.vida);
     await espera(1300);
   } else if (h.m === "pantalla"){                     // cruza toda la escena: ventisca, tormenta de arena, aguacero
-    lanza(h.fx, {x: 80, y: 140, ...o}, h.vida);
+    lanza(h.fx, {x: 80, y: MAGO_XY.y + 58, ...o}, h.vida);
     if (h.extra){ await wait(h.extra[3]); lanza(h.extra[0], {...pie, ...h.extra[1]}, h.extra[2]); }
     await espera(1300);
   } else {
@@ -942,7 +1009,7 @@ async function animaVictoria(el, tipo){
 }
 async function animaContraataque(golpe){
   await tween("vdx", [-2, 2, -2, 2, -1, 1, 0], 0.5);                    // el villano se ríe
-  const b = vBox(), de = {x: b.x + 6, y: b.y + b.h * 0.5}, a = {x: 52, y: 104};
+  const b = vBox(), de = {x: b.x + 6, y: b.y + b.h * 0.5}, a = {x: MAGO_XY.x + 40, y: MAGO_XY.y + 22};
   lanza("magicMissile", {x: de.x, y: de.y + 26, flip: true, reach: Math.round(de.x - a.x), height: 26,
                          angle: Math.atan2(a.y - de.y, de.x - a.x) * -1}, null);
   if (golpe === 0){                                    // esquiva: salta a un lado justo antes del impacto y deja una estela
@@ -951,13 +1018,13 @@ async function animaContraataque(golpe){
     await wait(450); await anima({mdx: 0, mdy: 0}, 0.35);
   } else if (golpe === 1){                             // escudo de luz delante del mago
     await wait(650);
-    const esc = lanza("divineShield", {x: 46, y: 140, radius: 30, actor: actorDe(imgs.MAGO)}, 1.1); esc.mago = true;
+    const esc = lanza("divineShield", {x: MAGO_XY.x + 34, y: MAGO_XY.y + 58, radius: 30, actor: actorDe(imgs.MAGO)}, 1.1); esc.mago = true;
     await wait(380); an.shake = 0.15; an.amp = 1;
-    lanza("hitSpark", {x: 70, y: 100, palette: ["#2a1a06","#9a6a14","#d8a428","#ffd84a","#ffe9a0","#fff6d8","#ffffff"], flip: true}, 0.5);
+    lanza("hitSpark", {x: MAGO_XY.x + 58, y: MAGO_XY.y + 18, palette: ["#2a1a06","#9a6a14","#d8a428","#ffd84a","#ffe9a0","#fff6d8","#ffffff"], flip: true}, 0.5);
     await wait(700);
   } else {
     await wait(1050);
-    lanza("hitFlash", {x: 40, y: 154, actor: actorDe(imgs.MAGO), side: 1}, 0.7); an.shake = 0.4; an.amp = 3; await wait(700);
+    lanza("hitFlash", {x: MAGO_XY.x + 28, y: MAGO_XY.y + 72, actor: actorDe(imgs.MAGO), side: 1}, 0.7); an.shake = 0.4; an.amp = 3; await wait(700);
   }
   await wait(300);
 }
@@ -979,20 +1046,21 @@ const HADAS = [
    pal:["#101218","#22283a","#3a4256","#566078","#7c889e","#aab6c8","#dce4f0","#ffffff"]},
 ];
 let cine = null;
-const ESTRELLAS = Array.from({length:60}, () => [Math.floor(rnd() * 160), Math.floor(rnd() * 120), rnd() * 6]);
+const ESTRELLAS = Array.from({length:120}, () => [Math.floor(rnd() * 160), Math.floor(rnd() * 300), rnd() * 6]);
+const CY = 74;                                           // la cinemática, bajada al centro de la escena vertical
 function drawCine(g){
   const t = (performance.now() - cine.t0) / 1000, H = cine.hada;
-  ["#07060d","#0c0a18","#110e22","#161230","#1b1638","#201a40"].forEach((c,k) => { g.fillStyle = c; g.fillRect(0, k * 24, 160, 24); });
+  ["#07060d","#0a0816","#0c0a18","#0e0c1e","#110e22","#141028","#161230","#18143a","#1b1638","#1d183c","#201a40","#221c44"].forEach((c,k) => { g.fillStyle = c; g.fillRect(0, k * 27, 160, 27); });
   for (const [x, y, f] of ESTRELLAS){ const b = Math.sin(t * 3 + f) > 0.6; g.fillStyle = b ? "#e8e4f8" : "#3a3458"; g.fillRect(x, y, 1, 1); }
 }
 function drawHada(g){                                     // el hada va delante de la luz
   const t = (performance.now() - cine.t0) / 1000, H = cine.hada;
   {
     const cuerpo = imgs["HADA_" + H.id], ala = imgs["HADA_" + H.id + (Math.floor(t / 0.13) % 2 ? "_alaA" : "_alaB")];
-    const sube = Math.sin(t * 2.2) * 2, x = Math.round(80 - cuerpo.width / den(cuerpo) / 2), y = Math.round(56 - cuerpo.height / den(cuerpo) / 2 + sube);
+    const sube = Math.sin(t * 2.2) * 2, x = Math.round(80 - cuerpo.width / den(cuerpo) / 2), y = Math.round(CY + 56 - cuerpo.height / den(cuerpo) / 2 + sube);
     const tv = (performance.now() - cine.tVista) / 1000;
     const orbes = H.extra === "orbes" ? [["#f2701f",0],["#36a2e0",1.57],["#8e6638",3.14],["#c8f0e8",4.71]].map(([c, f]) => {
-      const a = t * 2 + f; return {c, x: 80 + Math.cos(a) * 30, y: 60 + Math.sin(a) * 9, delante: Math.sin(a) > 0};
+      const a = t * 2 + f; return {c, x: 80 + Math.cos(a) * 30, y: CY + 60 + Math.sin(a) * 9, delante: Math.sin(a) > 0};
     }) : [];
     const orbe = o => { g.fillStyle = "#17121f"; g.fillRect(Math.round(o.x) - 2, Math.round(o.y) - 2, 5, 5); g.fillStyle = o.c; g.fillRect(Math.round(o.x) - 1, Math.round(o.y) - 1, 3, 3); g.fillStyle = "#ffffff"; g.fillRect(Math.round(o.x) - 1, Math.round(o.y) - 1, 1, 1); };
     orbes.filter(o => !o.delante).forEach(orbe);
@@ -1003,28 +1071,28 @@ function drawHada(g){                                     // el hada va delante 
   }
 }
 async function desbloqueaHada(n){
-  const H = HADAS[n]; ocupado = true; $("goBtn").disabled = true;
-  VIVOS = []; banner(""); $("cine").classList.remove("on");
+  const H = HADAS[n]; ocupado = true; $("goBtn").disabled = true; hadaCalla();
+  VIVOS = []; banner(""); $("cine").classList.remove("on"); $("juego").classList.add("enCine");
   cine = {hada: H, t0: performance.now(), vista: false};
-  lanza("magicCircleCast", {x: 80, y: 136, palette: H.pal}, 3.9);
+  lanza("magicCircleCast", {x: 80, y: CY + 136, palette: H.pal}, 3.9);
   await wait(1750);
-  lanza("collectBurst", {x: 80, y: 70, palette: H.pal}, 1.3);
-  const sol = lanza("sunburst", {x: 80, y: 56, palette: H.sol || H.pal, light: H.sol ? 0.25 : 0.5}, null);
+  lanza("collectBurst", {x: 80, y: CY + 70, palette: H.pal}, 1.3);
+  const sol = lanza("sunburst", {x: 80, y: CY + 56, palette: H.sol || H.pal, light: H.sol ? 0.25 : 0.5}, null);
   cine.vista = true; cine.tVista = performance.now(); an.shake = 0.15; an.amp = 1;
-  if (H.extra === "plumas") lanza("featherBurst", {x: 80, y: 46, palette: H.pal}, 3);
-  if (H.extra === "copos") lanza("snowflakeBurst", {x: 80, y: 82}, 3);
-  if (H.extra === "confeti") lanza("confetti", {x: 80, y: 140}, 3.4);
+  if (H.extra === "plumas") lanza("featherBurst", {x: 80, y: CY + 46, palette: H.pal}, 3);
+  if (H.extra === "copos") lanza("snowflakeBurst", {x: 80, y: CY + 82}, 3);
+  if (H.extra === "confeti") lanza("confetti", {x: 80, y: CY + 140}, 3.4);
   if (H.extra === "niebla"){
-    lanza("poisonCloud", {x: 80, y: 136, palette: H.pal, spread: 0.8}, 3.5);
-    for (const w of [200, 900, 1600, 2400]) setTimeout(() => cine && lanza("hitSpark", {x: 96, y: 58, palette: H.pal}, 0.4), w);   // chasquidos en la mano
+    lanza("poisonCloud", {x: 80, y: CY + 136, palette: H.pal, spread: 0.8}, 3.5);
+    for (const w of [200, 900, 1600, 2400]) setTimeout(() => cine && lanza("hitSpark", {x: 96, y: CY + 58, palette: H.pal}, 0.4), w);   // chasquidos en la mano
   }
-  if (H.extra === "chispas") for (const [x, y, w] of [[62, 50, 0], [98, 44, 250], [70, 72, 500]]) setTimeout(() => lanza("hitSpark", {x, y, palette: H.pal}, 0.5), w);
+  if (H.extra === "chispas") for (const [x, y, w] of [[62, 50, 0], [98, 44, 250], [70, 72, 500]]) setTimeout(() => lanza("hitSpark", {x, y: CY + y, palette: H.pal}, 0.5), w);
   await wait(800);
   $("cineNombre").textContent = H.nombre;
   $("cineTexto").textContent = "Guarda tu partida aquí y trae un cuento nuevo para tu libro.";
   $("cine").classList.add("on");
   await new Promise(r => { $("cineBtn").onclick = r; });
-  sol.fx.stop(); $("cine").classList.remove("on"); cine = null; VIVOS = [];
+  sol.fx.stop(); $("cine").classList.remove("on"); $("juego").classList.remove("enCine"); cine = null; VIVOS = [];
   ocupado = false; $("goBtn").disabled = false;
 }
 document.querySelectorAll(".verHadas button").forEach(b => b.onclick = async () => { if (ocupado) return; await desbloqueaHada(+b.dataset.h); draw(); });
@@ -1054,21 +1122,34 @@ function pintaRetratos(){
   }
 }
 let hadaEspera = null;
-// Pone al hada a hablar. Sin «accion», espera a que se toque el bocadillo. Con «accion», el bocadillo se queda y lo que
-// cierra el paso es otra cosa (coger el bastón, lanzar): devuelve enseguida. «foco» resalta lo que el hada señala.
+// Pone al hada a hablar. Sin «accion», espera a que se toque: el bocadillo o CUALQUIER parte de la pantalla (la capa
+// «toque» lo recoge, para que ese toque no haga nada más). Con «accion», el bocadillo se queda y lo que cierra el paso es
+// otra cosa (coger el bastón, lanzar): devuelve enseguida y no tapa nada. «foco» resalta lo que el hada señala.
 function hadaDice(txt, {accion = false, foco: f = null, donde = "hada"} = {}){
-  const box = $(donde); box.querySelector(".hadaTxt").textContent = txt;
+  const box = $(donde), capa = $(donde === "hada" ? "toque" : "toqueRueda"); box.querySelector(".hadaTxt").textContent = txt;
   box.classList.remove("on"); void box.offsetWidth; box.classList.add("on"); box.classList.toggle("espera", accion);
-  foco(f); pintaRetratos();
-  if (accion){ box.onclick = null; return Promise.resolve(); }
+  foco(f); pintaRetratos(); if (donde === "hada") colocaHada();
+  if (accion){ box.onclick = null; capa.classList.remove("on"); capa.onclick = null; return Promise.resolve(); }
   const listo = performance.now() + 250;                 // un toque doble no se salta el bocadillo siguiente
   return new Promise(r => {
-    const toca = () => { if (performance.now() < listo) return; box.onclick = box.onkeydown = null; hadaEspera = null; box.classList.remove("on"); foco(null); r(); };
-    box.onclick = toca; box.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); toca(); } };
+    const toca = e => { e?.stopPropagation?.(); if (performance.now() < listo) return;
+      box.onclick = box.onkeydown = capa.onclick = null; capa.classList.remove("on"); hadaEspera = null; box.classList.remove("on"); foco(null); colocaHada(); r(); };
+    box.onclick = toca; capa.onclick = toca; capa.classList.add("on");
+    box.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); toca(); } };
     hadaEspera = toca;
   });
 }
-function hadaCalla(){ for (const id of ["hada", "wheelHada"]){ const b = $(id); b.classList.remove("on", "espera"); b.onclick = b.onkeydown = null; } hadaEspera = null; foco(null); }
+function hadaCalla(){ for (const id of ["hada", "wheelHada"]){ const b = $(id); b.classList.remove("on", "espera"); b.onclick = b.onkeydown = null; }
+  for (const id of ["toque", "toqueRueda"]){ $(id).classList.remove("on"); $(id).onclick = null; }
+  hadaEspera = null; foco(null); colocaHada(); }
+// El hada va arriba, bajo la barra; si ahí tapara el bocadillo del villano (o al villano), baja junto al botón.
+function colocaHada(){
+  const h = $("hada"), J = $("juego"); h.classList.remove("abajo"); J.classList.remove("hadaAbajo");
+  if (!h.classList.contains("on")) return;
+  const rh = h.getBoundingClientRect(), b = $("vBoca"), rb = b.getBoundingClientRect(), choca = r => r.width && r.top - 20 < rh.bottom + 6 && r.bottom > rh.top;   // 20: la pestaña del nombre
+  const vb = vVisible() ? cajaCss() : null;
+  if ((b.classList.contains("on") && getComputedStyle(b).display !== "none" && choca(rb)) || (vb && vb.top < rh.bottom + 4)){ h.classList.add("abajo"); J.classList.add("hadaAbajo"); }
+}
 
 // ---------- portada y menú
 const LS = {visto: "mago-tutorial-visto", consejos: "mago-consejos"};
@@ -1143,7 +1224,7 @@ async function consejo(){
 // ---------- tutorial: el hada guía; cae el bastón, se coge, y tres monstruos se vencen con la luz mágica eligiendo solo la altura
 let tutGen = 0;
 const LUZ = ["#2a1a06","#5a3a0c","#9a6a14","#d8a428","#ffd84a","#ffe9a0","#fff6d8","#ffffff"];   // blanco-dorado
-const CAIDO = {x: 88, y: 134};                         // dónde queda el bastón: tumbado en la hierba, delante del mago
+const CAIDO = {x: 96, y: 262};                         // dónde queda el bastón: tumbado en la hierba, a la derecha del mago
 const comillas = t => "«" + String(t || "").replace(/^«|»$/g, "") + "»";
 async function tutorial(){
   const g = ++tutGen, sigue = () => g === tutGen && modo === "tut";
@@ -1151,16 +1232,14 @@ async function tutorial(){
   modo = "tut"; enCurso = false; aJuego(); $("caseEl").classList.add("enTut", "sinVillano", "sinDlg");
   tut = {m: null, k: -1, baston: false, caido: null, vacio: true, entra: null, tiempo: false, resuelve: null};
   an.mdx = an.mdy = an.vdx = an.vdy = 0; an.esc = 1; an.mut = null; st.gone = false; ocupado = false;
-  ponFondo(imgs.F0 ? 0 : 1); banner(""); $("lblTxt").textContent = "Tutorial"; $("nVill").textContent = ""; $("goBtn").textContent = "Preparar ataque"; $("goBtn").onclick = openWheel;
+  ponFondo(imgs.F0 || imgs.V0 ? 0 : 1); banner(""); $("tip").textContent = ""; $("msg").textContent = ""; $("lblTxt").textContent = "Tutorial"; $("nVill").textContent = ""; $("goBtn").textContent = "Preparar ataque"; $("goBtn").onclick = openWheel;
   draw(); scrollTo({top: 0});
   await wait(400); if (!sigue()) return;
   await hadaDice(P.hola); if (!sigue()) return;
   hadaDice(P.baston, {accion: true});
   await caeBaston(); if (!sigue()) return;
   const cb = $("cogerBtn");                            // el botón «Coger» aparece encima de lo que ha caído
-  const hB = imgs.BASTON.height / den(imgs.BASTON);
-  cb.style.left = (CAIDO.x / 160 * 100) + "%"; cb.style.top = ((CAIDO.y - hB - 3) / 144 * 100) + "%";
-  cb.classList.add("on");
+  colocaCoger(); cb.classList.add("on");
   await new Promise(r => cb.onclick = r); cb.onclick = null; cb.classList.remove("on"); foco(null);
   if (!sigue()) return;
   await cogeBaston(); if (!sigue()) return;
@@ -1303,9 +1382,9 @@ function show(){
   $("caseEl").classList.remove("enTut", "sinVillano", "sinDlg"); $("lblTxt").textContent = "Villano";
   const vi = v(); st.gone=false; an.esc = 1; an.mut = null;
   ponFondo(faseDe(numV()), fondo.n === 0);          // al salir de la plaza del tutorial, funde a la pradera
-  $("nVill").textContent = vi.num || st.i+1; $("score").textContent = st.score; $("best").textContent = best;
+  $("nVill").textContent = vi.num || st.i+1; $("score").textContent = st.score; $("vBoca").classList.remove("verLook");
   $("vName").textContent = vi.n; $("vLook").textContent = vi.look; $("vSay").textContent = "«" + vi.say + "»";
-  $("tip").textContent = vi.tip || (st.i===0 ? "Mira al villano y lee lo que dice. Cuando sepas su debilidad, pulsa Preparar ataque." : "");
+  $("tip").textContent = vi.tip || (st.i===0 ? "Lee su bocadillo (tócalo para ver cómo es). Cuando sepas su debilidad, pulsa Preparar ataque." : "");
   $("msg").textContent = ""; setTries(); banner(""); draw();
   $("goBtn").textContent = "Preparar ataque"; $("goBtn").disabled = false; $("goBtn").onclick = openWheel;
   consejo();
@@ -1400,15 +1479,21 @@ const separador = r => `<g class="deco"><circle r="${r}" fill="none" stroke="${T
 function sale(am, dist){ return `transform="translate(${(dist*Math.sin(am)).toFixed(1)} ${(-dist*Math.cos(am)).toFixed(1)})"`; }
 // Haz del tiempo: un ARO DE LUZ sobre el borde exterior de la rueda (encima del aro de metal) que se CONSUME. Sergio
 // (9-dic): el círculo que crecía «da la sensación de que se está consiguiendo más poder»; mejor «una luz que se va
-// consumiendo… un círculo que, en vez de irse haciendo, va marcha atrás». Al abrir la rueda está lleno; el arco va de
-// arriba en el sentido de las agujas y su punta retrocede (sentido antihorario) hasta arriba, donde se apaga al acabarse
-// el tiempo. El aspecto es el aprobado: amarillo eléctrico, irregular (cada 65 ms cambia de forma, con tramos tranquilos,
+// consumiendo… un círculo que, en vez de irse haciendo, va marcha atrás». Al abrir la rueda está lleno; el arco se
+// calcula de arriba en el sentido de las agujas con la punta retrocediendo, y se pinta reflejado (HAZ_HORARIO, más abajo):
+// en pantalla, la punta que se consume avanza en el sentido de las agujas hasta arriba, donde se apaga al acabarse el
+// tiempo. El aspecto es el aprobado: amarillo eléctrico, irregular (cada 65 ms cambia de forma, con tramos tranquilos,
 // tramos bravos y a ratos un pico) y puntitos de tinta como ceniza. En el último tercio tiembla más, parpadea y pasa a
 // naranja y rojo; la punta que se consume suelta chispas y ceniza. Los límites de cada anillo (sin altura o sin
 // elemento a tiempo, se acaba) siguen en el mismo instante que antes y se marcan en el aro con una muesca mientras falte
 // esa elección. Todo sale de un azar fijo por tiempo (igual en cada partida y en las pruebas); sin filtros.
 // Con prefers-reduced-motion: arco liso que se acorta, sin parpadeo, temblor, chispas ni ceniza.
 const HAZ_QUIETO = QUIETO;
+// Sentido (Sergio, 9-dic: «me gustaría más que fuese al revés»): el aro se dibuja como siempre y se refleja en espejo,
+// así lo que queda va de arriba en sentido antihorario y la punta que se consume avanza en el de las agujas del reloj
+// (arriba a la derecha, por la derecha baja, por abajo va de derecha a izquierda y sube por la izquierda). Con false,
+// el sentido de antes.
+const HAZ_HORARIO = true;
 const azar = n => { const x = Math.sin(n*127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const HAZ_PASO = 65, HAZ_CENIZA = 12, HAZ_CHISPAS = 12, DOSPI = 2*Math.PI;
 let hazQ = 1;                                             // lo que queda del tiempo: 1 lleno, 0 agotado
@@ -1429,7 +1514,7 @@ function hazArco(r, q){                                   // arco exacto desde a
   const a = q * DOSPI; return `M0 ${-r}A${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${(r*Math.sin(a)).toFixed(2)} ${(-r*Math.cos(a)).toFixed(2)}`;
 }
 function hazSVG(){                                      // nace ya con la forma de este instante (al repintar la rueda no parpadea)
-  return `<g class="deco" id="haz" fill="none" stroke-linejoin="miter" stroke-linecap="round">`
+  return `<g class="deco" id="haz" fill="none" stroke-linejoin="miter" stroke-linecap="round"${HAZ_HORARIO ? ' transform="scale(-1 1)"' : ""}>`
     + `<path id="beamGlow" stroke-width="16" opacity=".3"/><path id="beamSombra" stroke="#17121f" stroke-width="10" opacity=".45"/>`
     + `<path id="beamArc" stroke-width="${HAZ_QUIETO ? 6 : 5}"/><path id="beam" stroke-width="2"/>`
     + `<path id="beamMarcas" stroke="#17121f" stroke-width="5" stroke-linecap="butt"/><path id="beamMarcasLuz" stroke="#fff" stroke-width="2" stroke-linecap="butt"/>`
@@ -1515,7 +1600,7 @@ function hazTick(e){
   el("haz").setAttribute("opacity", parpa ? (.45 + .25 * azar(paso + .9)).toFixed(2) : "1");
   el("beamGlow").setAttribute("opacity", ((.24 + .08 * azar(paso + .15)) * (1 + .5 * T.k)).toFixed(2));
 }
-window.__haz = () => ({q: hazQ, r: hazRadio()});                                       // para pruebas/haz.py
+window.__haz = () => ({q: hazQ, r: hazRadio(), horario: HAZ_HORARIO});                                       // para pruebas/haz.py
 function wheelSVG(){
   R = tut ? RT : hasTipo() ? R3 : R0; nClip = 0;
   const e0 = hasDir()? R.d1+4 : R.c+4, els = tut ? [] : st.known, n = els.length, step = 2*Math.PI/n, fin = R.t1 || R.e1;
@@ -1600,28 +1685,50 @@ $("wheel").addEventListener("pointerdown", e=>{
     if (!sel.el || !sel.dir){ aviso(sel.dir ? "Primero el elemento" : "Primero la altura"); return; }
     sel.tipo = t.dataset.tipo; wheelSVG(); setTimeout(cast, 120); return;
   }
-  const el = t.dataset.el;
+  const el = t.dataset.el; let nuevo = null;
   if (hasDir() && !sel.dir){ aviso("Primero la altura"); return; }   // con alturas, el elemento va después: no se elige
   if (sel.el === el){ sel.el = null; }
   else if (sel.el){
     const key = [sel.el, el].sort().join("+"), mix = RECIPES[key];
     if (mix){
-      if (!st.known.includes(mix)){ st.known.push(mix); $("msg").textContent = "¡Has descubierto " + mix + "!"; }
+      if (!st.known.includes(mix)){ st.known.push(mix); $("msg").textContent = "¡Has descubierto " + mix + "!"; nuevo = mix; }
       sel.el = mix;
     } else sel.el = el;
   } else sel.el = el;
   wheelSVG();
+  if (nuevo) aviso("¡Has descubierto " + nuevo + "!", true);   // la rueda tapa la escena: el aviso va en la rueda
 });
 let avisoT = 0;
-function aviso(txt){                                    // la línea de fichas avisa un momento de lo que falta y vuelve
-  $("selTxt").innerHTML = `<span class="aviso">${txt}</span>`;
+function aviso(txt, bueno = false){                      // la línea de fichas avisa un momento (de lo que falta o de lo descubierto) y vuelve
+  $("selTxt").innerHTML = `<span class="aviso${bueno ? " bueno" : ""}">${txt}</span>`;
   clearTimeout(avisoT); avisoT = setTimeout(() => { if ($("wheelBox").classList.contains("on")) wheelSVG(); }, 1400);
 }
-$("cancelBtn").onclick = ()=>{ closeWheel(); $("msg").textContent = "Guardas el hechizo y vuelves a pensar. El haz empezará de nuevo.";
+$("cancelBtn").onclick = ()=>{ closeWheel(); const txt = "Guardas el hechizo y vuelves a pensar. El haz empezará de nuevo.";
+  $("msg").textContent = txt; setTimeout(() => { if ($("msg").textContent === txt) $("msg").textContent = ""; }, 3500);
   if (tut?.resuelve && !ocupado) hadaDice($("hada").querySelector(".hadaTxt").textContent, {accion: true, foco: "goBtn"}); };
 
 // ---------- resolver
 let ocupado = false;
+// El villano dice su reacción en su bocadillo un rato y vuelve a su pista, para leerla otra vez.
+let diceT = 0;
+function dice(txt){
+  const vi = v(); if (!vi) return; clearTimeout(diceT); $("vBoca").classList.remove("verLook");
+  $("vSay").textContent = comillas(txt);
+  diceT = setTimeout(() => { if (v() === vi && !st.gone) $("vSay").textContent = comillas(vi.say); }, 4500);
+}
+// Tocar al villano (o su bocadillo) enseña cómo es (la descripción) en el bocadillo; otro toque, o a los 6 s, vuelve.
+let lookT = 0;
+function verLook(){
+  const B = $("vBoca"); if (!vVisible() || !$("vLook").textContent) return;
+  clearTimeout(lookT); B.classList.toggle("verLook");
+  if (B.classList.contains("verLook")) lookT = setTimeout(() => B.classList.remove("verLook"), 6000);
+}
+$("vBoca").addEventListener("click", verLook);
+$("screen").addEventListener("click", e => {
+  if (e.target !== cv || !vVisible()) return;
+  const r = $("screen").getBoundingClientRect(), c = cajaCss(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (x >= c.left && x <= c.right && y >= c.top && y <= c.bottom) verLook();
+});
 // reacciones al fallar: las propias del villano (campo «fallos» de datos/villanos_textos.json) o, si no tiene, las genéricas
 const frase = (clave, generica) => (v().fallos && v().fallos[clave]) || generica;
 async function cast(){
@@ -1656,12 +1763,13 @@ async function cast(){
   else if (vi.dir!=="—" && dirOK) clue = frase("lleno", "«Me has dado de lleno… pero ni cosquillas.»");
   else clue = frase("nada", "«¡Ja! Ni lo he notado.»");
   $("msg").textContent = spell + ". " + clue;
+  dice(clue);
   await fail(spell + ". " + clue);
 }
 async function timeout(){
   closeWheel(); if (ocupado) return; ocupado = true; $("goBtn").disabled = true;
   const t = "Se acaba el tiempo y el hechizo no sale. " + frase("tiempo", "El villano se ríe.");
-  $("msg").textContent = t;
+  $("msg").textContent = t; if (/^«/.test(frase("tiempo", ""))) dice(frase("tiempo", ""));
   await fail(t);
 }
 async function fail(text){
@@ -1685,12 +1793,14 @@ window.__villanos = V;
 window.__nombre = (s, conDir, conTipo) => nombreHechizo(s, conDir, conTipo);   // para pruebas/orden_y_nombres.py
 window.__sel = () => ({...sel});
 window.__ve = i => { st.i = i; st.tries = 0; show(); };                          // para pruebas/movil.py: poner un villano
-window.__fx = {vivos: () => VIVOS, caja: () => vBox(), punto: d => punto(d)};   // para pruebas/impactos.py: medir dónde caen los efectos
+window.__fx = {vivos: () => VIVOS, caja: () => vBox(), punto: d => punto(d)};
+window.__cajaV = () => { if (!vVisible()) return null; const c = cajaCss(), r = $("screen").getBoundingClientRect();   // la caja del villano en la página
+  return {left: c.left + r.left, top: c.top + r.top, right: c.right + r.left, bottom: c.bottom + r.top}; };   // para pruebas/impactos.py: medir dónde caen los efectos
 window.__remate = (i, el) => { st.i = i; st.tries = 0; show(); animaVictoria(el); };
 window.__fallo = (el) => { sel = {dir: "Medio", el, tipo: hasTipo() ? "Disparo" : null}; cast(); };
 window.__probarSol = () => { const x = v(); window.__prueba(st.i, x.el, x.dir === "—" ? "Medio" : x.dir, x.tipo); };
 window.__prueba = (i, el, dir, tipo) => { st.i = i; st.tries = 0; show(); if (!st.known.includes(el)) st.known.push(el); sel = {dir, el, tipo: tipo || null}; cast(); };
-function saveBest(){ if (st.score > best){ best = st.score; try{localStorage.setItem("mago-proto-best", best)}catch(e){} } $("best").textContent = best; }
+function saveBest(){ if (st.score > best){ best = st.score; try{localStorage.setItem("mago-proto-best", best)}catch(e){} } }
 function next(){
   const b = $("goBtn");
   if (st.i === V.length-1){
@@ -1699,7 +1809,7 @@ function next(){
     return;
   }
   function fin(){
-    b.textContent = "Jugar otra vez";
+    b.textContent = "Jugar otra vez"; $("msg").textContent = ""; banner("");   // que se lea el final (los avisos salen de uno en uno)
     $("tip").textContent = "¡Has llegado al Hada Helada! Aquí seguiría el tramo «Combinar» hasta el villano 75.";
     b.onclick = ()=>{ st = {i:0,tries:0,score:0,ckI:0,ckScore:0,known:["Fuego","Agua","Tierra","Aire"],over:false,gone:false}; show(); };
     return;
@@ -1714,20 +1824,71 @@ function next(){
     if (h === 1) $("tip").textContent = "Segunda hada: si pierdes, vuelves aquí. " + (v().tip || "");
   };
 }
-// ---------- la escena se ajusta a la pantalla: a todo lo ancho si cabe; si no, encoge lo justo para que el diálogo, el
-// hada y el botón se vean sin scroll. Si perder un poco de tamaño (≤ 6 %) deja una escala entera en píxeles del
-// dispositivo, se usa esa, para que todos los píxeles del dibujo midan igual.
+// ---------- la escena ocupa toda la pantalla: a todo lo ancho (K px por píxel lógico); si el móvil es más alargado que
+// 1:2, el cielo sigue por arriba (el color del cielo del fondo); si es más corto, se recorta lo mismo por arriba y por
+// abajo (como mucho unos 18 píxeles lógicos con la columna limitada a 9:16). La barra, los bocadillos, los avisos y el
+// botón van encima, en píxeles de la pantalla.
+let K = 2, TOPC = 0;                                     // px de pantalla por píxel lógico y dónde empieza el lienzo
+const aCss = (x, y) => ({x: x * K, y: y * K + TOPC});   // de la escena (lógicos) a la pantalla (px dentro de .screen)
 function encaja(){
-  const E = $("escena"), S = $("screen"), W = E.clientWidth; if (!W) return;
-  const pide = Math.round(W * 144 / 160) + 8 + "px";     // a todo lo ancho, más los dos bordes
-  if (E.style.height !== pide) E.style.height = pide;
-  const H = E.clientHeight, dpr = devicePixelRatio || 1;
-  let k = Math.min(W / 160, H / 144); const ki = Math.floor(k * dpr) / dpr;
-  if (ki > 0 && ki >= k * 0.94) k = ki;
-  const w = Math.floor(160 * k * 100) / 100 + "px", h = Math.floor(144 * k * 100) / 100 + "px";
-  if (S.style.width !== w || S.style.height !== h){ S.style.width = w; S.style.height = h; }
+  const S = $("screen"), W = S.clientWidth, H = S.clientHeight; if (!W || !H) return;
+  K = W / ANCHO; const hl = H / K;
+  TOPC = hl >= ALTO ? (hl - ALTO) * K : -(ALTO - hl) / 2 * K;
+  const t = Math.round(TOPC * 100) / 100 + "px", h = Math.round(ALTO * K * 100) / 100 + "px";
+  if (cv.style.top !== t) cv.style.top = t; if (cv.style.height !== h) cv.style.height = h;
+  const J = $("juego"), barra = $("barra").offsetHeight, go = $("goBtn"), boton = H - go.offsetTop;
+  J.style.setProperty("--barra", barra + "px"); J.style.setProperty("--altoBoton", boton + "px");
+  colocaBocadillo(); colocaCoger(); colocaHada();
 }
-if (window.ResizeObserver){ const ro = new ResizeObserver(encaja); ro.observe($("escena")); ro.observe($("caseEl")); }
+const vVisible = () => modo !== "menu" && !cine && !st.gone && !!v() && !(tut && (tut.vacio || !tut.m));
+function cajaCss(){                                      // la caja del villano en la pantalla (sin los temblores)
+  const b = vBox(), p = aCss(b.x, b.y);
+  return {left: p.x, top: p.y, right: p.x + b.w * K, bottom: p.y + b.h * K, w: b.w * K, h: b.h * K};
+}
+// El bocadillo del villano: encima de su cabeza, con la cola hacia él. Si no cabe entre la barra y la cabeza, a su
+// izquierda, con la cola hacia su cara; y si tampoco, arriba del todo (pisando lo justo de la cabeza, nunca la cara).
+function colocaBocadillo(){
+  const B = $("vBoca"), J = $("juego");
+  J.classList.toggle("sinV", !vVisible());
+  if (!vVisible() || !v() || !imgs[v().id]) return;
+  const S = $("screen"), W = S.clientWidth, c = cajaCss(), top0 = J.style.getPropertyValue("--barra") ? parseFloat(J.style.getPropertyValue("--barra")) + 22 : 70;
+  B.classList.remove("abajo", "lado"); B.style.left = "8px"; B.style.width = Math.min(W - 16, 340) + "px"; B.style.top = "0px";
+  const cola = $("vCola"), cx = (c.left + c.right) / 2;
+  let w = Math.min(W - 16, 340), hB = B.offsetHeight;
+  if (c.top - 14 - hB >= top0){                          // encima
+    const x = Math.max(8, Math.min(W - 8 - w, cx - w / 2));
+    B.classList.add("abajo"); B.style.left = x + "px"; B.style.top = (c.top - 14 - hB) + "px";
+    cola.style.left = Math.max(10, Math.min(w - 30, cx - x - 11)) + "px"; cola.style.top = "";
+    return;
+  }
+  const wl = c.left - 22;                                // a su izquierda
+  if (wl >= 150){
+    B.style.width = wl + "px"; hB = B.offsetHeight;
+    const y = Math.max(top0, Math.min(c.top + c.h * 0.25 - hB / 2, c.top + c.h * 0.6 - hB));
+    if (y + hB < c.bottom + 40){
+      B.classList.add("lado"); B.style.left = "8px"; B.style.top = y + "px";
+      cola.style.left = ""; cola.style.top = Math.max(8, Math.min(hB - 30, c.top + c.h * 0.3 - y)) + "px";
+      return;
+    }
+    B.style.width = w + "px"; hB = B.offsetHeight;
+  }
+  const x = Math.max(8, Math.min(W - 8 - w, cx - w / 2));     // arriba del todo
+  B.classList.add("abajo"); B.style.left = x + "px"; B.style.top = top0 + "px";
+  cola.style.left = Math.max(10, Math.min(w - 30, cx - x - 11)) + "px";
+}
+let bocaClave = "";
+function vigilaBocadillo(){                              // recoloca el bocadillo cuando cambia algo que lo mueve
+  if (modo === "menu") return;
+  const b = vVisible() ? vBox() : null;
+  const k = [vVisible(), b && [b.x, b.y, b.w, b.h].join(","), $("vSay").textContent, $("vName").textContent, $("vBoca").className, $("caseEl").className, K, TOPC].join("|");
+  if (k !== bocaClave){ bocaClave = k; colocaBocadillo(); if ($("hada").classList.contains("on")) colocaHada(); }
+}
+function colocaCoger(){
+  const cb = $("cogerBtn"); if (!tut?.caido || !imgs.BASTON) return;
+  const hB = imgs.BASTON.height / den(imgs.BASTON), p = aCss(CAIDO.x, CAIDO.y - hB - 3);
+  cb.style.left = p.x + "px"; cb.style.top = p.y + "px";
+}
+if (window.ResizeObserver){ const ro = new ResizeObserver(encaja); ro.observe($("screen")); ro.observe($("caseEl")); }
 addEventListener("resize", encaja); addEventListener("orientationchange", encaja);
 
 // ---------- precarga: nada empieza (portada, tutorial ni juego) hasta que todas las imágenes están decodificadas. Así no se

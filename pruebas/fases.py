@@ -13,13 +13,14 @@ def comprueba(ok, que):
     print("OK " if ok else "MAL", que)
     if not ok: malos.append(que)
 
+TW, TH = 200, 410                                   # cada foto de la tira (la pantalla vertical de 420×860)
 fase = lambda n: 1 if n <= 10 else 2 if n <= 25 else 3 if n <= 55 else 4
 
 async def lienzo(pg):
-    return Image.open(io.BytesIO(await pg.locator("#cv").screenshot())).convert("RGB").resize((320, 288), Image.NEAREST)
+    return Image.open(io.BytesIO(await pg.locator("#screen").screenshot())).convert("RGB").resize((TW, TH), Image.LANCZOS)
 
 async def pantalla(pg):
-    return Image.open(io.BytesIO(await pg.locator(".screen").screenshot())).convert("RGB").resize((320, 288), Image.LANCZOS)
+    return Image.open(io.BytesIO(await pg.locator("#screen").screenshot())).convert("RGB").resize((TW, TH), Image.LANCZOS)
 
 async def elige(pg, i):
     await pg.evaluate("i => { const o = document.getElementById('devSel'); o.value = i; document.getElementById('devGo').click(); }", i)
@@ -93,9 +94,10 @@ async def main():
 
     ims = fondos + [(n, im) for n, im, _ in cartel]
     cols = 4; filas = (len(ims) + cols - 1) // cols
-    o = Image.new("RGB", (cols * 328 + 8, filas * 312 + 8), (23, 18, 31)); d = ImageDraw.Draw(o)
+    cols = 6; filas = (len(ims) + cols - 1) // cols
+    o = Image.new("RGB", (cols * (TW + 8) + 8, filas * (TH + 24) + 8), (23, 18, 31)); d = ImageDraw.Draw(o)
     for k, (n, im) in enumerate(ims):
-        x, y = 8 + (k % cols) * 328, 8 + (k // cols) * 312
+        x, y = 8 + (k % cols) * (TW + 8), 8 + (k // cols) * (TH + 24)
         d.text((x, y), n, fill=(236, 235, 245)); o.paste(im, (x, y + 16))
     rutas.REVISION.mkdir(parents=True, exist_ok=True); o.save(rutas.REVISION / "fases.png")
     print("tira:", rutas.REVISION / "fases.png"); print("fallidos:", malos)

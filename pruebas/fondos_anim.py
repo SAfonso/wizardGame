@@ -15,7 +15,7 @@ def comprueba(ok, que):
     if not ok: malos.append(que)
 
 async def lienzo(pg):
-    return Image.open(io.BytesIO(await pg.locator("#cv").screenshot())).convert("RGB").resize((320, 288), Image.NEAREST)
+    return Image.open(io.BytesIO(await pg.locator("#cv").screenshot())).convert("RGB").resize((320, 640), Image.NEAREST)
 
 def distintos(a, b):
     return ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 8 else 0).histogram()[255]
@@ -68,7 +68,7 @@ async def main():
         comprueba(not errs, "sin errores de consola (reduced-motion)")
         await b.close()
 
-    w, h = 320, 288
+    w, h = 320, 640
     o = Image.new("RGB", (2 * (w + 8) + 8, len(tira) * (h + 22) + 8), (23, 18, 31)); dr = ImageDraw.Draw(o)
     for k, (n, a, b2) in enumerate(tira):
         y = 8 + k * (h + 22)
