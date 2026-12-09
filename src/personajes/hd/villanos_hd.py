@@ -283,16 +283,32 @@ def piedrecita():
 
 
 # ---------------------------------------------------------------- T07 cazo con patas (128x116)
+OXIDO = tonos(["#e08a48", "#c46a32", "#9a4a24", "#723018", "#4a1e10"], 8)
+VAHO = tonos(["#f4f2fa", "#d8d4e6", "#b4aec8", "#8a84a2", "#625c7a"], 8)
+
+
+def voluta(C, pts, r0, r1, sueltas, rnd):
+    """Vapor que sube: bollos que se solapan a lo largo de una curva y engordan hacia arriba; al final se
+    sueltan en bocanadas (x, y, r) separadas que se van deshaciendo."""
+    lin = curva(pts, n=10, cerrada=False); n = len(lin); bollos = []
+    for k in range(0, n, 3):
+        x, y = lin[k]; r = (r0 + (r1 - r0) * k / n) * (0.85 + 0.3 * ((k // 3) % 2))   # borde abollonado
+        bollos.append((x, y, r, r * 0.85))
+    m, I = union_I(C, bollos, spec=0.1, mezcla=0.6)
+    I = I * (1 - 0.3 * np.clip((C.yy - pts[-1][1]) / (pts[0][1] - pts[-1][1]), 0, 1))  # más denso y oscuro abajo
+    C.pieza(m, C.color(np.clip(I * 0.85 + 0.2, 0, 1), VAHO, dither=0.35), perfil=VAHO[6])
+    for x, y, r in sueltas:                                                     # bocanadas sueltas, cada vez más tenues
+        b = C.elipse(x, y, r, r * 0.8)
+        Ib = C.I_esfera(x - r * 0.3, y - r * 0.3, r * 1.2, r)
+        C.pieza(b, C.color(np.clip(Ib * 0.7 + 0.3, 0, 1), VAHO, dither=0.35), perfil=VAHO[6])
+    return m
+
+
 def cazo():
     C = Comp(128, 116); rnd = random.Random(7)
-    # mango de madera por detrás, con tiras de cuero y un aro de hierro para colgarlo
-    mango = C.capsula((96, 56), (120, 54), 4.6)
-    C.pieza(mango, C.color(C.I_cil((96, 56), (120, 54), 4.6, spec=0.3), MADERA), perfil=MADERA[6])
-    for x in (102, 108):
-        t = C.capsula((x, 50), (x + 1, 61), 2)
-        C.pieza(t, C.color(C.I_cil((x, 50), (x + 1, 61), 2, spec=0.2), CUERO, dither=0), perfil=CUERO[5])
-    aro = C.elipse(124, 55, 4.2, 5.4) & ~C.elipse(124, 55, 2, 3.2)
-    C.pieza(aro, C.color(C.I_esfera(123, 54, 4.2, 5.4, spec=0.5), HIERRO), perfil=HIERRO[9])
+    # vapor: sale de la rendija entre tapa y reborde, así que se pinta antes que lo que lo contiene
+    voluta(C, [(18, 40), (13, 34), (11, 27), (14, 21), (12, 14)], 2.0, 5.6, [(9, 8, 3.6), (15, 4.5, 2.4), (10, 1.8, 1.3)], rnd)
+    voluta(C, [(106, 32), (110, 27), (110, 21), (113, 15)], 1.8, 4.6, [(116, 9, 3.0), (111, 5, 1.8), (116, 2, 1.1)], rnd)
     # patas de hierro forjado: cilindros con anillo y pie de garra, que nacen bajo la panza
     for x0 in (36, 62, 88):
         a, b = (x0, 84), (x0 - 1, 104)
@@ -302,45 +318,94 @@ def cazo():
         for dx in (-5, -1, 3):
             dm = C.capsula((x0 + dx, 109), (x0 + dx - 2, 112), 1.6, 1)
             C.pieza(dm, C.color(C.I_cil((x0 + dx, 109), (x0 + dx - 2, 112), 1.6, spec=0.4), HIERRO, dither=0), perfil=HIERRO[9])
-    # el cuerpo: cilindro panzudo; hollín abajo, óxido en manchas, abolladura con su luz
-    cuerpo = C.poly([(14, 46), (114, 46), (110, 78), (98, 90), (30, 90), (18, 78)])
-    nx = np.clip((C.xx - 64) / 52, -1, 1); ny = np.clip((C.yy - 60) / 44, -1, 1) * 0.6
-    I = C._I(nx, ny, np.sqrt(np.clip(1 - nx * nx, 0.05, 1)), spec=0.5, brillo=16)
-    C.pieza(cuerpo, C.color(I, HIERRO), perfil=HIERRO[9])
-    for k, y0 in enumerate(range(66, 92, 4)):                                   # hollín que sube degradado desde abajo
-        banda = cuerpo & (C.yy >= y0) & (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] < 0.25 + k * 0.12)
-        C.oscurece(banda, 0.86)
-    for cx_, cy_ in [(34, 70), (86, 62), (70, 82)]:
-        for _ in range(26):
-            x, y = cx_ + rnd.randint(-5, 5), cy_ + rnd.randint(-3, 3)
-            if cuerpo[y, x]: C.px([(x, y)], rnd.choice(["#8a4a2c", "#a85a30", "#6a3020", "#c87040"]))
-    ab = C.elipse(60, 76, 4.4, 3.2)
-    C.oscurece(ab & (C.xx > 59), 0.7); C.px([(57, 74), (58, 73)], HIERRO[1])
-    # remaches de la costura y reborde con labio
+    # el cuerpo: panza de hierro fundido, hombros bajo el reborde y fondo redondo
+    cuerpo = C.poly(curva([(18, 46), (40, 47), (64, 47.5), (88, 47), (110, 46), (115.5, 54), (116.5, 64), (113, 75),
+                           (104, 85), (86, 91.5), (64, 93), (42, 91.5), (24, 85), (15, 75), (11.5, 64), (12.5, 54)], n=8))
+    nx = np.clip((C.xx - 64) / 54, -0.98, 0.98); ny = np.clip((C.yy - 60) / 40, -0.95, 0.95)
+    nz = np.sqrt(np.clip(1 - nx * nx * 0.9 - ny * ny * 0.6, 0.04, 1))
+    I = C._I(nx, ny * 0.8, nz, spec=0.45, brillo=14)
+    I = I * (1 - 0.22 * np.clip((C.yy - 72) / 20, 0, 1))                        # hollín suave hacia el fondo
+    dt = ndimage.distance_transform_edt(cuerpo)
+    filo = np.clip(1 - dt / 3.5, 0, 1) * np.clip(nx * 0.6 + ny * 0.9 - 0.25, 0, 1)
+    I = I + 0.22 * filo                                                         # luz rebotada abajo a la derecha
+    C.pieza(cuerpo, C.color(np.clip(I, 0, 1), HIERRO, dither=0.1), perfil=HIERRO[9])
+    # óxido en placas de borde comido, con chorretones que bajan
+    ruido = ndimage.gaussian_filter(np.array([[rnd.random() for _ in range(128)] for _ in range(116)]), 1.1)
+    ruido = (ruido - ruido.mean()) / ruido.std()
+    for cx_, cy_, rx, ry, chorros in [(33, 70, 7, 4.5, [(30, 3), (35, 6)]), (89, 62, 6, 4, [(91, 7)]),
+                                      (70, 82, 5, 3, [(68, 4)])]:
+        d = np.sqrt(((C.xx - cx_) / rx) ** 2 + ((C.yy - cy_) / ry) ** 2)
+        placa = cuerpo & (d + ruido * 0.28 < 1)
+        nucleo = cuerpo & (d + ruido * 0.35 < 0.55)
+        Io = np.clip(I * 0.9 + 0.05, 0, 1)
+        col = C.color(Io, OXIDO, dither=0.35)
+        C.rgb[placa] = (C.rgb[placa] * 0.35 + col[placa] * 0.65).astype(np.uint8)
+        C.rgb[nucleo] = col[nucleo]
+        hueco = nucleo & (ruido > 1.1)                                          # picaduras
+        C.rgb[hueco] = rgb(OXIDO[7])
+        for x, largo in chorros:                                                # chorretón: fino y se apaga al bajar
+            y0 = int(np.max(np.where(placa[:, x])[0])) if placa[:, x].any() else int(cy_ + ry - 1)
+            for k in range(largo):
+                y = y0 + 1 + k
+                if not cuerpo[y, x]: break
+                f = 0.75 - 0.55 * k / largo
+                C.rgb[y, x] = (C.rgb[y, x] * (1 - f) + np.array(rgb(OXIDO[4])) * f).astype(np.uint8)
+                if k < largo // 2: C.rgb[y, x + 1] = (C.rgb[y, x + 1] * 0.8 + np.array(rgb(OXIDO[5])) * 0.2).astype(np.uint8)
+    ab = C.elipse(60, 78, 4.4, 3.2)                                             # abolladura con su luz
+    C.oscurece(ab & (C.xx > 59), 0.75); C.px([(57, 76), (58, 75)], HIERRO[1])
+    # remaches de la costura
     for x in (24, 46, 82, 104):
         C.pieza(C.elipse(x, 54, 1.8, 1.8), C.color(C.I_esfera(x - 0.5, 53.5, 1.8, 1.8, spec=0.8), HIERRO, dither=0), perfil=HIERRO[8])
+    # mango: entra en una abrazadera de hierro remachada al costado; sombra sobre la panza
+    C.oscurece(C.elipse(110, 63, 5.5, 5) & cuerpo, 0.68)                       # sombra que el mango echa en la panza
+    C.oscurece(C.elipse(109, 60.5, 3.5, 2.6) & cuerpo, 0.85)
+    a_, b_ = (112, 57), (121.5, 53)
+    mango = C.capsula(a_, b_, 3.6, 3.2)
+    C.pieza(mango, C.color(C.I_cil(a_, b_, 3.6, spec=0.25), MADERA, dither=0.2), perfil=MADERA[6])
+    C.trazo([(117, 53.2), (121, 51.6)], MADERA[5], solo=mango)                 # veta
+    C.trazo([(118, 56.2), (121, 55)], MADERA[5], solo=mango)
+    C.px([(119.5, 54.2)], MADERA[6]); C.px([(119, 53.6)], MADERA[2])          # nudo
+    aro = C.elipse(124.6, 52.2, 2.2, 2.9) & ~C.elipse(124.6, 52.2, 0.9, 1.4)
+    C.pieza(aro, C.color(C.I_esfera(124, 51.4, 2.2, 2.9, spec=0.5), HIERRO, dither=0), perfil=HIERRO[9])
+    C.pieza(C.elipse(121.8, 52.9, 1.6, 3.1, rot=-0.4) & mango, C.color(C.I_esfera(121.4, 52.2, 2, 3.2, spec=0.3), MADERA, dither=0), perfil=MADERA[6])
+    placa = C.poly(curva([(107.5, 50.5), (111.5, 50.5), (113, 56), (112, 62), (108, 62.5), (106.5, 56.5)], n=6))
+    C.pieza(placa, C.color(C.I_esfera(108, 54, 5.5, 7.5, spec=0.55), HIERRO, dither=0.2), perfil=HIERRO[9])
+    collar = C.capsula((112.6, 56.8), (115.2, 55.8), 4.4, 4.2)
+    C.pieza(collar, C.color(C.I_cil((112.6, 56.8), (115.2, 55.8), 4.4, spec=0.6), HIERRO, dither=0.1), perfil=HIERRO[9])
+    for x, y in [(109.4, 52.6), (109.4, 60)]:
+        C.pieza(C.elipse(x, y, 1.3, 1.3), C.color(C.I_esfera(x - 0.4, y - 0.4, 1.3, 1.3, spec=0.9), HIERRO, dither=0), perfil=HIERRO[8])
+    # reborde con labio
     borde = C.elipse(64, 44, 52, 7)
     C.pieza(borde, C.color(C.I_esfera(60, 40, 54, 10, spec=0.6), HIERRO), perfil=HIERRO[9])
-    boca = C.elipse(64, 43.5, 46, 4.6)
+    # la rendija: la tapa está levantada y deja ver el interior oscuro entre ella y el reborde
+    boca = C.elipse(64, 43.5, 46, 4.6) | (C.elipse(63, 38.5, 44, 7) & (C.yy < 43.5))
     C.pieza(boca, plano_color(C, "#0e0c14"))
-    resplandor = C.elipse(64, 44.5, 34, 3)
-    C.tinte(resplandor, "#cc6a1a", 0.35)
-    for x0 in (50, 78):                                                        # ojos de brasa en la oscuridad
-        ojo(C, x0, 44, 4, 2, ["#fffbe0", "#ffe27a", "#ffb43c", "#cc3a1a"], rasgado=True)
+    resplandor = C.elipse(64, 44, 36, 4)
+    C.tinte(resplandor & boca, "#cc6a1a", 0.32)
+    # ojos de brasa grandes, de dibujo: asoman por la rendija, la tapa les corta el párpado de arriba y el
+    # labio del reborde los tapa por abajo
+    for x0, inc in ((48, 0.12), (78, -0.12)):
+        y0 = 41.2; rx, ry = 7.0, 8.0
+        globo = C.elipse(x0, y0, rx, ry, rot=inc) & boca
+        C.pieza(globo, C.color(C.I_esfera(x0 - 2, y0 - 2, rx * 1.4, ry * 1.4, spec=0.1) * 0.5 + 0.5,
+                               tonos(["#fff8e8", "#f0dcc0", "#c8a888"], 5), dither=0.2), perfil="#2a1a14")
+        ix, iy = x0 + (1.2 if x0 < 64 else -1.2), y0 + 0.8                     # miran hacia el centro, un poco abajo
+        iris = C.elipse(ix, iy, 4.8, 5.8) & globo
+        t = 0.15 + 0.85 * (1 - np.clip((C.yy - (iy - 5)) / 9, 0, 1))                          # iris: rojo arriba, amarillo abajo
+        C.pieza(iris, C.color(t, tonos(["#ffe27a", "#ffb43c", "#e86a1a", "#b8301a", "#6a1410"], 7), dither=0.3), perfil="#4a0e0a")
+        C.pieza(C.elipse(ix, iy + 0.4, 2.2, 3.2) & globo, plano_color(C, "#1a0808"))
+        C.pieza(C.elipse(ix - 1.8, iy - 2.0, 1.8, 1.7) & globo, plano_color(C, "#ffffff"))   # brillo grande
+        C.px([(ix + 1.8, iy + 2.0), (ix + 2.6, iy + 2.0)], "#fff4d0")                               # brillo chico
     # tapa ladeada: disco con canto, ribete brillante y pomo de madera torneada
-    tapa = C.elipse(62, 34, 48, 7.5, rot=-0.06)
-    C.pieza(tapa, C.color(C.I_esfera(56, 28, 52, 14, spec=0.6), HIERRO), perfil=HIERRO[9])
-    C.trazo([(18, 36), (60, 32), (106, 28)], HIERRO[0], solo=tapa)
-    cup = C.elipse(62, 30, 22, 6)
-    C.pieza(cup, C.color(C.I_esfera(58, 26, 24, 9, spec=0.6), HIERRO), perfil=HIERRO[9])
-    pomo = C.capsula((62, 24), (62, 14), 3.2)
-    C.pieza(pomo, C.color(C.I_cil((62, 24), (62, 14), 3.2, spec=0.4), MADERA), perfil=MADERA[6])
-    C.pieza(C.elipse(62, 12, 5.4, 4), C.color(C.I_esfera(61, 11, 5.4, 4, spec=0.4), MADERA), perfil=MADERA[6])
-    C.pieza(C.elipse(62, 20, 4.4, 1.6), C.color(C.I_esfera(61, 19.5, 4.4, 1.6, spec=0.4), MADERA, dither=0), perfil=MADERA[6])
-    # vapor que se escapa por la rendija
-    for pts in [[(16, 34), (12, 28), (15, 22), (11, 16)], [(106, 28), (110, 22), (107, 16), (111, 10)]]:
-        for k, (a, b) in enumerate(zip(pts, pts[1:])):
-            C.pieza(C.capsula(a, b, 2 - k * 0.5, 1.6 - k * 0.5), C.color(C.I_cil(a, b, 2, spec=0.1), tonos(["#d8d4e4", "#a8a2bc", "#7a7490"], 5), dither=0.4))
+    tapa = C.elipse(62, 28.5, 48, 7.5, rot=-0.06)
+    C.pieza(tapa, C.color(C.I_esfera(56, 22.5, 52, 14, spec=0.6), HIERRO), perfil=HIERRO[9])
+    C.trazo([(18, 30.5), (60, 26.5), (106, 22.5)], HIERRO[0], solo=tapa)
+    cup = C.elipse(62, 24.5, 22, 6)
+    C.pieza(cup, C.color(C.I_esfera(58, 20.5, 24, 9, spec=0.6), HIERRO), perfil=HIERRO[9])
+    pomo = C.capsula((62, 18.5), (62, 8.5), 3.2)
+    C.pieza(pomo, C.color(C.I_cil((62, 18.5), (62, 8.5), 3.2, spec=0.4), MADERA), perfil=MADERA[6])
+    C.pieza(C.elipse(62, 6.5, 5.4, 4), C.color(C.I_esfera(61, 5.5, 5.4, 4, spec=0.4), MADERA), perfil=MADERA[6])
+    C.pieza(C.elipse(62, 14.5, 4.4, 1.6), C.color(C.I_esfera(61, 14, 4.4, 1.6, spec=0.4), MADERA, dither=0), perfil=MADERA[6])
     return C
 
 

@@ -26,7 +26,7 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 | 4 | T04 | Juguete de cuerda | en revisión de Sergio (llave de cuerda saliendo de la espalda, engranaje asomando por una abertura del faldón, ojos pintados con iris y párpado) |
 | 5 | T05 | Piedrecita gruñona | en revisión de Sergio (cejas de roca en ceño, boca gruñona con labios, base irregular hundida) |
 | 6 | T06 | Gota de gelatina | aprobado |
-| 7 | T07 | Cazo con patas | en curso (fallos graves filtrados: cuerpo trapecio recto, óxido que parece letras, vapor que parece cuernos, mango pegado) |
+| 7 | T07 | Cazo con patas | en revisión de Sergio (panza curva de hierro fundido, óxido en placas, vapor en volutas, mango con abrazadera; ojos grandes de dibujo, ya con el criterio nuevo) |
 | 8 | T08 | Murciélago de escarcha | en curso (primera tanda: repaso con el revisor) |
 | 9 | J01 | Señora de la Niebla | en revisión de Sergio (rehecho) |
 | 10 | T10 | Raíz carnívora | en curso (primera tanda: repaso con el revisor) |
