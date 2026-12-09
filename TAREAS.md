@@ -22,8 +22,8 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 | 1 | T01 | Diablillo de la chimenea | aprobado — Sergio (9-dic): «El diablo me parece que ha quedado perfecto». Evolución guardada en `docs/evolucion/diablillo/` |
 | 2 | T02 | Espantapájaros de paja | en revisión de Sergio (rehecho) |
 | 3 | T03 | Monstruo de hojarasca | en revisión de Sergio (vuelta 3) — Sergio (9-dic): «yo lo veo bastante bien así como está. Yo sí veo un montón de hojas, veo que está bien ese estilo.» |
-| 4 | T04 | Juguete de cuerda | en curso (fallos graves filtrados: llave de cuerda pegada al fusil, engranaje pegado en la cadera, ojos de punto) |
-| 5 | T05 | Piedrecita gruñona | en curso (primera tanda: repaso con el revisor) |
+| 4 | T04 | Juguete de cuerda | en revisión de Sergio (llave de cuerda saliendo de la espalda, engranaje asomando por una abertura del faldón, ojos pintados con iris y párpado) |
+| 5 | T05 | Piedrecita gruñona | en curso (fallos graves filtrados: faltan las cejas enfadadas, guijarros como ruedecitas, boca de 1 px) |
 | 6 | T06 | Gota de gelatina | aprobado |
 | 7 | T07 | Cazo con patas | en curso (primera tanda: repaso con el revisor) |
 | 8 | T08 | Murciélago de escarcha | en curso (primera tanda: repaso con el revisor) |
