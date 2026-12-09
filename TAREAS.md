@@ -21,15 +21,15 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 |---|----|-----------|--------|
 | — | MAGO | El mago (de espaldas) | en revisión de Sergio (2x, sin hebilla a la vista) |
 | 1 | T01 | Diablillo de la chimenea | en revisión de Sergio (cara nueva de dibujo: ojos de malo almendrados con rendija, ceño, sonrisa con colmillos; resto como lo aprobó) — antes aprobado: Sergio (9-dic): «El diablo me parece que ha quedado perfecto». Evolución guardada en `docs/evolucion/diablillo/` |
-| 2 | T02 | Espantapájaros de paja | en revisión de Sergio (rehecho) |
-| 3 | T03 | Monstruo de hojarasca | en revisión de Sergio (vuelta 3) — Sergio (9-dic): «yo lo veo bastante bien así como está. Yo sí veo un montón de hojas, veo que está bien ese estilo.» |
-| 4 | T04 | Juguete de cuerda | en revisión de Sergio (llave de cuerda saliendo de la espalda, engranaje asomando por una abertura del faldón, ojos pintados con iris y párpado) |
+| 2 | T02 | Espantapájaros de paja | en revisión de Sergio (cara nueva de dibujo: ojos de fieltro desparejados y asustados, boca cosida en zigzag) |
+| 3 | T03 | Monstruo de hojarasca | en revisión de Sergio (le gustaba el montón; cara nueva de dibujo: ojos de brasa entornados de pereza malhumorada, morros con cinco dientes de hoja) |
+| 4 | T04 | Juguete de cuerda | en revisión de Sergio (llave a la espalda, engranaje en abertura; cara nueva de dibujo: ojos de muñeco fijos, bigote de manillar) |
 | 5 | T05 | Piedrecita gruñona | en revisión de Sergio (cara nueva de dibujo: ojos de gruñón con párpado caído, dientes de piedra; cejas de roca en ceño, boca gruñona con labios, base irregular hundida) |
-| 6 | T06 | Gota de gelatina | aprobado |
+| 6 | T06 | Gota de gelatina | en revisión de Sergio (estaba aprobada; solo cambia la cara: ojos enormes presumidos, mofletes, boquita pícara. Ojo: la espina de pez junto al moflete puede parecer bigote de gato) |
 | 7 | T07 | Cazo con patas | en revisión de Sergio (panza curva de hierro fundido, óxido en placas, vapor en volutas, mango con abrazadera; ojos grandes de dibujo, ya con el criterio nuevo) |
-| 8 | T08 | Murciélago de escarcha | en curso (primera tanda: repaso con el revisor) |
-| 9 | J01 | Señora de la Niebla | en revisión de Sergio (rehecho) |
-| 10 | T10 | Raíz carnívora | en curso (primera tanda: repaso con el revisor) |
+| 8 | T08 | Murciélago de escarcha | en curso (cara nueva de dibujo + fallos graves: alas que no parecen de hielo, carámbanos como clavos, colmillos fuera de la boca) |
+| 9 | J01 | Señora de la Niebla | en revisión de Sergio (cara nueva de dibujo: ojos rasgados sin pupila, fríos y elegantes; sigue pendiente su fallo antiguo de mangas con polígonos rectos) |
+| 10 | T10 | Raíz carnívora | en curso (cara/boca de dibujo + fallos graves: cabeza de hamburguesa, palillos en la boca, hojas rectas, tallo apoyado sobre la tierra) |
 | 11 | T11 | Bandido de niebla | en revisión de Sergio (rehecho) |
 | 12 | T12 | Escarabajo de hojalata | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
 | 13 | B_POLILLA | Polilla de papel | pendiente |

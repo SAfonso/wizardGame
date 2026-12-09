@@ -138,13 +138,15 @@ def ojo(C, x, y, rx, ry, iris, pupila="#0c0806", brillo="#ffffff", rasgado=False
 
 
 def ojo_dibujo(C, x, y, rx, ry, iris, s, ceno=0.35, inclina=0.45, mejilla=0.0, blanco=("#fffaf0", "#efe4d0", "#c8b8a0"),
-               linea="#17121f", pupila="#120a08", rasgado=False, mira=(0.0, 0.0), solo=None, almendra=0.0, giro=0.0):
+               linea="#17121f", pupila="#120a08", rasgado=False, mira=(0.0, 0.0), solo=None, almendra=0.0, giro=0.0,
+               iris_t=1.0, pupila_t=1.0, brillos=True):
     """Ojo de dibujo (estilo anime): grande, con contorno claro, iris grande con degradado y dos brillos blancos.
     s: +1 si el lagrimal queda a la derecha (ojo izquierdo del dibujo), -1 si queda a la izquierda.
     ceno: cuánto corta el párpado de arriba; inclina: cuánto baja ese corte hacia el lagrimal (enfado).
     mejilla: cuánto sube el borde de abajo (ojos que sonríen, pícaros). almendra: 0 óvalo, 1 almendra de puntas
     afiladas; giro: radianes que baja el lagrimal. La forma se elige según el carácter: no todos el mismo círculo.
-    Pinta directamente, sin piezas nuevas."""
+    iris_t: tamaño del iris (pequeño = susto, grande = ternura); pupila_t: tamaño de la pupila (0, sin pupila);
+    brillos: False para ojos que no reflejan (fríos, sin vida propia). Pinta directamente, sin piezas nuevas."""
     xx, yy = C.xx, C.yy
     g = giro * s
     u = (xx - x) * math.cos(g) + (yy - y) * math.sin(g); w_ = -(xx - x) * math.sin(g) + (yy - y) * math.cos(g)
@@ -162,15 +164,16 @@ def ojo_dibujo(C, x, y, rx, ry, iris, s, ceno=0.35, inclina=0.45, mejilla=0.0, b
     C.rgb[m] = cb[ib][m]
     # iris grande: oscuro arriba (bajo el párpado) y claro abajo, con un aro más oscuro
     ix, iy = x + mira[0] + s * rx * 0.08, y + mira[1] + ry * 0.12
-    irx, iry = rx * 0.62, ry * 0.86
+    irx, iry = rx * 0.62 * iris_t, ry * 0.86 * iris_t
     di = np.sqrt(((xx - ix) / irx) ** 2 + ((yy - iy) / iry) ** 2)
     ir = m & (di <= 1)
     v = np.clip((iy + iry - yy) / (2 * iry), 0, 1) * 0.75 + np.clip(di - 0.72, 0, 1) * 2.0
     ci = np.array([rgb(c) for c in iris])
     k = np.clip((v * (len(iris) - 1) + (BAYER[yy.astype(int) % 4, xx.astype(int) % 4] - .5) * 0.5).round(), 0, len(iris) - 1).astype(int)
     C.rgb[ir] = ci[k][ir]
-    pr = C.elipse(ix, iy + iry * 0.05, irx * (0.26 if rasgado else 0.5), iry * (0.78 if rasgado else 0.52)) & m
-    C.rgb[pr] = rgb(pupila)
+    if pupila_t > 0:
+        pr = C.elipse(ix, iy + iry * 0.05, irx * (0.26 if rasgado else 0.5) * pupila_t, iry * (0.78 if rasgado else 0.52) * pupila_t) & m
+        C.rgb[pr] = rgb(pupila)
     # el contorno: línea gruesa arriba (con pestaña hacia fuera), fina y partida abajo
     borde = m & ~ndimage.binary_erosion(m)
     arriba = m & (yy < corte + 1.9) | (borde & (yy < y))
@@ -182,10 +185,10 @@ def ojo_dibujo(C, x, y, rx, ry, iris, s, ceno=0.35, inclina=0.45, mejilla=0.0, b
     sp = m & ~arriba & (yy < corte + 3.0) & ir
     C.rgb[sp] = (C.rgb[sp] * 0.7).astype(np.uint8)
     # dos brillos: uno grande arriba hacia la luz y uno pequeño abajo
-    b1 = C.elipse(ix - irx * 0.38, iy - iry * 0.3, max(1.1, irx * 0.36), max(1.1, iry * 0.3)) & m & ~arriba
-    C.rgb[b1] = rgb("#ffffff")
-    b2 = C.elipse(ix + irx * 0.4, iy + iry * 0.42, max(0.6, irx * 0.16), max(0.6, iry * 0.14)) & m & ~arriba
-    C.rgb[b2] = rgb("#ffffff")
+    if brillos:
+        b1 = C.elipse(ix - irx * 0.38, iy - iry * 0.3, max(1.1, irx * 0.36), max(1.1, iry * 0.3)) & m & ~arriba
+        b2 = C.elipse(ix + irx * 0.4, iy + iry * 0.42, max(0.6, irx * 0.16), max(0.6, iry * 0.14)) & m & ~arriba
+        C.rgb[b1 | b2] = rgb("#ffffff")
     # pestaña: la línea de arriba se alarga un poco hacia fuera
     xo = x - s * rx; yo = corte[int(np.clip(round(y), 0, C.h - 1)), int(np.clip(round(xo), 0, C.w - 1))]
     C.trazo([(xo + s * 1.0, yo + 1.0), (xo - s * 0.6, yo - 0.4), (xo - s * 1.6, yo - 1.4)], linea, solo=solo)
@@ -1133,16 +1136,33 @@ def espantapajaros():
     nudo = curva([(54, 45), (60, 47.4), (68, 47.4), (74, 45)], 6, cerrada=False)
     for a, b in zip(nudo, nudo[1:]):
         C.pieza(C.capsula(a, b, 1.6), C.color(C.I_cil(a, b, 1.6, spec=0.2), CUER, dither=0))
-    # la cara cosida: dos parches de tela oscura como ojos, con puntadas alrededor, y la boca de puntadas en cruz
-    for x0 in (57, 71):
-        pa = C.poly(curva([(x0 - 3.6, 31), (x0, 28.6), (x0 + 3.6, 31), (x0 + 3, 35), (x0 - 3, 35)], 5))
-        C.pieza(pa, C.color(C.I_borde(pa) * 0.5, tonos(["#4a3a2a", "#2a1e14", "#140c08"], 5), dither=0), perfil="#0c0804")
-        C.px([(x0 - 1.4, 30.6)], "#8a7a5a")
-        for k in range(6):
-            a = k * math.pi / 3; C.px([(x0 + math.cos(a) * 5, 32 + math.sin(a) * 4)], "#3a2a18")
-    C.trazo(curva([(55, 40.4), (60, 41.2), (64, 41), (68, 41.2), (73, 40.4)], 4, cerrada=False), "#3a2a18")
-    for x in range(56, 73, 3):
-        C.trazo([(x - 1, 39.4), (x + 1, 42.4)], "#5a4428"); C.trazo([(x + 1, 39.4), (x - 1, 42.4)], "#5a4428")
+    # la cara cosida, de dibujo y con susto (le dan miedo las chispas): dos parches de fieltro claro cosidos al
+    # saco, desparejados (uno grande y redondo, otro más chico y caído), con un botón oscuro de iris que mira de
+    # reojo y el corte de arriba subiendo hacia el centro, de preocupación. Boca cosida en zigzag, temblona.
+    FIEL = ("#fff4dc", "#eadcb8", "#c4ac84")
+    BOTON = ["#6a5a50", "#3e322c", "#261c18", "#16100c", "#0c0806"]
+    HILO, HILO_C = "#2a1a0e", "#f0e2bc"
+    for x0, y0, rx, ry, s in ((56.8, 35.0, 5.8, 5.2, 1), (71.8, 35.8, 4.6, 4.3, -1)):
+        for a in (0.1, 0.95, 1.6, 2.25, 3.05):                                   # cinco puntadas que cosen el parche al saco
+            c_, s_ = math.cos(a), math.sin(a)
+            C.trazo([(x0 + c_ * (rx + 0.5), y0 + s_ * (ry + 0.5)), (x0 + c_ * (rx + 1.9), y0 + s_ * (ry + 1.9))], HILO, solo=saco)
+        C.oscurece(C.elipse(x0 + 0.8, y0 + 1.0, rx + 0.9, ry + 0.9) & saco, 0.82)   # el parche abulta y echa sombra
+        # iris pequeño en mucho blanco: el susto; mira de reojo hacia abajo, hacia el mago y sus chispas
+        ojo_dibujo(C, x0, y0, rx, ry, BOTON, s, ceno=0.04, inclina=-0.3, blanco=FIEL, linea="#2a1a10",
+                   pupila="#0c0604", mira=(-rx * 0.22, ry * 0.08), solo=saco, iris_t=0.66, pupila_t=0.0)
+        # el botón: dos agujeros con la hebra clara, que es lo que lo hace botón y no ojo
+        bx, by = x0 - rx * 0.22 + s * rx * 0.08, y0 + ry * 0.2
+        C.px([(bx - 0.8, by + 0.6), (bx + 0.8, by + 0.6)], "#7a6450")
+    # boca cosida: una hebra gruesa y oscura en zigzag que tiembla y cae por las puntas (miedo), con los
+    # agujeros de la aguja hundidos y la luz en cada vuelta del hilo
+    zz = [(55.2 + k * 3.0, (40.8 if k % 2 == 0 else 44.4) + 0.06 * (k - 3) ** 2) for k in range(7)]
+    raja = curva([(56, 42.9), (60, 42.3), (64, 42.8), (68, 42.3), (72.6, 42.9)], 4, cerrada=False)
+    C.trazo(raja, "#2a1a0e", solo=saco)                                          # la costura del saco, cerrada
+    for x, y in zz: C.oscurece(C.elipse(x + 0.3, y + 0.4, 1.1, 0.9) & saco, 0.72)    # el saco se frunce en cada puntada
+    for a, b in zip(zz, zz[1:]):
+        C.trazo([(a[0] + 0.8, a[1] + 0.8), (b[0] + 0.8, b[1] + 0.8)], "#3a2614", solo=saco)   # sombra de la hebra
+        C.trazo([a, b], "#e2cc98", solo=saco)
+        C.px([(a[0] * 0.6 + b[0] * 0.4, a[1] * 0.6 + b[1] * 0.4)], "#fff2cc")     # brillo de la hebra
     # el sombrero de paja: la copa encaja en la cabeza y el ala le da sombra a la frente
     C.oscurece(saco & (C.yy < 29) & (C.yy > 22), 0.78)
     ala = C.poly(curva([(30, 24), (44, 20), (64, 19), (84, 20), (98, 24), (96, 28), (80, 27), (64, 27.6), (48, 27), (32, 28)], 6))
@@ -1432,29 +1452,37 @@ def hojarasca():
         hoja_grande(C, G, x, y, a, L, L * 0.3, rampas[k], rnd)
     entrecejo = C.elipse(64, 58, 4.5, 7) & monton
     C.pieza(entrecejo, C.color(np.clip(0.25 - np.abs(C.xx - 64) * 0.03, 0, 1), FONDO_M, dither=0.5))
-    # los ojos: hueco oscuro entre las hojas, brasa dentro, hoja-párpado encima y otra más pequeña debajo
+    # los ojos: dos brasas grandes y entornadas en un hueco oscuro entre las hojas. Pereza malhumorada (le ha
+    # costado toda la tarde amontonarse): el párpado es una hoja pesada y casi plana que tapa medio ojo, el de
+    # abajo sube un poco y la mirada cae, de desgana. La brasa alumbra el hueco y el canto de las hojas.
     for x0, d in ((50, -1), (78, 1)):
-        hueco = C.poly(curva([(x0 - 10, 55), (x0 - 7, 49.5), (x0, 48.5), (x0 + 7, 49.5), (x0 + 10, 55), (x0 + 6, 60.5), (x0 - 2, 61), (x0 - 8, 59.5)], 6))
+        s_ = -d
+        hueco = C.poly(curva([(x0 - 10.5, 55.5), (x0 - 7, 49.5), (x0, 48.5), (x0 + 7, 49.5), (x0 + 10.5, 55.5), (x0 + 6.5, 61.5), (x0 - 2, 62.2), (x0 - 8.5, 60.5)], 6))
         di = np.sqrt(((C.xx - x0) / 10) ** 2 + ((C.yy - 55) / 6.5) ** 2)
         C.pieza(hueco, C.color(np.clip(di * 0.75 - (C.yy - 54) * 0.03, 0, 1), GARGANTA, dither=0.3))
-        C.tinte(C.elipse(x0, 55, 6.5, 4.5), "#8a3812", 0.4)                        # la brasa ilumina el hueco
-        ojo(C, x0, 55.5, 5, 3.4, ["#fffbe0", "#ffe27a", "#ffb43c", "#e07a22", "#a8460e"], pupila="#2a0c04", rasgado=True)
-        globo = C.elipse(x0, 55.5, 5, 3.4)
-        # párpado de arriba: hoja curvada que monta sobre el globo, caída hacia el centro (ceño)
-        hi, lo = (x0 - d * 10.5, 50.4), (x0 + d * 10.5, 54.0)
-        hoja_arco(C, G, [hi, (x0 - d * 4, 51.0), (x0 + d * 3, 52.6), lo], 3.0, MONTON_O if d < 0 else MONTON_M,
-                  sombra_en=hueco, sombra=2)
-        # párpado de abajo, más pequeño, de canto claro
-        hoja_arco(C, G, [(x0 - 8, 59.2), (x0 - 2, 61.0), (x0 + 4, 60.6), (x0 + 8.5, 58.6)], 2.2, MONTON_R, claro=-0.05)
+        C.tinte(C.elipse(x0, 56.5, 9.0, 5.5) & hueco, "#a0441a", 0.45)              # la brasa ilumina el hueco
+        rx, ry, y0, ceno, inc = 8.0, 6.0, 56.0, 0.4, 0.1
+        ojo_dibujo(C, x0, y0, rx, ry, ["#fff8c0", "#ffe070", "#ffb038", "#f47a22", "#cc4818", "#7a1e0a"], s_,
+                   ceno=ceno, inclina=inc, mejilla=0.12, almendra=0.25, mira=(d * 0.6, 1.2), pupila="#3a0a04",
+                   pupila_t=0.8, blanco=("#fff0b8", "#ffcf78", "#e08a3a"), linea="#1a0604", solo=hueco | ~monton)
+        # párpado de arriba: hoja gruesa casi plana montada justo sobre el corte del ojo, caída por fuera
+        cy = lambda x: y0 - ry + ceno * ry + (x - x0) * s_ * inc * ry / rx
+        xs = [x0 - 10.5, x0 - 4, x0 + 4, x0 + 10.5]
+        linea_p = [(x, cy(x) - 0.9 + (1.6 if (x - x0) * s_ < -8 else 0)) for x in xs]
+        hoja_arco(C, G, linea_p, 3.6, MONTON_O if d < 0 else MONTON_M, sombra_en=hueco, sombra=2)
+        # párpado de abajo, más pequeño, de canto claro: sube un poco y entorna el ojo
+        hoja_arco(C, G, [(x0 - 9, 61.0), (x0 - 2, 62.6), (x0 + 4, 62.2), (x0 + 9.5, 60.2)], 2.4, MONTON_R, claro=-0.05)
     # la boca: garganta en degradado (rojiza en el borde, casi negra al fondo) y hojarasca de lengua abajo
-    boca = C.poly(curva([(44, 70), (51, 66.2), (59, 67), (66, 65.6), (74, 66.6), (84, 69), (81, 75), (73, 80), (63, 81.5), (53, 80), (47, 75.5)], 6))
+    # boca de morros, de malhumor: las comisuras caen y el labio de arriba se arquea; dientes pocos y grandes,
+    # de hoja seca rota
+    boca = C.poly(curva([(44.5, 75.5), (48, 70.6), (55, 67.6), (64, 66.8), (73, 67.6), (80, 70.6), (83.5, 75.5), (79, 77.6), (71, 78.4), (64, 79.6), (57, 78.4), (49, 77.6)], 6))
     dt = ndimage.distance_transform_edt(boca)
     Ig = np.clip(1 - dt / 4.2, 0, 1) * 0.75 + np.clip((C.yy - 75) / 5, 0, 1) * 0.0
     C.pieza(boca, C.color(Ig, GARG, dither=0.4))
-    lengua_m = boca & C.elipse(64, 79.5, 12, 4.2)                                 # hojarasca al fondo de la boca
+    lengua_m = boca & C.elipse(64, 79.0, 11, 3.6)                                 # hojarasca al fondo de la boca
     Il = np.clip(0.75 - np.sqrt(((C.xx - 62) / 12) ** 2 + ((C.yy - 78) / 4) ** 2) * 0.55, 0, 1)
     C.pieza(lengua_m, C.color(Il, MONTON_R[5:], dither=0.4), perfil=GARG[-3])
-    C.trazo([(55, 77.6), (60, 76.4), (66, 76.6), (71, 77.6)], MONTON_R[7], solo=lengua_m)
+    C.trazo([(57, 77.6), (61, 76.6), (66, 76.8), (70, 77.6)], MONTON_R[7], solo=lengua_m)
 
     def diente(x, y, largo, ancho, inc, curv, abajo):
         """Espina o hoja seca rota: nace bajo el labio, se afila torcida; luz a la izquierda, sombra a la derecha."""
@@ -1473,18 +1501,17 @@ def hojarasca():
         C.trazo([(x - ancho * 0.25, y), (eje[1][0] - ancho * 0.15, eje[1][1])], DIENTE[1 if not abajo else 2], solo=m)
         C.trazo([(x + ancho * 0.3, y + s), (eje[1][0] + ancho * 0.25, eje[1][1])], DIENTE[6], solo=m)
     DIENTE = tonos(["#fff2c8", "#ecd096", "#c8a266", "#9a7444", "#6a4c2a", "#40280f", "#24140a"], 9)
-    for x, largo, ancho, inc, curv in [(49, 5.0, 3.8, 1.4, 0.4), (54.5, 9.0, 5.0, 1.8, 0.8), (60, 5.5, 3.2, -0.6, -0.3),
-                                       (65, 10.0, 5.4, -0.8, 0.9), (70.5, 6.0, 3.6, 1.2, 0.3), (75.5, 8.0, 4.6, -1.6, -0.6), (80.5, 4.5, 3.2, -1.6, 0)]:
-        diente(x, 66.6 if x < 62 else 66.8, largo, ancho, inc, curv, False)
-    for x, largo, ancho, inc, curv in [(51.5, 4.5, 3.4, 1.0, 0.3), (57.5, 7.0, 4.4, 0.6, -0.5), (62.5, 4.0, 3.0, -0.4, 0.2),
-                                       (68.5, 6.0, 4.0, -0.9, 0.4), (74, 7.5, 4.4, -0.5, 0.6), (78.5, 4.0, 3.0, -1.2, 0)]:
-        diente(x, 81.6 - abs(x - 64) * 0.14, largo, ancho, inc, curv, True)
+    arriba_b = lambda x: 66.8 + ((x - 64) / 16) ** 2 * 3.6                     # borde de arriba de la boca
+    for x, largo, ancho, inc, curv in [(55.0, 7.4, 6.4, 1.0, 0.5), (63.8, 8.8, 7.2, -0.4, 0.6), (72.6, 7.0, 6.2, -1.2, -0.4)]:
+        diente(x, arriba_b(x) + 0.2, largo, ancho, inc, curv, False)
+    for x, largo, ancho, inc, curv in [(59.0, 5.8, 6.0, 0.6, -0.3), (69.2, 6.4, 6.2, -0.8, 0.4)]:
+        diente(x, 79.4 - abs(x - 64) * 0.14, largo, ancho, inc, curv, True)
     # labios: hojas curvadas hacia dentro que enmarcan la boca, tapan la raíz de los dientes y echan sombra
     garganta = boca.copy()
-    hoja_arco(C, G, [(42.5, 71.5), (46.5, 66.6), (53, 64.6), (59, 65.8), (64.5, 65.0)], 3.4, MONTON_O, sombra_en=garganta, sombra=2)
-    hoja_arco(C, G, [(62, 65.0), (67, 64.2), (74, 65.2), (80.5, 66.4), (85.5, 71.0)], 3.4, MONTON_R, sombra_en=garganta, sombra=2)
-    hoja_arco(C, G, [(45, 73.5), (50, 79.6), (57, 82.4), (65, 82.8)], 3.2, MONTON_M, claro=0.1)
-    hoja_arco(C, G, [(62, 82.9), (70, 82.2), (77, 80.0), (83, 73.5)], 3.2, MONTON_O, claro=0.0)
+    hoja_arco(C, G, [(42.0, 77.0), (45.5, 70.6), (53, 66.4), (59, 65.6), (64.8, 65.4)], 3.6, MONTON_O, sombra_en=garganta, sombra=2)
+    hoja_arco(C, G, [(62.6, 65.4), (68, 65.4), (75, 66.4), (82.5, 70.6), (86.0, 77.0)], 3.6, MONTON_R, sombra_en=garganta, sombra=2)
+    hoja_arco(C, G, [(44.0, 76.5), (49, 79.0), (57, 80.4), (65, 81.4)], 3.8, MONTON_M, claro=0.1)
+    hoja_arco(C, G, [(62.6, 81.4), (71, 80.4), (79, 79.0), (84.0, 76.5)], 3.8, MONTON_O, claro=0.0)
     # base: hojas tumbadas que asoman del borde a distintas alturas y se aplastan contra el suelo; miran
     # arriba, así que pillan algo de luz
     G_suelo = np.clip(0.5 - 0.36 * C.xx / 128, 0, 1)
@@ -1531,26 +1558,7 @@ MADERA_P = tonos(["#ffe8c8", "#f0c8a0", "#d8a478", "#b07a54", "#7a4e34"], 7)
 
 
 # ---------------------------------------------------------------- T04 soldadito de cuerda (112x128)
-BLANCO_P = tonos(["#ffffff", "#f2eee6", "#d4ccc0", "#a89c90", "#7a6c62"], 7)
-IRIS_P = ["#8ec4ff", "#4a86d8", "#2a58a8", "#1a3470"]
 
-
-def ojo_pintado(C, x, y, cab):
-    """Ojo de juguete pintado: cuenca en sombra, globo esmaltado, iris azul con degradado, pupila, brillo y párpado."""
-    C.oscurece(C.elipse(x + 0.2, y - 0.2, 3.3, 2.7) & cab, 0.8)                # cuenca tallada, más honda bajo la ceja
-    C.oscurece(C.elipse(x + 0.2, y - 1.2, 3.0, 1.6) & cab, 0.85)
-    glo = C.elipse(x, y, 2.5, 2.1)
-    C.pieza(glo, C.color(C.I_esfera(x - 0.6, y - 0.6, 2.8, 2.4, spec=0.5), BLANCO_P, dither=0), perfil=BLANCO_P[5])
-    di = np.sqrt(((C.xx - x - 0.3) / 1.5) ** 2 + ((C.yy - y - 0.1) / 1.6) ** 2)
-    col = np.zeros((C.h, C.w, 3), np.uint8)
-    for k, c in enumerate(IRIS_P): col[di >= k / len(IRIS_P)] = rgb(c)
-    C.pieza(C.elipse(x + 0.3, y + 0.1, 1.5, 1.6) & glo, col)
-    C.px([(x + 0.3, y + 0.3)], "#0c0a14")
-    C.px([(x - 0.5, y - 0.6)], "#ffffff")
-    lid = C.elipse(x, y - 1.0, 3.0, 1.7) & ~C.elipse(x, y + 0.2, 2.7, 1.9)    # párpado de madera con canto
-    lid = lid & (C.yy < y + 0.4)
-    C.pieza(lid, C.color(C.I_cil_h(y - 2.2, 1.6, spec=0.3), MADERA_P), perfil=MADERA_P[6])
-    C.trazo([(x - 2.6, y - 1.0), (x - 1, y - 1.9), (x + 1.2, y - 1.9), (x + 2.6, y - 1.1)], "#4a2a1c", solo=lid | glo)
 
 def soldadito():
     C = Comp(112, 128); rnd = random.Random(4)
@@ -1633,13 +1641,31 @@ def soldadito():
     cab = C.capsula((56, 32), (56, 42), 9.6)
     C.pieza(cab, C.color(C.I_cil_v(54, 10, spec=0.5), MADERA_P), perfil=MADERA_P[6])
     for y in range(28, 44, 3): C.trazo([(48, y), (52, y + 1)], MADERA_P[3], solo=cab)
-    for x0 in (52, 60):
-        ojo_pintado(C, x0, 36.8, cab)
-        C.tinte(C.elipse(x0 - 1, 41, 2.6, 1.6) & cab, "#e07070", 0.35)
-    bigote = C.poly([(50, 42), (56, 40.6), (62, 42), (60, 43.6), (56, 42.6), (52, 43.6)])
-    C.pieza(bigote, C.color(C.I_borde(bigote, spec=0.3), tonos(["#6a4a30", "#3a2618", "#1e120a"], 5), dither=0))
-    C.trazo([(53, 45.5), (59, 45.5)], "#a04a3a")
-    C.trazo([(47, 36), (49, 46), (56, 49.5), (63, 46), (65, 36)], ORO[2], solo=cab)
+    # cara de muñeco pintado, marcial e ingenuo: ojos redondos muy abiertos y fijos (pintados, no parpadean), iris
+    # azul grande, el corte de arriba recto; carrillos de colorete y un bigote grande de manillar. Sin cejas: la
+    # visera del chacó hace de ceja.
+    ojos = np.zeros_like(cab)
+    for x0, s_ in ((51.5, 1), (60.5, -1)):
+        C.oscurece(C.elipse(x0, 38.6, 4.4, 5.0) & cab, 0.86)                       # la cuenca tallada, apenas
+        ojos |= ojo_dibujo(C, x0, 38.4, 3.9, 4.5, ["#7ab8f4", "#5294e0", "#3a72c8", "#2a52a4", "#1c3676", "#101e46"], s_,
+                   ceno=0.04, inclina=0.0, iris_t=1.0, pupila_t=1.0, pupila="#0a0c1c", linea="#2a140c",
+                   blanco=("#ffffff", "#f2eee6", "#d4ccc0"), mira=(0.0, 0.1), solo=cab, brillos=False)
+        ix_ = x0 + s_ * 3.9 * 0.08                                                 # ojo tan pequeño: brillos de un píxel, nítidos
+        C.px([(ix_ - 1.0, 37.4), (ix_ - 1.0, 38.4)], "#ffffff"); C.px([(ix_ + 1.0, 40.6)], "#e8f4ff")
+        C.tinte(C.elipse(x0 + s_ * -1.4, 44.4, 2.6, 1.7) & cab, "#e8606a", 0.42)   # colorete
+        C.px([(x0 + s_ * -1.4 - 1, 43.8)], "#ffc8c0")
+    C.pieza(C.elipse(56, 48.4, 1.6, 1.1) & cab, plano_color(C, "#8a2a2a"))      # la boquita, pintada, asomando bajo el bigote
+    C.px([(55.5, 48.0)], "#c85050")
+    MOST = tonos(["#c8a070", "#946840", "#6a4628", "#462c16", "#28180a"], 7)
+    lado = [(56, 43.6), (59.2, 42.8), (62.4, 43.2), (64.4, 44.0), (65.6, 42.6), (66.0, 40.8), (67.4, 40.4), (68.2, 41.8), (67.6, 44.6),
+            (65.4, 46.6), (61.6, 47.2), (58.4, 46.6), (56, 45.8)]
+    bigote = C.poly(curva(lado + [(112 - x, y) for x, y in lado[::-1]][1:-1], 5))
+    C.pieza(bigote, C.color(np.clip(C.I_borde(bigote, R=2.4, spec=0.45) * 0.8 + C.I_esfera(54, 43, 10, 3.6) * 0.25, 0, 1), MOST, dither=0.2), perfil=MOST[6])
+    for d in (-1, 1):                                                              # mechones pintados del bigote
+        C.trazo([(56 + d * 2, 44.6), (56 + d * 6, 45.2), (56 + d * 9, 44.6)], MOST[4], solo=bigote)
+        C.trazo([(56 + d * 3, 43.6), (56 + d * 7, 43.8)], MOST[1], solo=bigote)
+    C.px([(56, 44.4), (56, 45.2)], MOST[5])                                        # la raya del centro
+    C.trazo([(47, 36), (49, 46), (56, 49.5), (63, 46), (65, 36)], ORO[2], solo=cab & ~ndimage.binary_dilation(ojos))
     # chacó: cilindro negro brillante con visera, placa dorada y pompón rojo
     shako = C.poly([(45, 30), (67, 30), (69, 8), (43, 8)])
     C.pieza(shako, C.color(C.I_cil_v(54, 13, spec=0.8, brillo=20), NEGRO_B), perfil="#06060a")
@@ -1890,12 +1916,26 @@ def dama():
     C.pieza(C.capsula((72, 50), (72, 42), 6), C.color(C.I_cil((72, 50), (72, 42), 6), PIEL_P), perfil=PIEL_P[7])
     cara_m, cara_I = union_I(C, [(72, 32, 13, 15), (65, 36, 5, 4), (79, 36, 5, 4), (72, 44, 7, 4)], spec=0.2)
     C.pieza(cara_m, C.color(cara_I, PIEL_P), perfil=PIEL_P[7])
-    for x0 in (66, 78):
-        C.oscurece(C.elipse(x0, 31, 5, 3.4) & cara_m, 0.6)
-        ojo(C, x0, 31.5, 3, 1.8, ["#ffffff", "#bfe8ff", "#58b4ec", "#1e4f8c"], pupila="#0a1a30", rasgado=False)
-        C.trazo([(x0 - 4, 28), (x0, 27), (x0 + 4, 28.4)], PIEL_P[6], solo=cara_m)
-    C.trazo([(72, 33), (72, 38)], PIEL_P[3], solo=cara_m); C.px([(71, 39), (73, 39)], PIEL_P[5])
-    C.trazo([(68, 42.4), (72, 41.8), (76, 42.4)], "#6a6490"); C.trazo([(69, 43.6), (75, 43.6)], "#a8a2c4")
+    # la cara, de dibujo y no de retrato: una dama fría y misteriosa. Ojos rasgados, largos y afilados, con la
+    # punta de fuera subida y el párpado pesado; sin pupila: todo el iris es un hielo pálido que brilla, y la
+    # sombra violeta alrededor. Cejas finas y altas, de desdén; sin nariz; una boca pequeña con media sonrisa.
+    ojos = np.zeros_like(cara_m)
+    for x0, s_ in ((65.4, 1), (78.6, -1)):
+        C.tinte(C.elipse(x0 - s_ * 0.6, 31.4, 7.4, 4.6) & cara_m, "#5a4a8a", 0.38)     # sombra de ojos, violeta
+        ojos |= ojo_dibujo(C, x0, 32.0, 5.6, 3.8, ["#ffffff", "#e6faff", "#bfeaff", "#86ccf2", "#4e98d4", "#2a5c9c"], s_,
+                           ceno=0.34, inclina=-0.08, almendra=0.85, giro=0.4, iris_t=1.15, pupila_t=0.0, brillos=False,
+                           blanco=("#c8c4e0", "#a8a2c8", "#7c76a4"), linea="#1a1430", mira=(-s_ * 0.2, 0.1), solo=cara_m)
+        # sin pupila: el centro del iris brilla pálido, como la luz dentro de la niebla
+        C.tinte(C.elipse(x0 + s_ * 0.4, 32.6, 1.6, 1.4) & ojos, "#ffffff", 0.7)
+        # rabillo largo: la línea de arriba sigue hacia fuera y hacia arriba, afilada
+        xo = x0 - s_ * 5.6
+        C.trazo([(xo + s_ * 0.6, 29.4), (xo - s_ * 1.2, 28.4), (xo - s_ * 2.6, 27.0)], "#1a1430", solo=cara_m)
+        # ceja fina, alta y arqueada: nace cerca del centro y sube hacia fuera
+        C.trazo(curva([(x0 + s_ * 3.0, 25.8), (x0 + s_ * 0.2, 24.2), (x0 - s_ * 3.2, 23.8), (x0 - s_ * 5.6, 24.8)], 4, cerrada=False), "#6a6296", solo=cara_m)
+    # boca pequeña y cerrada, con la comisura derecha subida: media sonrisa fría. Un trazo con su sombra, sin labios
+    bo = curva([(69.6, 42.4), (72.0, 42.5), (74.2, 42.2), (75.6, 41.0)], 4, cerrada=False)
+    C.trazo(bo, "#3a2e5e", solo=cara_m)
+    C.px([(76.2, 40.8)], "#5a5080")
     # corona de humo helado: aro con puntas de hielo y gemas
     aro = C.elipse(72, 19, 17, 4.6) & ~C.elipse(72, 18, 15, 3)
     C.pieza(aro, C.color(C.I_esfera(70, 17, 17, 5, spec=0.6), tonos(["#d8d4e8", "#8a86a0", "#4a4660", "#26243a"], 7)), perfil="#14121e")
