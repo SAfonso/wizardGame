@@ -366,114 +366,293 @@ def lengua(C, x, y, w, h, lean=0.0, onda=0.0):
 
 
 # ---------------------------------------------------------------- T01 diablillo de la chimenea (128x128)
+def _espina(C, pts, r_fn, asim=0.0, paso=0.3):
+    """Forma que crece a lo largo de una espina curva (llamas, cuernos, humo).
+    Devuelve la máscara, t (0 en la base, 1 en la punta) y la distancia al eje relativa al grosor."""
+    P = np.array(curva(pts, 14, cerrada=False))
+    seg = np.hypot(*np.diff(P, axis=0).T); L = np.r_[0, np.cumsum(seg)]
+    n = max(2, int(L[-1] / paso)); s = np.linspace(0, L[-1], n)
+    xs, ys = np.interp(s, L, P[:, 0]), np.interp(s, L, P[:, 1])
+    m = np.zeros((C.h, C.w), bool); T = np.zeros((C.h, C.w)); D = np.full((C.h, C.w), 9.0)
+    for i in range(n):
+        t = s[i] / L[-1]; r = r_fn(t)
+        if r <= 0.05: continue
+        j0, j1 = max(0, i - 1), min(n - 1, i + 1); tx, ty = xs[j1] - xs[j0], ys[j1] - ys[j0]; tl = math.hypot(tx, ty) + 1e-9
+        cx, cy = xs[i] - ty / tl * asim * r, ys[i] + tx / tl * asim * r
+        y0, y1 = max(0, int(cy - r - 1)), min(C.h, int(cy + r + 2)); x0, x1 = max(0, int(cx - r - 1)), min(C.w, int(cx + r + 2))
+        if y0 >= y1 or x0 >= x1: continue
+        d = np.hypot(C.xx[y0:y1, x0:x1] - cx, C.yy[y0:y1, x0:x1] - cy) / r
+        upd = (d <= 1) & (d < D[y0:y1, x0:x1])
+        T[y0:y1, x0:x1][upd] = t; D[y0:y1, x0:x1][upd] = d[upd]; m[y0:y1, x0:x1] |= d <= 1
+    return m, T, D
+
+
+def _borde_hacia(m, dx, dy, n=1):
+    """Píxeles de la máscara cuyo vecino en la dirección (dx, dy) queda fuera: la cara que mira hacia allí."""
+    out = np.zeros_like(m)
+    for k in range(1, n + 1):
+        out |= m & ~np.roll(m, (-dy * k, -dx * k), axis=(0, 1))
+    return out
+
+
+FUEGO = ["#5a0c0c", "#8a1810", "#b8261a", "#e04a1a", "#f27a22", "#ffad38", "#ffd860", "#fff4b0"]
+
+
+def lengua_viva(C, pts, w, asim=0.0, calor0=1.0):
+    """Lengua de fuego que se enrosca: ancha abajo, fina y curvada arriba; núcleo amarillo abajo y en el eje."""
+    m, T, D = _espina(C, pts, lambda t: w * (1 - t) ** 0.8 * (0.9 + 0.35 * math.sin(t * math.pi)) + 0.25, asim)
+    calor = np.clip(calor0 - T * 0.95 - D * 0.42 + (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] - 0.5) * 0.16, 0, 1)
+    idx = np.clip((calor * (len(FUEGO) - 0.01)).astype(int), 0, len(FUEGO) - 1)
+    C.pieza(m, np.array([rgb(c) for c in FUEGO])[idx].astype(np.uint8))
+    return m
+
+
+CUERNO = tonos(["#f0e2c4", "#c8b08a", "#9a7e5e", "#6a5240", "#45342a", "#281c16", "#140c0a"], 10)
+HOLLIN_M = tonos(["#968a98", "#6e6274", "#4c4054", "#32283a", "#1e1826", "#100c14"], 9)
+MORTERO = tonos(["#b4a494", "#968676", "#7a6a5c", "#5e5046", "#463a34", "#30282a"], 8)
+LADR_HUECO = tonos(["#b05e44", "#8a4232", "#642a26", "#42181a", "#260c10"], 7)
+DIENTE = tonos(["#fff4dc", "#e8d8b4", "#c4ae86", "#94785a", "#5e4434"], 7)
+
+
 def diablillo():
-    C = Comp(128, 128); rnd = random.Random(1)
-    # cuerpo encorvado de hollín, por detrás del remate, con brasas en las grietas
-    cuerpo = C.poly(curva([(36, 76), (39, 60), (52, 51), (76, 51), (89, 60), (92, 76)], 10))
-    C.pieza(cuerpo, C.color(C.I_esfera(60, 56, 30, 22, spec=0.15), CARB), perfil=CARB[8])
-    grietas_ardientes(C, cuerpo, [[(48, 58), (53, 63), (51, 70)], [(78, 56), (74, 63), (79, 70)]], alcance=5)
-    # el fuego de detrás: nace de la coronilla
-    for x, y, w, h, lean, onda in [(50, 31, 5, 15, -5, 1.6), (60, 27, 6, 24, -2, -2), (70, 27, 6.4, 28, 3, 2.4), (79, 31, 5, 17, 6, -1.4)]:
-        lengua(C, x, y, w, h, lean, onda)
-    # cuernos cortos y curvos, con anillos, que salen de la frente
+    from hd2 import miembro
+    C = Comp(128, 128); rnd = random.Random(1); rp = random.Random(101)
+    ruido = np.random.RandomState(11).rand(128, 128)
+    cab_top = lambda x: 36 - 14 * math.sqrt(max(0.0, 1 - ((x - 64) / 17) ** 2))        # borde de arriba del cráneo
+
+    # el fuego de la cabeza: lenguas curvas y desiguales que nacen entre el pelo y la frente (se pintan antes que la cabeza)
+    for x, ctrl, w, asim, c0 in [
+            (50, [(-1, -5), (-5, -11), (-4, -16), (-8, -19)], 3.6, 0.15, 1.08),
+            (56, [(0, -8), (-4, -15), (-1, -22), (-5, -26), (-7, -24)], 4.2, -0.1, 1.0),
+            (63, [(2, -9), (-2, -18), (1, -26), (-1, -33), (3, -35)], 5.0, 0.12, 1.05),
+            (70, [(1, -7), (5, -15), (2, -22), (6, -28), (9, -27)], 4.4, -0.15, 1.0),
+            (77, [(2, -6), (6, -12), (5, -17), (9, -20)], 3.6, 0.1, 1.08),
+            (60, [(-2, -5), (1, -10), (-1, -14), (2, -16)], 2.6, 0.0, 1.1),
+            (73, [(0, -4), (-2, -9), (0, -12), (-3, -14)], 2.4, 0.0, 1.1)]:
+        yb = cab_top(x) + 4
+        lengua_viva(C, [(x, yb)] + [(x + dx, yb + dy) for dx, dy in ctrl], w, asim, c0)
+
+    # cuernos: conos curvos con anillos y estrías, luz arriba a la izquierda y el reflejo de la llama por dentro
     for d in (-1, 1):
-        bx, by = 64 + d * 13, 30
-        cu = C.poly(curva([(bx - 3.4, by + 2), (bx - 3 + d * 3, by - 6), (bx + d * 8, by - 12), (bx + d * 10, by - 11), (bx + d * 5, by - 5), (bx + 3.4, by + 2)], 8))
-        C.pieza(cu, C.color(C.I_borde(cu, spec=0.4), tonos(["#d8c8a8", "#9a8a6c", "#64563e", "#3a3022", "#1e180e"], 8)), perfil="#140e08")
-        for k in range(3):
-            C.trazo([(bx + d * k * 2.4 - 2.4, by - k * 3.4 - 1), (bx + d * k * 2.4 + 2, by - k * 3.4 - 2)], "#2e261a", solo=cu)
-    # orejas puntiagudas que salen de los lados del cráneo
+        bx = 64 + d * 11.5
+        cm, cT, cD = _espina(C, [(bx, 31), (bx + d * 3, 24), (bx + d * 7.5, 18.5), (bx + d * 9, 13), (bx + d * 7.6, 9.6)],
+                             lambda t: 3.7 * (1 - t) ** 0.85 + 0.35, asim=-d * 0.08)
+        I = C.I_borde(cm, R=3.2, spec=0.35)
+        anillo = np.mod(cT * 6.5 + 0.2, 1)
+        I = I - 0.22 * ((anillo < 0.16) & (cT < 0.86)) + 0.08 * ((anillo > 0.16) & (anillo < 0.32) & (cT < 0.86))
+        I = I - 0.08 * ((np.abs(cD - 0.45) < 0.1) & (cT < 0.7))                        # estrías a lo largo
+        C.pieza(cm, C.color(np.clip(I * 0.95, 0, 1), CUERNO, dither=0.3), perfil=CUERNO[9])
+        C.tinte(_borde_hacia(cm, -d, 0, 2) & (cT < 0.9), "#ff8a2a", 0.4)                # cara que mira a la llama
+        C.tinte(_borde_hacia(cm, 0, -1, 1), "#ffc060", 0.3)
+        C.px([(bx + d * 7.4, 10.8)], CUERNO[0])                                          # brillo en la punta
+
+    # orejas: contorno curvo, punta algo caída y mellada, pabellón hundido con el borde que da grosor
     for d in (-1, 1):
-        o = C.poly(curva([(64 + d * 15, 31), (64 + d * 26, 27), (64 + d * 31, 25), (64 + d * 24, 35), (64 + d * 16, 40)], 8))
-        C.pieza(o, C.color(C.I_borde(o, spec=0.25), CARB), perfil=CARB[8])
-        C.trazo([(64 + d * 18, 33), (64 + d * 26, 29)], "#a8301a", solo=o)
-    # cabeza redonda y ancha: cráneo, carrillos y mandíbula, sin aristas
-    cab_m, cab_I = union_I(C, [(64, 36, 17, 14), (55, 43, 9, 7), (73, 43, 9, 7), (64, 47, 12, 7)], spec=0.18, mezcla=0.35)
-    C.pieza(cab_m, C.color(cab_I, CARB), perfil=CARB[8])
-    C.tinte(cab_m & (C.yy < 33), "#e0601a", 0.28); C.tinte(cab_m & (C.yy < 29), "#ffad38", 0.22)   # el fuego ilumina la frente
-    grietas_ardientes(C, cab_m, [[(54, 27), (57, 31), (55, 34)], [(75, 27), (72, 32)]], alcance=4)
-    for d in (-1, 1):                                                          # ceño de hueso y ojos de brasa hundidos
+        X = lambda v: 64 + d * v
+        o = C.poly(curva([(X(15), 29.6), (X(20), 25.8), (X(26), 24.2), (X(31), 24.6), (X(34), 27.4), (X(33.6), 30.2), (X(30.4), 31.0),
+                          (X(26), 33.0), (X(21.4), 36.6), (X(18), 39.6), (X(14.6), 40)], 8))
+        o &= ~C.elipse(X(33.2), 29.6, 1.2, 1.0)                                         # mordisco en la punta
+        C.pieza(o, C.color(np.clip(C.I_borde(o, R=3, spec=0.2) * 0.95, 0, 1), CARB), perfil=CARB[8])
+        hueco = C.poly(curva([(X(16), 31.6), (X(21), 28.4), (X(27), 27.0), (X(30), 28.0), (X(26.4), 30.8), (X(21), 34.6), (X(16.6), 37)], 8)) & o
+        Ih = np.clip(0.42 - np.clip((C.yy - 29) / 10, 0, 1) * 0.1 - 0.25 * (np.abs(C.xx - 64) > 24), 0, 1)
+        C.pieza(hueco, C.color(Ih, CARB, dither=0.4))
+        C.tinte(hueco & C.elipse(X(18.5), 35, 4, 2.4), "#a8301a", 0.45)                 # brasa al fondo del pabellón
+        C.oscurece(_borde_hacia(hueco, 0, -1, 1), 0.6)                                    # el borde de arriba echa sombra dentro
+        C.trazo(curva([(X(16), 38.4), (X(21), 35.6), (X(27), 31.6)], 4, cerrada=False), CARB[2], solo=o & ~hueco)   # canto de abajo, a la luz
+        C.tinte(_borde_hacia(o, 0, -1, 1) & ~hueco, "#ff9a40", 0.4)                       # el fuego ilumina el borde de arriba
+        C.tinte(o & ~hueco & (np.abs(C.xx - 64) < 22), "#e0601a", 0.18)
+
+    # brazos: salen del hombro tapados por el torso, el codo asoma hacia fuera y el antebrazo baja hasta la mano
+    for d in (-1, 1):
+        bm, bcol = miembro(C, [((64 + d * 18, 57.5), (64 + d * 28.6, 61), 4.2, 3.7), ((64 + d * 28.6, 61), (64 + d * 26.6, 67), 3.7, 3.0)], CARB, spec=0.25)
+        C.pieza(bm, bcol, perfil=CARB[8])
+        ys_, xs_ = np.where(bm)
+        for _ in range(16):
+            k = rnd.randrange(len(xs_)); C.px([(xs_[k], ys_[k])], rnd.choice([CARB[1], CARB[2], CARB[7]]))
+        C.trazo(curva([(64 + d * 25, 55.6), (64 + d * 29, 57.6), (64 + d * 31.6, 60.4)], 4, cerrada=False), CARB[1], solo=bm)   # luz en el codo
+        C.trazo([(64 + d * 29.4, 62.8), (64 + d * 27.8, 63.8)], CARB[7], solo=bm)          # pliegue del codo
+        C.oscurece(bm & (np.abs(C.xx - (64 + d * 21.6)) < 2.0), 0.72)                       # sombra de contacto bajo el torso
+
+    # cuerpo encorvado de hollín: motas, manchas más claras, polvo que se suelta y grietas de brasa ramificadas
+    cuerpo = C.poly(curva([(36, 76), (38, 61), (50, 51.5), (78, 51.5), (90, 61), (92, 76)], 10))
+    C.pieza(cuerpo, C.color(C.I_esfera(58, 54, 32, 24, spec=0.15), CARB), perfil=CARB[8])
+    for cx_, cy_, rx_, ry_ in [(50, 57, 6, 3), (77, 58, 5, 3), (44, 66, 3, 4)]:
+        C.tinte(cuerpo & C.elipse(cx_, cy_, rx_, ry_) & (ruido < 0.6), "#8a7e8c", 0.2)    # manchas de ceniza más clara
+    ys_, xs_ = np.where(cuerpo)
+    for _ in range(80):
+        k = rnd.randrange(len(xs_)); C.px([(xs_[k], ys_[k])], rnd.choice([CARB[1], CARB[2], CARB[6], CARB[7], CARB[7]]))
+    polvo = _borde_hacia(cuerpo, 0, -1, 2) & (ruido < 0.3)                                  # polvo de hollín que se suelta del lomo
+    C.rgb[polvo] = rgb(CARB[1])
+    for pts, an in [([(47, 58.6), (50.4, 61.4), (49.6, 65), (52.6, 68.6), (51.2, 73.4)], 1.6), ([(49.8, 64.6), (46.4, 66.4), (45.2, 69.4)], 1.0),
+                    ([(50.6, 61.6), (54, 60.2), (55.4, 57.6)], 0.9), ([(80.4, 56.4), (77.6, 59.8), (78.8, 63.2), (75.8, 66.6), (77.4, 71.6)], 1.6),
+                    ([(78.6, 62.8), (82, 64.4), (83.6, 67.6)], 1.0), ([(76.4, 66.2), (72.8, 67.6), (71.4, 70.6)], 0.9), ([(63, 65), (64.8, 68.2), (63.6, 72)], 1.0)]:
+        grietas_ardientes(C, cuerpo, [curva(pts, 6, cerrada=False)], ancho=an, alcance=3.5)
+    for pts in [[(47, 59), (44, 56.4), (45.6, 54), (43.6, 52.4)], [(80.6, 56.6), (83.4, 54.6), (82, 52.6), (84, 51)]]:   # hilos de humo de las grietas
+        hm2, hT2, hD2 = _espina(C, pts, lambda t: 1.1 * (1 - t) + 0.35)
+        C.tinte(hm2 & cuerpo, "#b0a6b6", 0.55)
+
+    # cabeza redonda y ancha: cráneo, carrillos y mandíbula; la coronilla, de hollín revuelto en mechones cortos
+    cab_m, cab_I = union_I(C, [(64, 36, 17, 14), (55, 43, 9, 7), (73, 43, 9, 7), (64, 48.5, 13, 8.5)], spec=0.18, mezcla=0.35)
+    mech_m = np.zeros_like(cab_m); mech_I = np.zeros(cab_m.shape)
+    puntas = []
+    for x in [49.6, 53.4, 57.6, 61.2, 65.4, 69.4, 73, 77.2]:
+        ang = -math.pi / 2 + (x - 64) * 0.075 + rnd.uniform(-0.3, 0.3); L = rnd.uniform(8.0, 10.5)
+        a_ = (x, cab_top(x) + 2.4); m_ = (x + math.cos(ang) * L * 0.55, a_[1] + math.sin(ang) * L * 0.55)
+        b_ = (m_[0] + math.cos(ang + 0.5 * (1 if x > 64 else -1)) * L * 0.45, m_[1] + math.sin(ang + 0.5 * (1 if x > 64 else -1)) * L * 0.45)
+        for p, q, r0, r1 in [(a_, m_, 2.4, 1.5), (m_, b_, 1.5, 0.45)]:                 # mechón curvado
+            mm = C.capsula(p, q, r0, r1) & ~cab_m & ~mech_m
+            mech_I[mm] = np.clip(C.I_cil(p, q, r0, spec=0.25)[mm] * 0.9 + 0.15, 0, 1); mech_m |= mm
+        puntas.append(b_)
+    cab_m = cab_m | mech_m; cab_I = np.where(mech_m, mech_I, cab_I)
+    C.pieza(cab_m, C.color(cab_I, CARB), perfil="#3a1410")
+    f_ = np.clip((30 - C.yy) / 9, 0, 1)[..., None] * 0.42 * (cab_m & ~mech_m)[..., None]     # el fuego ilumina la frente desde arriba
+    C.rgb[:] = (C.rgb * (1 - f_) + np.array(rgb("#f08a30")) * f_).astype(np.uint8)
+    C.tinte(_borde_hacia(mech_m, 0, -1, 1), "#ff9a3a", 0.5)                                   # contraluz en los mechones
+    for bx_, by_ in puntas: C.tinte(C.elipse(bx_, by_ + 0.4, 1.0, 1.4) & cab_m, "#ffc060", 0.55)
+    for d in (-1, 1):                                                              # y las mejillas, por arriba
+        C.tinte(cab_m & C.elipse(64 + d * 12.6, 41.0, 3.6, 2.0), "#f28a32", 0.2 if d < 0 else 0.16)
+    grietas_ardientes(C, cab_m, [curva([(77.4, 29.4), (78.6, 32), (78, 34.4)], 4, cerrada=False)], ancho=1.0, alcance=2.5)   # una brasa en la sien
+    for d in (-1, 1):                                                              # ceño de hueso y ojos de brasa hundidos
         C.oscurece(C.elipse(64 + d * 7, 38, 6.4, 4) & cab_m, 0.55)
         C.trazo([(64 + d * 2, 34), (64 + d * 7, 32.6), (64 + d * 12.6, 34.4)], CARB[1], solo=cab_m)
         C.trazo([(64 + d * 2, 35), (64 + d * 12.6, 35.4)], CARB[7], solo=cab_m)
         ojo(C, 64 + d * 7, 38.4, 3.6, 2.4, ["#fffbe0", "#ffe27a", "#ffb43c", "#cc3a1a"], pupila="#3a0806", rasgado=True)
     C.trazo([(62, 42), (64, 43.4), (66, 42)], CARB[1], solo=cab_m)
     C.px([(62.4, 43.6), (65.6, 43.6)], "#1a0e10")
-    # sonrisa ancha de oreja a oreja: labio con grosor, brasa dentro, dientes irregulares
-    bo = C.poly(curva([(50, 45.4), (57, 48.4), (64, 49), (71, 48.4), (78, 45.4), (74, 52), (64, 55), (54, 52)], 8))
-    C.pieza(bo, plano_color(C, "#3a0a0a"))
-    C.tinte(C.elipse(64, 52, 9, 2.4) & bo, "#f2701f", 0.65)
-    C.trazo([(51, 45.6), (57, 48.8), (64, 49.4), (71, 48.8), (77, 45.6)], CARB[0])
-    for x, h, abajo in [(55, 2.6, False), (59, 3, False), (64, 3.6, False), (69, 3, False), (73, 2.4, False), (58, 2.4, True), (64, 2.8, True), (70, 2.2, True)]:
-        y0 = 48.6 - abs(x - 64) * 0.12 if not abajo else 53.6 - abs(x - 64) * 0.05
-        dd = C.poly([(x - 1.3, y0), (x + 1.3, y0), (x + 0.2, y0 + (h if not abajo else -h))])
-        C.pieza(dd, C.color(C.I_borde(dd, spec=0.5) * 0.6 + 0.35, tonos(["#f4ecd8", "#c8b898", "#8a7a5a"], 4), dither=0))
-    # llamas de delante, que tapan el nacimiento del pelo
-    for x, y, w, h, lean, onda in [(55, 30, 4.4, 11, -4, 1), (64, 28, 5, 14, -1, -1.4), (73, 30, 4.4, 12, 4, 1.2)]:
-        lengua(C, x, y, w, h, lean, onda)
-    # chimenea de ladrillo viejo: cada ladrillo con esquinas gastadas, desconchones y su volumen;
-    # la silueta la marcan los propios ladrillos (los de los lados entran y salen un poco)
-    rp = random.Random(101)
-    ladrillos = []
-    for fila, y in enumerate(range(80, 128, 8)):
-        off = 0 if fila % 2 == 0 else 9
-        xl, xr = 20 + rp.choice((-1, 0, 0, 1)), 108 + rp.choice((-1, 0, 0, 1))
-        for x in range(20 - off, 108, 18):
-            x0, x1 = max(xl, x + 1), min(xr - 1, x + 16)
-            if x1 - x0 < 3: continue
-            y0, y1 = y + 1 + rp.uniform(-0.3, 0.3), y + 7 + rp.uniform(-0.3, 0.3)
-            c = [rp.uniform(0.6, 1.7) for _ in range(4)]                       # cuánto se ha comido cada esquina
-            j = lambda: rp.uniform(-0.35, 0.35)
-            pts = [(x0 + c[0], y0 + j()), ((x0 + x1) / 2, y0 + j()), (x1 - c[1], y0 + j()), (x1 + j(), y0 + c[1]),
-                   (x1 + j(), y1 - c[2]), (x1 - c[2], y1 + j()), ((x0 + x1) / 2, y1 + j()), (x0 + c[3], y1 + j()),
-                   (x0 + j(), y1 - c[3]), (x0 + j(), y0 + c[0])]
-            m = C.poly(curva(pts, 4))
-            mella = None
-            if rp.random() < 0.4:                                                 # desconchón en una esquina o en un canto
-                ex = rp.choice((x0 + 1, x1 - 1, (x0 + x1) / 2 + rp.uniform(-4, 4)))
-                ey = rp.choice((y0, y1))
-                mella = C.elipse(ex, ey, rp.uniform(1.6, 2.8), rp.uniform(1.2, 2.0), rot=rp.uniform(-0.5, 0.5))
-                m = m & ~mella if (x0 <= xl + 1 or x1 >= xr - 2) and rp.random() < 0.6 else m   # en los lados se lleva la silueta
-            ladrillos.append((m, x0, x1, y0, y1, mella))
+
+    # sonrisa de oreja a oreja: boca hundida con brasa dentro, encías, dientes desiguales con colmillos y labio de abajo con grosor
+    bo = C.poly(curva([(49, 44.6), (56.5, 47.8), (64, 48.4), (71.5, 47.8), (79, 44.6), (76, 52.2), (64, 56.4), (52, 52.2)], 8))
+    fondo = np.clip(0.1 + 0.9 * np.clip((C.yy - 49) / 6.5, 0, 1) * np.clip(1 - np.abs(C.xx - 64) / 12, 0, 1), 0, 1)
+    pal_b = ["#120306", "#260708", "#440c0c", "#741a10", "#b0361a", "#ee6c1e"]
+    C.pieza(bo, np.array([rgb(c) for c in pal_b])[np.clip((fondo * 5.99 + (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] - .5) * 0.5).astype(int), 0, 5)].astype(np.uint8))
+    sup = lambda x: 48.4 - ((x - 64) / 15) ** 2 * 3.8                                  # línea del labio de arriba
+    inf = lambda x: 56.4 - ((x - 64) / 13.5) ** 2 * 4.4                                # línea del labio de abajo
+    encia = bo & (C.yy < np.vectorize(sup)(C.xx) + 1.8)
+    C.pieza(encia, C.color(np.clip(0.62 - (C.yy - 45) * 0.06, 0, 1), tonos(["#d86a58", "#9a3430", "#62181a", "#30080a"], 6), dither=0.3))
+    encia_b = bo & (C.yy > np.vectorize(inf)(C.xx) - 1.6)
+    C.pieza(encia_b, C.color(np.clip(0.7 - (C.yy - 51) * 0.05, 0, 1), tonos(["#e87a5a", "#a83a2a", "#6a1a1a", "#30080a"], 6), dither=0.3))
+    def diente(x, y0, w, h, colm, abajo, mellado=False):
+        s_ = -1 if abajo else 1
+        punta = (x + (0.5 if colm else 0.1), y0 + s_ * (h * 0.7 if mellado else h))
+        pts = [(x - w / 2, y0 - s_ * 0.8), (x + w / 2, y0 - s_ * 0.8), (x + w * 0.46, y0 + s_ * h * 0.45), punta,
+               (x - w * 0.42, y0 + s_ * h * (0.7 if mellado else 0.6))]
+        dd = C.poly(curva(pts, 4)) & bo
+        raiz_ = np.clip((s_ * (y0 - C.yy) + 1.4) / 2, 0, 1)                             # junto a la encía, en sombra
+        Id = np.clip(1.05 - (C.xx - x + w * 0.3) / w * 0.32 - raiz_ * 0.4 - (0.1 if abajo else 0), 0, 1)
+        C.pieza(dd, C.color(Id, DIENTE, dither=0.2))
+        if not abajo: C.px([(x - w * 0.2, y0 + h * 0.4)], DIENTE[0])
+    for x, w, h, colm, mel in [(52.8, 2.2, 2.6, False, False), (55.8, 2.8, 5.4, True, False), (59, 2.6, 3.4, False, False), (62, 2.6, 3.8, False, True),
+                               (65, 2.8, 3.6, False, False), (68.2, 2.4, 3.0, False, False), (71.6, 3.0, 5.8, True, False), (75, 2.2, 2.6, False, True)]:
+        diente(x, sup(x) + 1.2, w, h, colm, False, mel)
+    for x, w, h, colm in [(56, 2.4, 2.4, False), (59.6, 2.6, 2.0, False), (66.6, 2.6, 2.6, False), (70.4, 2.6, 3.4, True)]:
+        diente(x, inf(x) - 1.0, w, h, colm, True)
+    C.trazo(curva([(49.6, 44.2), (56.5, 47.2), (64, 47.7), (71.5, 47.2), (78.4, 44.2)], 4, cerrada=False), CARB[1], solo=cab_m & ~bo)   # labio de arriba
+    lab = C.poly(curva([(52, 52.4), (58, 54.8), (64, 55.8), (70, 54.8), (76, 52.4), (74.6, 56.0), (69.6, 59.6), (64, 60.6), (58.4, 59.6), (53.4, 56.0)], 6)) & ~bo
+    C.pieza(lab, C.color(np.clip(C.I_borde(lab, R=2.0, spec=0.35) * 0.45 + 0.42 - np.clip((C.yy - 57.5) * 0.12, 0, 0.3), 0, 1), CARB))
+    C.rgb[_borde_hacia(lab, 0, 1, 1)] = rgb(CARB[8])                                       # el canto de abajo del labio
+    C.trazo(curva([(57, 56.4), (64, 57.6), (71, 56.4)], 4, cerrada=False), CARB[1], solo=lab)
+    C.tinte(lab & (C.yy < 57.6), "#f2701f", 0.2)                                          # la brasa de la boca alumbra el labio
+    C.oscurece(C.elipse(64, 61.6, 7, 1.4) & ~lab & (C.dueno >= 0), 0.7)                   # sombra del labio sobre la barbilla
+
+    # ---- la chimenea: ladrillos viejos de largo y alto desiguales, juntas de mortero hundidas, esquinas comidas
+    ladrillos = []; y = 82.0; fila = 0
+    while y < 117:
+        hf = rp.choice((6, 7, 7, 8)); xl = 21 + rp.choice((-2, -1, 0, 1, 2)); xr = 107 + rp.choice((-2, -1, 0, 1, 2))
+        x = xl if fila % 2 == 0 else xl - rp.uniform(6, 10)
+        while x < xr - 2:
+            L = rp.uniform(12, 19); x0, x1 = max(xl, x), min(xr, x + L)
+            if x1 - x0 >= 3:
+                y0, y1 = y + rp.uniform(-0.3, 0.4), y + hf - 1.6 + rp.uniform(-0.5, 0.4)
+                if y + hf >= 117: y1 = y + hf - 1.6 + rp.uniform(-1.6, 1.2)                 # la base, desigual
+                if x0 <= xl: x0 += rp.choice((-1.6, -0.8, 0, 1.0, 1.8))                       # ladrillos de canto que salen o se hunden
+                if x1 >= xr: x1 += rp.choice((-1.6, -0.8, 0, 1.0, 1.8))
+                c = [rp.uniform(0.5, 1.6) for _ in range(4)]
+                j = lambda: rp.uniform(-0.35, 0.35)
+                pts = [(x0 + c[0], y0 + j()), ((x0 + x1) / 2, y0 + j()), (x1 - c[1], y0 + j()), (x1 + j(), y0 + c[1]),
+                       (x1 + j(), y1 - c[2]), (x1 - c[2], y1 + j()), ((x0 + x1) / 2, y1 + j()), (x0 + c[3], y1 + j()),
+                       (x0 + j(), y1 - c[3]), (x0 + j(), y0 + c[0])]
+                ladrillos.append([C.poly(curva(pts, 4)), x0, x1, y0, y1, None])
+            x += L + 2
+        y += hf; fila += 1
+    falta = C.poly(curva([(14, 106), (24, 108.4), (27.6, 113), (31.6, 114.6), (33, 119), (36, 121.4), (36, 130), (14, 130)], 5))   # esquina comida
+    falta |= C.poly(curva([(100, 130), (101.4, 121.6), (105, 119.8), (108, 116), (114, 116), (114, 130)], 5))                      # trozo saltado en la base
+    for l in ladrillos: l[0] &= ~falta
+    for px_, py_, esq in [(40, 92, 1), (86, 98, 3), (60, 106, 2), (30, 106, 0), (96, 86, 0)]:                     # desconchones grandes en las esquinas
+        l = min(ladrillos, key=lambda l: (l[1] - 0.5 > px_ or l[2] + 0.5 < px_ or l[3] - 1 > py_ or l[4] + 1 < py_, abs((l[1] + l[2]) / 2 - px_)))
+        x0, x1, y0, y1 = l[1:5]
+        ex, ey = (x0, y0) if esq == 0 else (x1, y0) if esq == 1 else (x1, y1) if esq == 2 else (x0, y1)
+        rx_, ry_ = rp.uniform(5.0, 5.8), rp.uniform(3.4, 3.9)
+        l[5] = (ex, ey, rx_, ry_); l[0] &= ~C.elipse(ex, ey, rx_ * 0.55, ry_ * 0.55)        # la punta de la esquina se ha ido del todo
     union = np.zeros((C.h, C.w), bool)
     for l in ladrillos: union |= l[0]
-    muro = ndimage.binary_closing(union, iterations=2) & ndimage.binary_dilation(union, iterations=1)   # el mortero rellena las juntas
-    mortero = C.color(np.clip(0.55 + (np.random.RandomState(7).rand(C.h, C.w) - 0.5) * 0.3, 0, 1),
-                      tonos(["#8a747a", "#6a565e", "#4a3a40", "#2e2228"], 6), dither=0.4)
-    C.pieza(muro, mortero, perfil="#2a1e24")
+    muro = ndimage.binary_closing(union, iterations=3) & ~falta
+    casco = ndimage.binary_closing(union, iterations=4)
+    hundido = muro & ~union & (ndimage.distance_transform_edt(casco) < 2.2)           # en el contorno el mortero queda hundido: la silueta se quiebra
+    muro &= ~hundido
+    Im = np.clip(0.55 + (np.random.RandomState(7).rand(C.h, C.w) - 0.5) * 0.35, 0, 1)
+    C.pieza(muro, C.color(Im, MORTERO, dither=0.4), perfil=MORTERO[7])
+    C.oscurece(muro & ~union & np.roll(union, 1, axis=0), 0.72)                          # la junta queda hundida bajo el ladrillo de arriba
     for m, x0, x1, y0, y1, mella in ladrillos:
-        tono = rp.uniform(0.82, 1.08)
-        I = C.I_borde(m, R=2.6, spec=0.12) * 0.7 + 0.3 * C._I(np.zeros_like(C.xx) - 0.1, np.zeros_like(C.xx) - 0.2, np.ones_like(C.xx))
-        C.pieza(m, C.color(np.clip(I * tono, 0, 1), LADR, dither=0.3))
-        for _ in range(3):                                                       # poros y granos del barro cocido
-            C.px([(rp.uniform(x0 + 1, x1 - 1), rp.uniform(y0 + 1.5, y1 - 1.5))], rp.choice([LADR[6], LADR[5], LADR[1]]))
-        if mella is not None:
-            hueco = mella & m
-            if hueco.any():                                                      # el barro de dentro, más apagado y en sombra arriba
-                C.pieza(hueco, C.color(np.clip(C.I_borde(hueco) * 0.45 + 0.15, 0, 1), LADR, dither=0.3))
-                C.oscurece(hueco & (C.yy < np.where(hueco)[0].mean() + 0.5), 0.72)
-    ruido_h = np.random.RandomState(11).rand(128, 128)
-    hollin = muro & (ruido_h < np.clip((100 - C.yy) / 22, 0, 0.9))                       # hollín que se aclara hacia abajo
-    C.oscurece(hollin, 0.7)
-    for x, y0, L in [(46, 82, 14), (61, 81, 22), (79, 82, 11)]:                            # churretes de hollín bajo el diablillo
+        if not m.any(): continue
+        tono = rp.uniform(0.8, 1.06)
+        I = C.I_borde(m, R=2.4, spec=0.12) * 0.62 + 0.3 * C._I(np.zeros_like(C.xx) - 0.1, np.zeros_like(C.xx) - 0.2, np.ones_like(C.xx))
+        I = I + (ruido - 0.5) * 0.05
+        C.pieza(m, C.color(np.clip(I * tono, 0, 1), LADR, dither=0.35))
+        if rp.random() < 0.3: C.tinte(m & C.elipse(rp.uniform(x0, x1), rp.uniform(y0, y1), 4, 2.5) & (ruido < 0.7), "#4a2224", 0.35)   # ladrillo requemado
+        arriba = _borde_hacia(m, 0, -1, 1)                                                # la arista de arriba, con la luz a trozos
+        ys_, xs_ = np.where(arriba); on = rp.random() < 0.6
+        for xx_ in sorted(set(xs_)):
+            if rp.random() < 0.28: on = not on
+            if on:
+                yy_ = ys_[xs_ == xx_].min(); C.px([(xx_, yy_)], LADR[0] if rp.random() < 0.6 else LADR[1])
+        C.oscurece(_borde_hacia(m, 0, 1, 1), 0.8)
+        for _ in range(int((x1 - x0) / 6)):                                              # poros del barro cocido, con su labio de luz
+            px_, py_ = rp.uniform(x0 + 1.5, x1 - 1.5), rp.uniform(y0 + 1.6, y1 - 1.4)
+            if m[int(py_), int(px_)]:
+                C.px([(px_, py_)], LADR[6]); C.px([(px_ + 1, py_ + 1)], LADR[1]) if rp.random() < 0.5 else None
+        if mella is not None:                                                             # desconchón: mordisco que enseña el barro de dentro
+            ex, ey, rx_, ry_ = mella
+            hueco = C.elipse(ex, ey, rx_, ry_) & m
+            if hueco.any():
+                Ih = C._I((C.xx - ex) / rx_ * -1, (C.yy - ey) / ry_ * -1, np.ones_like(C.xx) * 0.8)   # cóncavo: se alumbra la pared de abajo a la derecha
+                C.pieza(hueco, C.color(np.clip(Ih * 0.9, 0, 1), LADR_HUECO, dither=0.35))
+                C.oscurece(_borde_hacia(hueco, 0, 1, 1) & ~_borde_hacia(m, 0, 1, 1), 1.0)
+                lab_ = ndimage.binary_dilation(hueco) & m & ~hueco                        # el canto roto, con luz
+                C.rgb[lab_ & (C.xx > ex - 0.5) & (C.yy > ey - 0.5)] = rgb(LADR[1])
+    for m, x0, x1, y0, y1, mella in ladrillos:                                            # el borde roto de la esquina comida
+        r_ = m & ndimage.binary_dilation(falta, iterations=2)
+        C.oscurece(r_, 0.75)
+    hollin = muro & (ruido < np.clip((96 - C.yy) / 20, 0, 0.75))                         # hollín que se aclara hacia abajo
+    C.oscurece(hollin, 0.78)
+    for x, y0, L in [(47, 82, 12), (62, 82, 18), (80, 82, 9)]:                           # churretes de hollín
         for k in range(L):
-            if ruido_h[y0 + k, x] < 0.8 - k / L * 0.6: C.oscurece(C.elipse(x + math.sin(k * 0.7) * 0.6, y0 + k, 1.2, 0.8) & muro, 0.8)
-    # el remate: una losa vieja de piedra con el canto mellado, la arista gastada y desconchones
+            if ruido[y0 + k, x] < 0.8 - k / L * 0.6: C.oscurece(C.elipse(x + math.sin(k * 0.7) * 0.6, y0 + k, 1.2, 0.8) & muro, 0.82)
+
+    # ---- el remate: una losa vieja de piedra con el canto mellado, muescas y trozos saltados
     losa = C.poly(curva([(13, 66.8), (19, 65.4), (30, 66.0), (44, 65.2), (58, 65.9), (66, 65.4), (69, 66.9), (72.4, 66.8), (75, 65.3),
                          (88, 66.0), (100, 65.4), (108, 65.8), (111.4, 66.0), (112.6, 68.2), (115.4, 68.6), (116.8, 71.0), (115.8, 73.6),
-                         (117.2, 77.0), (115.0, 80.4), (108, 80.0), (101, 81.0), (95.6, 80.6), (93.6, 77.8), (90.6, 78.0), (88.4, 80.8),
-                         (76, 80.2), (64, 81.0), (52, 80.4), (48.4, 78.2), (45.6, 78.4), (43.4, 80.6), (32, 80.9), (24, 79.9), (18.6, 80.6),
-                         (15.2, 79.2), (13.2, 76.6), (11.2, 74.2), (12.6, 71.4), (10.9, 68.8)], 5))
+                         (117.2, 77.0), (115.6, 80.0), (111, 80.6), (108.4, 79.0), (106.4, 80.8), (101, 81.2), (98.6, 80.2), (97.4, 77.6),
+                         (94.6, 77.4), (92.8, 80.4), (86, 81.0), (80, 80.4), (78.6, 81.4), (72, 81.0), (68.6, 78.6), (65, 77.6),
+                         (62.4, 78.0), (61, 80.6), (54, 81.2), (49, 80.4), (47.6, 78.2), (45.2, 78.4), (43.8, 80.8), (37, 81.2),
+                         (33.4, 80.2), (31.6, 81.4), (24, 80.6), (20.6, 81.0), (18.4, 79.6), (15.2, 79.6), (13.2, 76.6), (11.2, 74.2),
+                         (12.6, 71.4), (10.9, 68.8)], 5))
+    # sombra irregular de la losa sobre la primera fila de ladrillos
+    cols = np.where(losa.any(axis=0))[0]
+    for x in cols:
+        yb_ = np.where(losa[:, x])[0].max()
+        prof = 2.2 + 1.3 * math.sin(x * 0.37) + 0.9 * math.sin(x * 0.11 + 2) + rp.uniform(-0.6, 0.6)
+        for yy_ in range(yb_ + 1, min(128, yb_ + 1 + int(prof + 2.5))):
+            if muro[yy_, x] or union[yy_, x]:
+                C.rgb[yy_, x] = (C.rgb[yy_, x] * (0.55 if yy_ - yb_ <= prof else 0.78)).astype(np.uint8)
     yb = 71.4 + 0.5 * np.sin(C.xx * 0.21) + 0.35 * np.sin(C.xx * 0.53 + 1.3)                # arista entre la cara de arriba y el canto
     for cx_, rx_ in [(24, 3.2), (57, 2.4), (99, 3.6)]:                                       # mordiscos en la arista
         yb = yb - 1.6 * np.clip(1 - ((C.xx - cx_) / rx_) ** 2, 0, 1)
     arriba = losa & (C.yy < yb); canto = losa & ~arriba
     Ia = C.I_borde(arriba, R=3.0, spec=0.25) * 0.45 + 0.5
     C.pieza(arriba, C.color(np.clip(Ia, 0, 1), LOSA, dither=0.3), perfil=LOSA[8])
-    Ic = C.I_borde(canto, R=2.4, spec=0.1) * 0.4 + 0.08 - np.clip((C.yy - 74) / 40, 0, 0.1)
+    Ic = C.I_borde(canto, R=2.4, spec=0.1) * 0.4 + 0.08 - np.clip((C.yy - 74) / 40, 0, 0.1) + (ruido - 0.5) * 0.12
     C.pieza(canto, C.color(np.clip(Ic, 0, 1), LOSA, dither=0.3), perfil=LOSA[8])
-    xs_ = np.arange(13, 116)
-    for x in xs_:                                                                            # arista gastada: luz a trozos
+    for x in np.arange(13, 116):                                                             # arista gastada: luz a trozos
         y = 71.4 + 0.5 * math.sin((x + 0.5) * 0.21) + 0.35 * math.sin((x + 0.5) * 0.53 + 1.3)
         mord = any(abs(x - cx_) < rx_ for cx_, rx_ in [(24, 3.2), (57, 2.4), (99, 3.6)])
         if not mord and rp.random() < 0.8: C.px([(x, y - 1)], LOSA[1] if rp.random() < 0.7 else LOSA[0])
@@ -482,28 +661,68 @@ def diablillo():
         for x in range(int(cx_ - rx_) + 1, int(cx_ + rx_)):
             y = 71.4 - 1.6 * max(0, 1 - ((x + 0.5 - cx_) / rx_) ** 2)
             C.px([(x, y)], LOSA[6]); C.px([(x, y + 1.2)], LOSA[3])
-    for cx_, cy_, rx_, ry_ in [(36, 76.5, 2.6, 1.6), (83, 75.2, 2.0, 1.4), (108, 77.4, 2.4, 1.5), (68, 77.8, 1.6, 1.1)]:   # desconchones del canto
+    # el canto de abajo: cada muesca y cada trozo saltado enseña la piedra rota, con luz en su pared de abajo
+    fondo_c = canto & ~np.roll(canto, -1, axis=0)
+    C.rgb[fondo_c] = rgb(LOSA[7])
+    for cx_, cy_, rx_, ry_ in [(96, 78.8, 2.6, 1.8), (66, 79.4, 4.0, 2.0), (46.4, 79.6, 2.0, 1.4), (107.4, 80.0, 1.6, 1.0), (32.6, 80.6, 1.6, 0.9)]:
+        h_ = C.elipse(cx_, cy_ - 1.2, rx_ + 0.8, ry_ + 0.8) & canto
+        C.oscurece(h_ & (C.yy < cy_ - 1.0), 0.7)
+        C.trazo([(cx_ - rx_ + 0.6, cy_ - ry_ - 1.2), (cx_ + rx_ - 0.4, cy_ - ry_ - 1.0)], LOSA[7], solo=canto)
+    for cx_, cy_, rx_, ry_ in [(36, 76.2, 2.6, 1.6), (83, 75.0, 2.0, 1.4), (108, 76.4, 2.4, 1.5), (20, 76.6, 1.8, 1.2)]:   # desconchones del canto
         h_ = C.elipse(cx_, cy_, rx_, ry_) & canto
         C.oscurece(h_ & (C.yy < cy_), 0.62); C.oscurece(h_ & (C.yy >= cy_), 0.86)
         C.trazo([(cx_ - rx_ + 1, cy_ + ry_ - 0.4), (cx_ + rx_ - 0.6, cy_ + ry_ - 0.6)], LOSA[2], solo=canto)
-    for pts in [[(36, 75), (33, 73.4), (30, 74.6)], [(83, 74), (86, 72.6)], [(48, 66.6), (51, 68.6), (50, 70.4)], [(92, 67), (95, 69.4)]]:   # grietas
+    for pts in [[(36, 75), (33, 73.4), (30, 74.6)], [(83, 74), (86, 72.6)], [(48, 66.6), (51, 68.6), (50, 70.4)], [(92, 67), (95, 69.4)],
+                [(66, 77.4), (68, 75), (71, 74.4)], [(56, 73), (58.6, 75.6)]]:                                                     # grietas
         C.trazo(pts, LOSA[7], solo=losa); C.trazo([(x + 1, y + 0.6) for x, y in pts], LOSA[1], solo=losa)
-    ys, xs = np.where(losa)                                                                  # poros de la piedra
-    for _ in range(55):
+    for _ in range(30):                                                                      # poros y aristas claras por todo el canto
+        px_, py_ = rp.uniform(14, 115), rp.uniform(73, 79.5)
+        if not canto[int(py_), int(px_)]: continue
+        if rp.random() < 0.55:
+            C.px([(px_, py_)], LOSA[7]); C.px([(px_ + 1, py_ + 1)], LOSA[2])                 # poro: hoyito con su labio de luz abajo
+        else:
+            C.px([(px_, py_), (px_ + 1, py_)], LOSA[2]); C.px([(px_, py_ + 1), (px_ + 1, py_ + 1)], LOSA[6])   # arista clara con su sombra
+    ys, xs = np.where(arriba)
+    for _ in range(30):
         k = rp.randrange(len(xs)); C.px([(xs[k], ys[k])], rp.choice([LOSA[6], LOSA[7], LOSA[2], "#9a8e8a"]))
     C.oscurece(arriba & (C.xx > 40) & (C.xx < 90) & (C.yy < 70), 0.85)                     # hollín
-    C.oscurece(arriba & (C.xx > 46) & (C.xx < 84) & (C.yy < 68) & (ruido_h < 0.5), 0.85)
-    # manos agarradas al borde: palma encima de la losa y dedos con garras por delante del canto
+    C.oscurece(arriba & (C.xx > 46) & (C.xx < 84) & (C.yy < 68) & (ruido < 0.5), 0.85)
+    C.tinte(arriba & C.elipse(51, 67, 8, 3.2), "#f27a22", 0.3); C.tinte(arriba & C.elipse(77, 67, 8, 3.2), "#f27a22", 0.3)   # las grietas alumbran la losa
+    C.tinte(arriba & C.elipse(64, 67, 20, 3.6), "#e0601a", 0.12)
+
+    # ---- manos agarradas al borde: una sola pieza (dorso, nudillos, dedos cerrados sobre la arista y pulgar),
+    # cada dedo un cilindro con su luz arriba a la izquierda; las uñas se curvan sobre el canto
     for d in (-1, 1):
-        x0 = 64 + d * 30
-        C.pieza(C.elipse(x0, 66, 7, 4), C.color(C.I_esfera(x0 - 1, 64, 7, 4, spec=0.15), CARB), perfil=CARB[8])
+        hx = 64 + d * 26
+        mano = np.zeros((C.h, C.w), bool); Im = np.zeros((C.h, C.w)); quien = np.full((C.h, C.w), -1)
+        def pon(m_, I_, q):
+            mano[m_] = True; Im[m_] = I_[m_]; quien[m_] = q
+        pon(C.elipse(hx + d * 0.6, 67.0, 6.4, 3.0), 0.3 + 0.75 * C.I_esfera(hx - 1.6, 65.6, 7.4, 3.6, spec=0.25), 0)
+        ubs = []
         for k in range(4):
-            fx = x0 - 5 + k * 3.3
-            a, b = (fx, 67), (fx + d * 0.3, 75)
-            C.pieza(C.capsula(a, b, 1.5, 1.1), C.color(C.I_cil(a, b, 1.5, spec=0.2), CARB, dither=0), perfil=CARB[8])
-            C.pieza(C.poly([(fx - 1, 75), (fx + 1, 75), (fx + 0.2, 78)]), plano_color(C, "#d8c8a8"))
+            fx = hx - 5.6 + k * 3.75; sesgo = (k - 1.5) * 0.7; largo = (4.4, 5.0, 5.0, 4.2)[k if d < 0 else 3 - k]
+            a, b = (fx, 71.0), (fx + sesgo, 71.0 + largo)
+            pon(C.capsula(a, b, 1.95, 1.5), (0.45 + 0.55 * C.I_cil(a, b, 1.95, spec=0.35)) * np.clip(1.1 - (C.yy - 70) * 0.08, 0.55, 1), k + 1)
+            pon(C.elipse(fx - sesgo * 0.3, 69.8, 2.1, 1.8), 0.3 + 0.75 * C.I_esfera(fx - 0.9, 69.0, 2.2, 1.9, spec=0.5), k + 1)   # nudillo
+            ubs.append((fx, b))
+        pul = ((hx - d * 5.8, 65.6), (hx - d * 9.0, 68.4))                                    # pulgar por encima, hacia dentro
+        pon(C.capsula(*pul, 1.9, 1.5), C.I_cil(*pul, 1.9, spec=0.3), 9)
+        C.pieza(mano, C.color(np.clip(Im * 0.75 + 0.28, 0, 1), HOLLIN_M, dither=0.2), perfil=HOLLIN_M[7])
+        izq = np.roll(quien, 1, axis=1)
+        sep = mano & (quien > 0) & (quien < 9) & (izq > 0) & (izq < 9) & (izq != quien) & (C.yy > 70.4)
+        C.rgb[sep] = rgb(HOLLIN_M[5])                                                       # el hueco entre dedo y dedo
+        bajo = mano & (quien > 0) & (quien < 9) & (np.roll(quien, 1, axis=0) == 0) & (np.abs(C.xx - hx) < 4.5)
+        C.tinte(bajo, "#1e1826", 0.4)                                                        # pliegue entre dorso y nudillos
+        C.tinte(_borde_hacia(mano, 0, -1, 1), "#f28a32", 0.35)                               # la llama alumbra el dorso por arriba
+        for k, (fx, (bx_, by_)) in enumerate(ubs):
+            C.px([(fx - 1.0, 68.8), (fx, 68.6)], HOLLIN_M[0]); C.px([(fx - 1.2, 69.8)], HOLLIN_M[1])   # brillo del nudillo
+            C.px([(fx - 0.9 + (bx_ - fx) * 0.5, 72.8)], HOLLIN_M[1])                          # luz de la falange
+            una = C.poly(curva([(bx_ - 1.3, by_ - 0.6), (bx_ + 1.3, by_ - 0.6), (bx_ + 1.2, by_ + 1.4), (bx_ + 0.6, by_ + 3.0),
+                                (bx_ - 0.2, by_ + 3.6), (bx_ - 0.1, by_ + 2.2), (bx_ - 1.1, by_ + 0.9)], 4))
+            C.pieza(una, C.color(np.clip(1.0 - (C.xx - bx_ + 1.3) * 0.16 - (C.yy - by_) * 0.12, 0, 1), CUERNO, dither=0))
+        C.trazo([(hx - 3.6, 65.4), (hx + 2.6, 65.0)], HOLLIN_M[1], solo=mano)                 # tendones del dorso
     # chispas
-    for x, y, c in [(40, 14, "#ffb43c"), (90, 20, "#ffe27a"), (34, 30, "#f2701f"), (96, 8, "#ffb43c"), (70, 2, "#cc3a1a"), (48, 4, "#ffe27a")]:
+    for x, y, c in [(40, 12, "#ffb43c"), (90, 18, "#ffe27a"), (36, 24, "#f2701f"), (96, 6, "#ffb43c"), (72, 0, "#cc3a1a"), (46, 3, "#ffe27a")]:
         C.px([(x, y)], c)
     return C
 
