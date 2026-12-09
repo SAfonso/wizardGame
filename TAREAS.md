@@ -27,9 +27,9 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 | 5 | T05 | Piedrecita gruñona | en revisión de Sergio (cara nueva de dibujo: ojos de gruñón con párpado caído, dientes de piedra; cejas de roca en ceño, boca gruñona con labios, base irregular hundida) |
 | 6 | T06 | Gota de gelatina | en revisión de Sergio (estaba aprobada; solo cambia la cara: ojos enormes presumidos, mofletes, boquita pícara. Ojo: la espina de pez junto al moflete puede parecer bigote de gato) |
 | 7 | T07 | Cazo con patas | en revisión de Sergio (panza curva de hierro fundido, óxido en placas, vapor en volutas, mango con abrazadera; ojos grandes de dibujo, ya con el criterio nuevo) |
-| 8 | T08 | Murciélago de escarcha | en revisión de Sergio (alas enteras de hielo en facetas con escarcha desde los huesos, carámbanos cónicos, boca en la cara; cara de dibujo burlona con ojos rasgados) |
+| 8 | T08 | Murciélago de escarcha | aprobado — Sergio (9-dic): «Me encantan. Dalos por buenos» — antes en revisión (alas enteras de hielo en facetas con escarcha desde los huesos, carámbanos cónicos, boca en la cara; cara de dibujo burlona con ojos rasgados) |
 | 9 | J01 | Señora de la Niebla | en revisión de Sergio (cara nueva de dibujo: ojos rasgados sin pupila, fríos y elegantes; sigue pendiente su fallo antiguo de mangas con polígonos rectos) |
-| 10 | T10 | Raíz carnívora | en revisión de Sergio (cabeza redonda con orla de pinchos, boca con dientes grandes curvos, hojas en punta, tallo saliendo de la tierra; ojos de glotón tramposo — Sergio decide si los quiere) |
+| 10 | T10 | Raíz carnívora | aprobado (con ojos) — Sergio (9-dic): «Me encantan. Dalos por buenos» — antes en revisión (cabeza redonda con orla de pinchos, boca con dientes grandes curvos, hojas en punta, tallo saliendo de la tierra; ojos de glotón tramposo — Sergio decide si los quiere) |
 | 11 | T11 | Bandido de niebla | en revisión de Sergio (rehecho) |
 | 12 | T12 | Escarabajo de hojalata | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
 | 13 | B_POLILLA | Polilla de papel | pendiente |
@@ -93,6 +93,7 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 
 - Fondo de la escena y bola de barro siguen a la resolución antigua: rediseñarlos a 2x (el fondo lo dibuja el código del juego: pedir a jugabilidad que lo conecte).
 - Interfaz: rueda de hechizos, botones y carteles con el mismo estilo (maquetas en `assets/ui/`).
+- Al regenerar todos los sprites desde el código, MAGO, T11 y T12 no salen iguales a los PNG guardados (ya pasaba antes de esta tanda). Averiguar por qué antes de tocarlos.
 - Variantes de familia (`V_*`): rehacerlas a 2x a partir de su dibujo base, con matiz y detalles encima (ver `docs/estilo.md`).
 
 ## Historias
