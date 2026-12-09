@@ -48,6 +48,8 @@ Se responde mirando la imagen ampliada, sin leer el código. Cada «no» es un f
 - Los mismos ojos redondos para todos. Sergio: «el diablillo tendrá ojos de dibujo, pero de dibujo malo, ¿sabes? Que se note. No pongas siempre los mismos ojos circulares para todo.»
 - El sombrero del mago de espaldas no lleva la hebilla a la vista: la hebilla va delante.
 - Recolorear una variante entera (cañón violeta, cañón verde) queda feo.
+- La niebla hecha con trazos verticales sueltos parece «hilos» (Bandido y Señora de la Niebla); y una voluta larga que cuelga parece «un rejo de pulpo». La niebla va en bocanadas redondas que se deshacen.
+- Fondos oscuros, básicos y «vectoriales», «como una Game Boy de hace 20 años». Sergio quiere fondos coloridos, cargados de cosas (árboles, nubes…) y lustrosos: varias capas, textura pintada en pixel art y el mismo nivel de detalle que los sprites.
 
 ## Herramientas
 
