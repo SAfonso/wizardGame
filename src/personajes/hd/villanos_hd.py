@@ -865,19 +865,8 @@ def hoja(C, x, y, ang, L, W, ramp, perfil="#2a1408"):
 # tienen que poder bajar hasta el marrón casi negro del interior del montón.
 HOJA_SECA = [tonos(R["hoja_o"] + ["#43200e", "#24120a"], 11), tonos(R["hoja_r"] + ["#361410", "#1e0c0a"], 11),
              tonos(R["hoja_m"] + ["#30200f", "#1a1008"], 11)]
-FONDO_H = tonos(["#5c3c1e", "#43290f", "#2e1b0a", "#1d1006", "#100803"], 8)
 GARGANTA = tonos(["#7a3a16", "#4e220c", "#2c1206", "#160804", "#070302"], 9)
-RAMA = tonos(["#d8a468", "#a8743e", "#7e5028", "#5a3818", "#38220e", "#1e1208"], 9)
-
-
-def _luz_monton(x, y):
-    """Luz del conjunto en un punto: el montón es una cúpula iluminada arriba a la izquierda y más oscura en la base."""
-    nx = (x - 62) / 70; ny = (y - 60) / 46
-    nz = math.sqrt(max(0.05, 1 - nx * nx - ny * ny))
-    n = math.sqrt(nx * nx + ny * ny + nz * nz)
-    d = max(0.0, (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / n)
-    base = 1 - 0.4 * min(1, max(0, (y - 70) / 22))
-    return (0.22 + 0.95 * d) * base
+RAMA = tonos(["#f4d29a", "#d29c5e", "#a8703c", "#7e4e28", "#56321a", "#36200e", "#1c0f06"], 10)
 
 
 def hoja_seca(C, x, y, ang, L, W, ramp, rnd, luz=1.0, forma="oval", rabillo=True, plano=1.0):
@@ -929,151 +918,274 @@ def hoja_seca(C, x, y, ang, L, W, ramp, rnd, luz=1.0, forma="oval", rabillo=True
     return m
 
 
-def hoja_enrollada(C, x, y, ang, L, r, ramp, luz=1.0):
-    """Hoja seca enrollada sobre sí misma: un canuto con la espiral a la vista en un extremo."""
-    a = (x - math.cos(ang) * L / 2, y - math.sin(ang) * L / 2); b = (x + math.cos(ang) * L / 2, y + math.sin(ang) * L / 2)
-    m = C.capsula(a, b, r, r * 0.75)
-    C.pieza(m, C.color(np.clip(C.I_cil(a, b, r, spec=0.2) * 0.55 + luz * 0.55 - 0.05, 0, 1), ramp, dither=0.3), perfil=ramp[8])
-    for k in (0.3, 0.65):                                                       # el borde de la hoja da vueltas
-        p = (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
-        C.trazo([(p[0] - math.sin(ang) * r, p[1] + math.cos(ang) * r), (p[0] + math.cos(ang) * 2 + math.sin(ang) * r, p[1] + math.sin(ang) * 2 - math.cos(ang) * r)], ramp[8], solo=m)
-    esp = C.elipse(b[0], b[1], r * 0.75, r * 0.6, rot=ang)
-    C.oscurece(esp & m, 0.45); C.px([b], ramp[6])
-    C.trazo([a, (a[0] - math.cos(ang) * 2.5, a[1] - math.sin(ang) * 2.5 + 1)], ramp[8])   # rabillo
-
-
-def hoja_canto(C, x, y, ang, L, ramp, rnd, luz=1.0):
-    """Hoja vista de canto: una lámina fina y arqueada con la cara de arriba iluminada."""
-    ca, sa = math.cos(ang), math.sin(ang); flecha = rnd.uniform(1.5, 3)
-    arriba, abajo = [], []
-    for k in range(9):
-        t = k / 8; u = -L / 2 + t * L; e = 1.8 * math.sin(math.pi * t) + 0.5
-        c = -flecha * math.sin(math.pi * t)
-        arriba.append((x + ca * u - sa * c, y + sa * u + ca * c))
-        abajo.append((x + ca * u - sa * (c + e), y + sa * u + ca * (c + e)))
-    m = C.poly(arriba + abajo[::-1]) | C.capsula(arriba[4], abajo[4], 0.6)
-    I = np.clip(C._I(np.zeros_like(C.xx) - sa * 0.8, np.zeros_like(C.xx) - ca * 0.8 + (C.yy - y) * 0.3, np.ones_like(C.xx)) * 0.55 + luz * 0.55 - 0.05, 0, 1)
-    C.pieza(m, C.color(I, ramp, dither=0.3), perfil=ramp[8])
-    C.trazo(arriba[1:-1], ramp[2 if luz > 0.6 else 5], solo=m)                 # canto que pilla la luz
-
-
-def ramita(C, pts, r0, r1, nudos=(), ramp=RAMA):
-    """Ramita seca de una pieza: cilindro que adelgaza, cara iluminada a la izquierda, corteza y nudos."""
-    m = np.zeros((C.h, C.w), bool); I = np.zeros((C.h, C.w))
-    n = len(pts) - 1
+def ramita(C, pts, r0, r1, nudos=(), ramp=None, rnd=None):
+    """Ramita seca de una pieza: cilindro que adelgaza con la cara iluminada a la izquierda y la de sombra a la
+    derecha, vetas de corteza a lo largo, nudos oscuros con su brillo y la punta tronchada en astillas."""
+    ramp = ramp or RAMA
+    m = np.zeros((C.h, C.w), bool); I = np.zeros((C.h, C.w)); n = len(pts) - 1
     for k, (a, b) in enumerate(zip(pts, pts[1:])):
         ra = r0 + (r1 - r0) * k / n; rb = r0 + (r1 - r0) * (k + 1) / n
-        mk = C.capsula(a, b, ra, rb); I[mk & ~m] = C.I_cil(a, b, (ra + rb) / 2 + 0.3, spec=0.35)[mk & ~m]; m |= mk
-    C.pieza(m, C.color(I, ramp, dither=0.2), perfil=ramp[8])
-    for (a, b) in zip(pts, pts[1:]):                                            # grietas de la corteza en la cara de sombra
+        mk = C.capsula(a, b, ra, rb)
         dx, dy = b[0] - a[0], b[1] - a[1]; Lg = math.hypot(dx, dy) + 1e-6; px, py = -dy / Lg, dx / Lg
-        if px * LIGHT[0] + py * LIGHT[1] > 0: px, py = -px, -py
-        for t in (0.2, 0.55):
-            p = (a[0] + dx * t + px * 0.8, a[1] + dy * t + py * 0.8)
-            C.trazo([p, (p[0] + dx / Lg * 2, p[1] + dy / Lg * 2)], ramp[6], solo=m)
-    for (nx_, ny_, rn) in nudos:                                                # nudos: bulto con su ojo oscuro
-        kn = C.elipse(nx_, ny_, rn, rn * 0.85)
-        C.pieza(kn, C.color(C.I_esfera(nx_ - 0.4, ny_ - 0.4, rn, rn * 0.85, spec=0.4), ramp, dither=0), perfil=ramp[8])
-        C.px([(nx_ + 0.3, ny_ + 0.3)], ramp[7]); C.px([(nx_ - rn * 0.5, ny_ - rn * 0.5)], ramp[0])
-    C.px([pts[-1]], ramp[1])                                                    # punta tronchada, madera clara
+        if px * LIGHT[0] + py * LIGHT[1] < 0: px, py = -px, -py                    # (px, py) mira a la luz
+        tt = np.clip(((C.xx - a[0]) * dx + (C.yy - a[1]) * dy) / (Lg * Lg), 0, 1); r = ra + (rb - ra) * tt
+        s = np.clip(((C.xx - a[0]) * px + (C.yy - a[1]) * py) / r, -1, 1)          # 1 = canto de luz, -1 = sombra
+        Ik = 0.42 + 0.4 * s - 0.2 * np.clip(-s - 0.4, 0, 1) + 0.25 * np.exp(-((s - 0.45) / 0.22) ** 2)
+        I[mk & ~m] = Ik[mk & ~m]; m |= mk
+    # punta tronchada: astillas de largo distinto, madera clara por dentro
+    a, b = pts[-2], pts[-1]; dx, dy = b[0] - a[0], b[1] - a[1]; Lg = math.hypot(dx, dy); ux, uy = dx / Lg, dy / Lg
+    px_, py_ = -uy, ux
+    for off, largo in ((-0.8 * r1, 2.8), (0.05, 1.2), (0.8 * r1, 3.8)):
+        base = (b[0] + px_ * off - ux, b[1] + py_ * off - uy); tip = (base[0] + ux * (largo + 1) + px_ * off * 0.4, base[1] + uy * (largo + 1) + py_ * off * 0.4)
+        mk = C.capsula(base, tip, 0.7, 0.15); I[mk & ~m] = 0.62; m |= mk
+    C.pieza(m, C.color(np.clip(I, 0, 1), ramp, dither=0.25), perfil=ramp[-2])
+    # vetas de corteza: rayas finas a lo largo del palo, más marcadas en la cara de sombra
+    for (a, b) in zip(pts, pts[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]; Lg = math.hypot(dx, dy) + 1e-6; px, py = -dy / Lg, dx / Lg
+        if px * LIGHT[0] + py * LIGHT[1] > 0: px, py = -px, -py                    # (px, py) apunta a la sombra
+        for t0, off, l, c in ((0.05, 0.9, 0.35, 7), (0.55, 1.0, 0.3, 7), (0.3, -0.1, 0.22, 5), (0.7, -0.6, 0.2, 4)):
+            p = (a[0] + dx * t0 + px * off, a[1] + dy * t0 + py * off)
+            C.trazo([p, (p[0] + dx * l, p[1] + dy * l)], ramp[c], solo=m)
+    for (nx_, ny_, rn) in nudos:                                                # nudo: bulto oscuro, ojo hundido y brillo
+        kn = C.elipse(nx_, ny_, rn, rn * 0.8, rot=0.4)
+        C.pieza(kn, C.color(np.clip(C.I_esfera(nx_ - 0.3, ny_ - 0.3, rn, rn * 0.8, spec=0.6) * 0.72 + 0.04, 0, 1), ramp, dither=0), perfil=ramp[-1])
+        C.pieza(C.elipse(nx_ + 0.4, ny_ + 0.35, rn * 0.42, rn * 0.34), plano_color(C, ramp[-1]))
+        C.px([(nx_ - rn * 0.45, ny_ - rn * 0.5)], ramp[0])
+    return m
+
+
+# rampas de hoja seca para el montón: las tres comparten el mismo valor en cada escalón (del amarillo pálido
+# del canto encendido al granate casi negro de la base), así la luz se lee por valor y el color solo varía el matiz
+MONTON_O = tonos(["#fff4c4", "#ffe08a", "#f6bc52", "#e49434", "#c46e26", "#9a4c1e", "#743218", "#522014", "#381410", "#240b0c", "#150609"], 12)
+MONTON_R = tonos(["#fff0c4", "#ffd68e", "#f4aa68", "#dc7c48", "#bc5634", "#963a28", "#722820", "#521a1a", "#381214", "#240a10", "#150609"], 12)
+MONTON_M = tonos(["#fff0c0", "#f4d68e", "#deb062", "#c28e48", "#a06c36", "#7c4e28", "#5c361e", "#422418", "#2e1614", "#1c0c0e", "#120609"], 12)
+FONDO_M = tonos(["#6a3418", "#4a2010", "#32140c", "#200c0a", "#130608", "#0a0306"], 8)
+GARG = tonos(["#6e2a16", "#521c10", "#38120c", "#240a08", "#140506", "#090203"], 9)
+
+
+def _luz_cupula(C):
+    """Valor del conjunto: cúpula encendida arriba a la izquierda, medios en el centro y granate casi negro
+    hacia la derecha y la base. Es lo que manda; cada hoja solo añade un poco de su propia forma."""
+    nx = (C.xx - 60) / 68; ny = (C.yy - 66) / 46
+    nz = np.sqrt(np.clip(1 - nx * nx - ny * ny, 0.03, 1))
+    n = np.sqrt(nx * nx + ny * ny + nz * nz)
+    d = np.clip((nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / n, 0, 1)
+    base = 1 - 0.5 * np.clip((C.yy - 68) / 22, 0, 1) ** 1.3
+    return np.clip((0.08 + d * 0.85) * base, 0, 0.76)
+
+
+def hoja_grande(C, G, x, y, ang, L, W, ramp, rnd, plano=1.0, mordisco=True, forma="oval", rabillo=True, extra=0.0):
+    """Hoja seca grande y legible: contorno curvo con punta, nervio central claro, rabillo, algún borde mordido y
+    el perfil oscuro allí donde monta sobre la de atrás. Su valor sale de la cúpula G más un poco de su pliegue."""
+    ca, sa = math.cos(ang), math.sin(ang)
+    bend = rnd.uniform(-0.12, 0.12) * L                                        # la hoja seca se arquea un poco
+    P = lambda u, v: (x + ca * u - sa * (v + bend * (u / L * 2) ** 2), y + (sa * u + ca * (v + bend * (u / L * 2) ** 2)) * plano)
+    pico = rnd.uniform(0.36, 0.46); ex = math.log(0.5) / math.log(pico)
+    perfil_w = []
+    for k in range(1, 9):
+        t = k / 9
+        w = math.sin(math.pi * t ** ex) ** 0.85
+        if forma == "lobulada": w *= 0.72 + 0.28 * abs(math.cos(t * math.pi * 2.5))
+        perfil_w.append((t, w * W))
+    asim = rnd.uniform(0.85, 1.1)
+    ctrl = [P(-L / 2, 0)] + [P(-L / 2 + t * L, w * asim) for t, w in perfil_w] + [P(L / 2, 0)] + \
+           [P(-L / 2 + t * L, -w) for t, w in perfil_w[::-1]]
+    m = C.poly(curva(ctrl, 4))
+    if mordisco and rnd.random() < 0.6:                                        # bocado seco en el borde
+        t = rnd.uniform(0.25, 0.75); lado = rnd.choice((-1, 1)); w = dict(perfil_w).get(t, W * 0.9)
+        cx_, cy_ = P(-L / 2 + t * L, lado * W * 1.0)
+        m &= ~C.elipse(cx_, cy_, rnd.uniform(1.6, 2.4), rnd.uniform(1.2, 1.8), rot=ang)
+    if not m.any(): return None
+    dx, dy = C.xx - x, (C.yy - y) / plano
+    u = dx * ca + dy * sa; v = -dx * sa + dy * ca - bend * np.clip(u / L * 2, -1, 1) ** 2
+    # cada mitad de la hoja se inclina a un lado del nervio; el borde se riza hacia arriba
+    pl = rnd.choice((-1, 1)) * rnd.uniform(0.35, 0.6)
+    s = np.sign(v) * pl + 1.2 * np.clip(np.abs(v) / W, 0, 1) ** 3 * np.sign(v)
+    tx, ty = rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.2)
+    local = C._I(tx + s * -sa, ty + s * ca, np.ones_like(s)) - 0.62
+    I = np.clip(0.04 + G * 0.94 + local * 0.32 + extra, 0, 1)
+    Gc = float(np.mean(G[m])) if np.ndim(G) else G
+    oscuro = lambda k: ramp[int(min(len(ramp) - 1, round((1 - (0.04 + Gc * 0.94)) * (len(ramp) - 1)) + k))]
+    C.pieza(m, C.color(I, ramp, dither=0.22), perfil=oscuro(4))
+    # canto encendido: el borde de la hoja que mira a la luz
+    borde = m & ~ndimage.binary_erosion(m) & ((dx * LIGHT[0] + dy * LIGHT[1]) > 0.5)
+    C.rgb[borde] = C.color(np.clip(I + 0.16, 0, 1), ramp, dither=0)[borde]
+    # nervio central, algo más claro que la lámina y un pelo curvo; dos pares de nervios laterales muy suaves
+    rib = m & (np.abs(v) < 0.55) & (u < L * 0.47) & ~borde
+    C.rgb[rib] = C.color(np.clip(I + 0.2, 0, 1), ramp, dither=0)[rib]
+    if L >= 12:
+        for t in (-0.15, 0.12):
+            for lado in (1, -1):
+                vena = m & (np.abs(v * lado - (u - t * L) * 0.8) < 0.45) & (v * lado > 0.9) & (v * lado < W * 0.7) & ~rib & ~borde
+                C.rgb[vena] = C.color(np.clip(I - 0.09, 0, 1), ramp, dither=0)[vena]
+    if rabillo:
+        a = P(-L / 2 + 0.5, 0); lr = rnd.uniform(2.5, 3.5); e = rnd.uniform(-0.25, 0.25)
+        b = (a[0] - (ca + sa * e) * lr, a[1] - (sa - ca * e) * lr * plano)
+        C.trazo([a, b], oscuro(2)); C.px([b], oscuro(1))
+    return m
+
+
+def hoja_arco(C, G, linea, grueso, ramp, sombra_en=None, sombra=2, claro=0.0):
+    """Hoja curvada vista de canto (párpados y labios): lámina que adelgaza a las puntas, canto encendido
+    arriba, cara de abajo en sombra, y la sombra que echa debajo sobre lo que tapa (sombra_en)."""
+    pts = curva(linea, 8, cerrada=False); N = len(pts)
+    arr, aba = [], []
+    for i, p in enumerate(pts):
+        q0, q1 = pts[max(0, i - 1)], pts[min(N - 1, i + 1)]
+        dx, dy = q1[0] - q0[0], q1[1] - q0[1]; Lg = math.hypot(dx, dy) + 1e-6
+        nx, ny = dy / Lg, -dx / Lg                                             # normal hacia arriba
+        if ny > 0: nx, ny = -nx, -ny
+        g = grueso * (math.sin(math.pi * i / (N - 1)) ** 0.55) + 0.3
+        arr.append((p[0] + nx * g * 0.5, p[1] + ny * g * 0.5)); aba.append((p[0] - nx * g * 0.5, p[1] - ny * g * 0.5))
+    m = C.poly(arr + aba[::-1])
+    # posición dentro del grosor: 0 arriba, 1 abajo
+    dist_arr = ndimage.distance_transform_edt(~C.poly(arr + [(arr[-1][0], arr[-1][1] - 9), (arr[0][0], arr[0][1] - 9)]))
+    s = np.clip(dist_arr / (grueso + 0.01), 0, 1)
+    I = np.clip(G * 0.6 + 0.45 - s * 0.55 + claro, 0, 1)
+    if sombra_en is not None:                                                  # sombra que echa sobre lo de debajo
+        bajo = np.zeros_like(m)
+        for k in range(1, sombra + 1): bajo |= np.roll(m, k, axis=0)
+        C.oscurece(bajo & ~m & sombra_en, 0.5)
+    C.pieza(m, C.color(I, ramp, dither=0.15), perfil=ramp[9])
+    C.trazo(arr[2:-2], ramp[0] if claro >= 0 else ramp[2], solo=m)            # canto encendido
+    C.trazo([(p[0], p[1] + 0.2) for p in pts[3:-3]], ramp[4], solo=m)          # nervio
     return m
 
 
 def hojarasca():
-    C = Comp(128, 96); rnd = random.Random(3)
-    # el montón: contorno curvo con bultos donde se acumulan las hojas
-    monton = C.poly(curva([(5, 89), (8, 78), (13, 68), (19, 60), (22, 50), (30, 44), (36, 36), (45, 31), (53, 24), (62, 25),
-                           (70, 21), (80, 25), (88, 30), (96, 33), (103, 41), (108, 50), (115, 57), (119, 68), (123, 80),
-                           (122, 89), (106, 90), (88, 88), (66, 90), (44, 88), (24, 90)], 8))
-    Im = np.clip(C.I_borde(monton) * 0.5 + C.I_esfera(48, 40, 70, 56) * 0.55, 0, 1) * np.clip(1.15 - (C.yy - 40) / 70, 0.4, 1)
-    C.pieza(monton, C.color(Im, FONDO_H, dither=0.4), perfil="#100803")
+    C = Comp(128, 96); rnd = random.Random(3); rv = random.Random(33)
+    G = _luz_cupula(C)
+    # el montón: contorno curvo con bultos y la base rota, con hojas que se aplastan contra el suelo
+    borde_m = curva([(8, 87), (9, 78), (13, 68), (19, 60), (22, 50), (30, 44), (36, 36), (45, 31), (53, 24), (62, 25),
+                           (70, 21), (80, 25), (88, 30), (96, 33), (103, 41), (108, 50), (115, 57), (119, 68), (121, 79),
+                           (119, 87), (112, 91), (101, 87.5), (90, 91.5), (78, 87.8), (66, 92), (54, 88), (42, 91.5), (30, 88), (18, 92)], 8)
+    monton = C.poly(borde_m)
+    hueco_int = np.clip(G * 0.55 + 0.05, 0, 1)
+    C.pieza(monton, C.color(hueco_int, FONDO_M, dither=0.5), perfil=FONDO_M[-1])
     # ramitas de la cresta: salen de dentro del montón (se pintan antes que las hojas que las tapan)
-    ramita(C, [(34, 29), (28, 26), (22, 26.5)], 1.6, 1.0)
-    ramita(C, [(41, 46), (36, 34), (31, 24), (25, 15)], 3.0, 1.6, nudos=[(34.8, 31.5, 2.2), (29.5, 21, 1.6)])
-    ramita(C, [(96, 24), (102, 21.5), (107, 22.5)], 1.5, 1.0)
-    ramita(C, [(87, 44), (92, 32), (96, 22), (101, 13)], 3.0, 1.6, nudos=[(93.8, 28, 2.2)])
-    # las hojas del montón: una capa de atrás, en sombra dentro de los huecos, y encima la capa de delante,
-    # en filas como tejas (las de abajo tapan a las de arriba)
-    for capa in (0, 1):
-        fila = 0
-        for y in np.arange(24 + capa * 3, 88, 5.5):
-            fila += 1
-            for x in np.arange(6 + (fila % 2) * 5 + capa * 3, 124, 10):
-                x2, y2 = x + rnd.uniform(-3, 3), y + rnd.uniform(-2, 2)
-                if not monton[int(min(95, y2)), int(min(127, x2))]: continue
-                L = rnd.uniform(8, 12) + (y2 - 24) / 64 * 5
-                luz = _luz_monton(x2, y2) * (0.55 if capa == 0 else 1.0)
-                ramp = rnd.choice(HOJA_SECA[:1] * 2 + HOJA_SECA[1:]); ang = rnd.uniform(0, 2 * math.pi)
-                tipo = rnd.random()
-                if capa and tipo < 0.09: hoja_enrollada(C, x2, y2, ang, L * 0.8, rnd.uniform(1.7, 2.4), ramp, luz)
-                elif capa and tipo < 0.18: hoja_canto(C, x2, y2, rnd.uniform(-0.6, 0.6), L, ramp, rnd, luz)
-                else: hoja_seca(C, x2, y2, ang, L, L * rnd.uniform(0.3, 0.42), ramp, rnd, luz, forma="lobulada" if tipo > 0.7 else "oval")
-    # unas cuantas hojas grandes delante, para que se vea que hay tamaños muy distintos
-    for x, y, a, L, k in [(22, 70, 2.6, 20, 0), (104, 74, 0.4, 19, 1), (40, 40, 3.6, 17, 2), (88, 38, 5.6, 16, 0),
-                          (14, 82, 2.9, 18, 1), (116, 84, 0.2, 17, 2), (64, 31, 1.2, 15, 1)]:
-        hoja_seca(C, x, y, a, L, L * 0.36, HOJA_SECA[k], rnd, _luz_monton(x, y), forma="lobulada" if k == 2 else "oval")
-    # base: hojas sueltas tumbadas en el suelo, que se salen del montón y le comen el borde
-    for k in range(17):
-        x = 2 + k * 7.6 + rnd.uniform(-2, 2); y = 87.5 + rnd.uniform(-2.5, 2.5) + 2 * math.sin(k * 1.7)
-        L = rnd.uniform(8, 13) if k % 3 else rnd.uniform(14, 18); luz = _luz_monton(x, y - 4)
-        ang = (math.pi if x < 64 else 0) + rnd.uniform(-0.6, 0.6)                # las de los lados apuntan hacia fuera
-        hoja_seca(C, x, y, ang, L, L * 0.38, rnd.choice(HOJA_SECA), rnd, luz, plano=rnd.uniform(0.45, 0.65),
-                  forma="lobulada" if k % 3 == 0 else "oval")
-    # los ojos: hueco oscuro entre las hojas, brasa dentro y una hoja encima que hace de párpado
+    ramita(C, [(34, 30), (28, 26.5), (21, 26.5)], 1.7, 1.1, rnd=rnd)
+    ramita(C, [(42, 47), (37, 35), (31.5, 24), (25, 13.5)], 3.2, 1.8, nudos=[(31.2, 20.4, 2.3), (27.6, 15.2, 1.6)], rnd=rnd)
+    ramita(C, [(96, 25), (102, 22), (108, 22.5)], 1.6, 1.1, rnd=rnd)
+    ramita(C, [(86, 45), (91.5, 32), (96, 22), (101, 12)], 3.2, 1.8, nudos=[(94.4, 27.8, 2.5)], rnd=rnd)
+    # zonas de la cara: ahí no se siembran hojas grandes, se enmarcan luego
+    cara = [((50, 55.5), (12, 8)), ((78, 55.5), (12, 8)), ((64, 73.5), (21, 8.5))]
+    en_cara = lambda x, y, f=1.0: any(((x - c[0]) / (r[0] * f)) ** 2 + ((y - c[1]) / (r[1] * f)) ** 2 < 1 for c, r in cara)
+    rampas = [MONTON_O, MONTON_O, MONTON_R, MONTON_M]
+    # las hojas: en filas de arriba abajo, como tejas; las de abajo montan sobre las de arriba
+    dentro = ndimage.binary_erosion(monton, iterations=2)
+    sitios = []
+    fila = 0
+    for y in np.arange(23, 86, 7.0):
+        fila += 1
+        for x in np.arange(7 + (fila % 2) * 6.5, 124, 13):
+            x2, y2 = x + rnd.uniform(-3, 3), y + rnd.uniform(-2, 2)
+            if not dentro[int(min(95, y2)), int(min(127, x2))] or en_cara(x2, y2, 0.8): continue
+            sitios.append((y2 + rnd.uniform(-6, 6), x2, y2))
+    # la cresta: hojas tendidas a lo largo del contorno, que dan el borde del montón
+    acum, prev = 0.0, borde_m[0]
+    for p in borde_m[1:]:
+        acum += math.hypot(p[0] - prev[0], p[1] - prev[1]); prev = p
+        if acum < 10 or p[1] > 78: continue
+        acum = 0.0
+        cx_, cy_ = 61, 62; dx, dy = cx_ - p[0], cy_ - p[1]; Lg = math.hypot(dx, dy)
+        x2, y2 = p[0] + dx / Lg * 3.2, p[1] + dy / Lg * 3.2
+        sitios.append((y2 - 20, x2, y2))
+    for _, x2, y2 in sorted(sitios):
+        L = rnd.uniform(14, 19); ang = math.atan2(-(x2 - 60) / 68, (y2 - 66) / 46) + rnd.uniform(-0.9, 0.9)
+        if rnd.random() < 0.5: ang += math.pi
+        hoja_grande(C, G, x2, y2, ang, L, L * rnd.uniform(0.25, 0.31), rnd.choice(rampas), rnd,
+                    forma="lobulada" if rnd.random() < 0.2 else "oval")
+    # alrededor de la cara: hojas que la enmarcan, con la punta hacia los huecos
+    for x, y, a, L, k in [(36, 52, 0.2, 14, 0), (64, 46, 0.35, 13, 2), (92, 52, 2.9, 14, 1),
+                          (39, 64, 0.5, 13, 1), (89, 64, 2.7, 13, 3), (42, 80, -0.5, 13, 2), (86, 80, 3.6, 13, 0),
+                          (50, 44.5, 0.15, 14, 1), (78, 44.5, 3.0, 14, 0)]:
+        hoja_grande(C, G, x, y, a, L, L * 0.3, rampas[k], rnd)
+    entrecejo = C.elipse(64, 58, 4.5, 7) & monton
+    C.pieza(entrecejo, C.color(np.clip(0.25 - np.abs(C.xx - 64) * 0.03, 0, 1), FONDO_M, dither=0.5))
+    # los ojos: hueco oscuro entre las hojas, brasa dentro, hoja-párpado encima y otra más pequeña debajo
     for x0, d in ((50, -1), (78, 1)):
         hueco = C.poly(curva([(x0 - 10, 55), (x0 - 7, 49.5), (x0, 48.5), (x0 + 7, 49.5), (x0 + 10, 55), (x0 + 6, 60.5), (x0 - 2, 61), (x0 - 8, 59.5)], 6))
         di = np.sqrt(((C.xx - x0) / 10) ** 2 + ((C.yy - 55) / 6.5) ** 2)
         C.pieza(hueco, C.color(np.clip(di * 0.75 - (C.yy - 54) * 0.03, 0, 1), GARGANTA, dither=0.3))
         C.tinte(C.elipse(x0, 55, 6.5, 4.5), "#8a3812", 0.4)                        # la brasa ilumina el hueco
         ojo(C, x0, 55.5, 5, 3.4, ["#fffbe0", "#ffe27a", "#ffb43c", "#e07a22", "#a8460e"], pupila="#2a0c04", rasgado=True)
-        # párpado: hoja gruesa y algo caída hacia el centro, ceño de mal genio
-        luz = _luz_monton(x0, 49)
-        lid = hoja_seca(C, x0 + d * 0.5, 50.2, -d * 0.16, 21, 3.4, HOJA_SECA[0 if d < 0 else 2], rnd, luz, rabillo=False)
-        C.oscurece(C.elipse(x0, 53.2, 5.5, 1.1) & ~lid & hueco, 0.7)                  # sombra del párpado sobre el ojo
-        hoja_seca(C, x0 - d * 2, 62, d * 0.15, 11, 2.4, HOJA_SECA[1], rnd, luz * 0.7, rabillo=False)   # párpado de abajo
-    # la boca: garganta oscura en degradado, dientes de hoja seca y de ramita, labios de hojas rotas
-    boca = C.poly(curva([(45, 70), (52, 67), (59, 68.5), (66, 66.5), (74, 68), (83, 69.5), (80, 74), (72, 78.5), (63, 79.5), (54, 78), (48, 74.5)], 6))
-    di = np.sqrt(((C.xx - 64) / 19) ** 2 + ((C.yy - 74.5) / 6) ** 2)
-    C.pieza(boca, C.color(np.clip(di * 0.9 - 0.1 - (C.yy - 70) * 0.04, 0, 1), GARGANTA, dither=0.35))
-    C.oscurece(boca & (C.yy < 71), 0.6)                                           # el labio de arriba echa sombra dentro
-    DIENTE = tonos(["#fff0c8", "#e4c48a", "#b8925a", "#86643a", "#56401f", "#30200f"], 8)
+        globo = C.elipse(x0, 55.5, 5, 3.4)
+        # párpado de arriba: hoja curvada que monta sobre el globo, caída hacia el centro (ceño)
+        hi, lo = (x0 - d * 10.5, 50.4), (x0 + d * 10.5, 54.0)
+        hoja_arco(C, G, [hi, (x0 - d * 4, 51.0), (x0 + d * 3, 52.6), lo], 3.0, MONTON_O if d < 0 else MONTON_M,
+                  sombra_en=hueco, sombra=2)
+        # párpado de abajo, más pequeño, de canto claro
+        hoja_arco(C, G, [(x0 - 8, 59.2), (x0 - 2, 61.0), (x0 + 4, 60.6), (x0 + 8.5, 58.6)], 2.2, MONTON_R, claro=-0.05)
+    # la boca: garganta en degradado (rojiza en el borde, casi negra al fondo) y hojarasca de lengua abajo
+    boca = C.poly(curva([(44, 70), (51, 66.2), (59, 67), (66, 65.6), (74, 66.6), (84, 69), (81, 75), (73, 80), (63, 81.5), (53, 80), (47, 75.5)], 6))
+    dt = ndimage.distance_transform_edt(boca)
+    Ig = np.clip(1 - dt / 4.2, 0, 1) * 0.75 + np.clip((C.yy - 75) / 5, 0, 1) * 0.0
+    C.pieza(boca, C.color(Ig, GARG, dither=0.4))
+    lengua_m = boca & C.elipse(64, 79.5, 12, 4.2)                                 # hojarasca al fondo de la boca
+    Il = np.clip(0.75 - np.sqrt(((C.xx - 62) / 12) ** 2 + ((C.yy - 78) / 4) ** 2) * 0.55, 0, 1)
+    C.pieza(lengua_m, C.color(Il, MONTON_R[5:], dither=0.4), perfil=GARG[-3])
+    C.trazo([(55, 77.6), (60, 76.4), (66, 76.6), (71, 77.6)], MONTON_R[7], solo=lengua_m)
 
-    def diente(x, y, largo, ancho, inc, abajo, tipo):
+    def diente(x, y, largo, ancho, inc, curv, abajo):
+        """Espina o hoja seca rota: nace bajo el labio, se afila torcida; luz a la izquierda, sombra a la derecha."""
         s = -1 if abajo else 1
-        punta = (x + inc, y + s * largo)
-        if tipo == "ramita":
-            m = C.capsula((x, y), punta, ancho * 0.55, 0.5)
-            I = C.I_cil((x, y), punta, ancho * 0.6, spec=0.35)
-            C.pieza(m, C.color(I, RAMA, dither=0))
-            C.px([(x + inc * 0.4, y + s * largo * 0.45)], RAMA[6])                   # nudito
-        else:                                                                     # esquirla de hoja seca, con el borde roto
-            pts = [(x - ancho / 2, y - s), (x - ancho * 0.45 + inc * 0.4, y + s * largo * 0.5), punta,
-                   (x + ancho * 0.25 + inc * 0.7, y + s * largo * 0.62), (x + ancho * 0.5, y + s * largo * 0.3), (x + ancho / 2, y - s)]
-            m = C.poly(pts)
-            I = C.I_cil((x, y), punta, ancho * 0.7, spec=0.3)
-            C.pieza(m, C.color(I * (0.85 if abajo else 1), DIENTE, dither=0))
-            C.trazo([(x - 0.2, y), (x + inc * 0.7, y + s * largo * 0.7)], DIENTE[5], solo=m)   # nervio de la esquirla
-    for x, largo, ancho, inc, tipo in [(50, 4.5, 3.6, 0.8, "hoja"), (54.5, 4, 2.6, -0.3, "ramita"), (59.5, 6.5, 4.2, 0.9, "hoja"),
-                                        (65.5, 4.5, 3.4, -0.7, "hoja"), (70, 5.5, 2.8, 0.4, "ramita"), (75, 4, 3.6, -0.6, "hoja"), (80, 4.5, 3, -1.3, "hoja")]:
-        diente(x, 68.4 if x < 62 else 68.8, largo, ancho, inc, False, tipo)
-    for x, largo, ancho, inc, tipo in [(53, 4, 3.6, 0.6, "hoja"), (58, 3, 2.6, 0.2, "ramita"), (63, 5, 4, -0.5, "hoja"),
-                                        (69.5, 3.5, 3.2, 0.8, "hoja"), (75, 4.5, 2.6, -0.4, "ramita")]:
-        diente(x, 79 - abs(x - 64) * 0.08, largo, ancho, inc, True, tipo)
-    # labios: hojas rotas alrededor que meten la punta hacia dentro de la boca y tapan la raíz de los dientes
-    for x, y, a, L, ramp in [(46, 66.5, 0.75, 9, 1), (53, 64.6, 1.35, 8, 0), (60, 65.4, 1.6, 7, 2), (67, 64, 1.75, 8, 0), (74, 65.2, 1.9, 7.5, 1), (81, 66.4, 2.4, 9, 0)]:
-        hoja_seca(C, x, y, a, L, 2.5, HOJA_SECA[ramp], rnd, _luz_monton(x, y), rabillo=False)
-    for x, y, a, L, ramp in [(48, 78.5, -0.7, 8, 2), (55, 81.5, -1.4, 7.5, 1), (63, 82.4, -1.55, 7, 0), (71, 81.5, -1.75, 7.5, 2), (79, 77.5, -2.4, 8, 1)]:
-        hoja_seca(C, x, y, a, L, 2.5, HOJA_SECA[ramp], rnd, _luz_monton(x, y) * 0.85, rabillo=False)
+        eje = [(x, y), (x + inc * 0.45 + curv, y + s * largo * 0.5), (x + inc, y + s * largo)]
+        izq, der = [], []
+        for t in np.linspace(0, 1, 7):
+            p0, p1, tt = (eje[0], eje[1], t * 2) if t <= 0.5 else (eje[1], eje[2], (t - 0.5) * 2)
+            px_ = p0[0] + (p1[0] - p0[0]) * tt; py_ = p0[1] + (p1[1] - p0[1]) * tt
+            w = ancho / 2 * (1 - t) ** 0.8 + 0.15
+            izq.append((px_ - w, py_)); der.append((px_ + w, py_))
+        m = C.poly(curva(izq + der[::-1], 3))
+        if not m.any(): return
+        I = C.I_cil(eje[0], eje[2], ancho / 2 + 0.3, spec=0.4) * (0.82 if abajo else 1.0)
+        C.pieza(m, C.color(I, DIENTE, dither=0))
+        C.trazo([(x - ancho * 0.25, y), (eje[1][0] - ancho * 0.15, eje[1][1])], DIENTE[1 if not abajo else 2], solo=m)
+        C.trazo([(x + ancho * 0.3, y + s), (eje[1][0] + ancho * 0.25, eje[1][1])], DIENTE[6], solo=m)
+    DIENTE = tonos(["#fff2c8", "#ecd096", "#c8a266", "#9a7444", "#6a4c2a", "#40280f", "#24140a"], 9)
+    for x, largo, ancho, inc, curv in [(49, 5.0, 3.8, 1.4, 0.4), (54.5, 9.0, 5.0, 1.8, 0.8), (60, 5.5, 3.2, -0.6, -0.3),
+                                       (65, 10.0, 5.4, -0.8, 0.9), (70.5, 6.0, 3.6, 1.2, 0.3), (75.5, 8.0, 4.6, -1.6, -0.6), (80.5, 4.5, 3.2, -1.6, 0)]:
+        diente(x, 66.6 if x < 62 else 66.8, largo, ancho, inc, curv, False)
+    for x, largo, ancho, inc, curv in [(51.5, 4.5, 3.4, 1.0, 0.3), (57.5, 7.0, 4.4, 0.6, -0.5), (62.5, 4.0, 3.0, -0.4, 0.2),
+                                       (68.5, 6.0, 4.0, -0.9, 0.4), (74, 7.5, 4.4, -0.5, 0.6), (78.5, 4.0, 3.0, -1.2, 0)]:
+        diente(x, 81.6 - abs(x - 64) * 0.14, largo, ancho, inc, curv, True)
+    # labios: hojas curvadas hacia dentro que enmarcan la boca, tapan la raíz de los dientes y echan sombra
+    garganta = boca.copy()
+    hoja_arco(C, G, [(42.5, 71.5), (46.5, 66.6), (53, 64.6), (59, 65.8), (64.5, 65.0)], 3.4, MONTON_O, sombra_en=garganta, sombra=2)
+    hoja_arco(C, G, [(62, 65.0), (67, 64.2), (74, 65.2), (80.5, 66.4), (85.5, 71.0)], 3.4, MONTON_R, sombra_en=garganta, sombra=2)
+    hoja_arco(C, G, [(45, 73.5), (50, 79.6), (57, 82.4), (65, 82.8)], 3.2, MONTON_M, claro=0.1)
+    hoja_arco(C, G, [(62, 82.9), (70, 82.2), (77, 80.0), (83, 73.5)], 3.2, MONTON_O, claro=0.0)
+    # base: hojas tumbadas que asoman del borde a distintas alturas y se aplastan contra el suelo; miran
+    # arriba, así que pillan algo de luz
+    G_suelo = np.clip(0.5 - 0.36 * C.xx / 128, 0, 1)
+    for k, (x, y, dang, L) in enumerate([(10, 86, 0.5, 15), (21, 90.5, 0.15, 16), (33, 87.5, 0.6, 13), (45, 91, 0.25, 17),
+                                         (57, 88.5, 1.1, 13), (70, 91.5, 1.3, 15), (82, 88, 0.5, 14), (94, 91, 0.2, 16),
+                                         (106, 87.2, 0.55, 14), (117, 89.5, 0.3, 15)]):
+        ang = (math.pi - dang) if x < 64 else dang
+        hoja_grande(C, G_suelo, x, y, ang, L, L * 0.33, rampas[k % 4], rnd, plano=rnd.uniform(0.55, 0.72))
+    # todo sube 3 px para dejar sitio en el suelo a las hojas sueltas y a la sombra
+    C.rgb = np.roll(C.rgb, -3, axis=0); C.dueno = np.roll(C.dueno, -3, axis=0)
+    C.piezas = [(np.roll(m, -3, axis=0), p) for m, p in C.piezas]
+    # hojas sueltas en el suelo, separadas del montón
+    sueltas = [(4.5, 92.4, 2.7, 9, MONTON_O), (34, 93.6, 3.5, 9, MONTON_M), (101, 93.4, 0.25, 10, MONTON_R), (123.5, 91.6, 0.5, 8, MONTON_O)]
+    for x, y, a, L, ramp in sueltas:
+        hoja_grande(C, G_suelo, x, y, a, L, L * 0.36, ramp, rnd, plano=0.5, mordisco=False)
     # hojitas sueltas que se vuelan alrededor
     for x, y, a, L in [(5, 58, 0.6, 9), (121, 60, 2.3, 8), (16, 38, 2.0, 7), (114, 34, 0.9, 7)]:
-        hoja_seca(C, x, y, a, L, L * 0.36, rnd.choice(HOJA_SECA), rnd, 0.9 if x < 64 else 0.6)
-    # sombra de contacto suave en el suelo, solo donde no hay dibujo
+        hoja_seca(C, x, y, a, L, L * 0.36, rv.choice(HOJA_SECA), rv, 0.9 if x < 64 else 0.6)
+    # sombra de contacto elíptica: densa bajo el centro y deshecha en los extremos; cada hoja suelta, la suya
     fin = C.final
 
     def final(sombras=True):
-        img = np.roll(fin(sombras), -3, axis=0); img[-3:] = 0                     # sube el dibujo para que quepa la sombra
-        d = ((C.xx - 64) / 63) ** 2 + ((C.yy - 90) / 4.2) ** 2
-        a = np.where(d < 0.45, 120, np.where(d < 1, 70, 0)) * (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] < 0.5 + 0.5 * (d < 0.45))
+        img = fin(sombras)
+        bay = BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4]
+        d = np.sqrt(((C.xx - 64) / 64) ** 2 + ((C.yy - 89.5) / 4.8) ** 2)
+        dens = np.clip(1.2 - d * 1.1, 0, 1) ** 1.2
+        for x, y, a, L, ramp in sueltas:
+            dd = np.sqrt(((C.xx - x - 0.8) / (L * 0.55)) ** 2 + ((C.yy - y - 1.6) / 1.4) ** 2)
+            dens = np.maximum(dens, np.clip(1.15 - dd, 0, 1) * 0.85)
+        on = bay < dens
+        a = np.where(dens > 0.6, 170, np.where(dens > 0.3, 120, 80)) * on
         hueco = (img[..., 3] == 0) & (a > 0)
         img[hueco, :3] = INK; img[hueco, 3] = a[hueco].astype(np.uint8)
         return img
