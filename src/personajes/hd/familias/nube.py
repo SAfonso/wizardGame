@@ -146,13 +146,47 @@ def nube():
         # el canto de abajo del ceño recoge el resplandor del ojo
         filo = ceño & ndimage.binary_dilation(alm, iterations=1)
         C.tinte(filo, "#7ea4e8", 0.45)
-        # chispas que se escapan por el rabillo de fuera
-        C.px([(ex + d * 9, ey - 2), (ex + d * 10, ey - 3), (ex + d * 10, ey - 4), (ex + d * 11, ey - 4)], RAYO[3])
-        C.px([(ex + d * 10, ey - 3)], RAYO[1])
-    # ---- los rayos que suelta, nacen de la panza encendida
-    rayo(C, [(38, 70), (36, 80), (41, 83), (35, 95), (39, 97), (33, 108)], grosor=2)
+        # chispa que se escapa por el rabillo de fuera: nace pegada a la punta de la almendra, sin hueco, se
+        # quiebra hacia arriba y se apaga; la nube de alrededor coge su resplandor
+        ys_, xs_ = np.where(alm)
+        k_ = np.argmax(d * xs_); px0, py0 = xs_[k_], ys_[k_]                             # la punta de fuera del ojo
+        chis = [(px0 + d * 1, py0), (px0 + d * 2, py0 - 1), (px0 + d * 3, py0 - 1), (px0 + d * 4, py0 - 2), (px0 + d * 4, py0 - 3)]
+        dc = np.sqrt((C.xx - px0 - d * 2.5) ** 2 + (C.yy - py0 + 1.5) ** 2)
+        zc = nub & ~alm & (dc < 4)
+        fc = (np.clip(1 - dc / 4, 0, 1) * 0.5)[zc]
+        C.rgb[zc] = (C.rgb[zc] * (1 - fc[:, None]) + np.array(rgb("#6aa6e8")) * fc[:, None]).astype(np.uint8)
+        for j, (x_, y_) in enumerate(chis):
+            C.px([(x_, y_)], [RAYO[1], RAYO[1], RAYO[2], RAYO[2], RAYO[3]][j])
+    # ---- los rayos que suelta: nacen dentro de la panza, abren la tinta al salir y encienden los bollos de alrededor
+    def salida(cx):
+        yb = np.where(nub[:, cx])[0].max()                                     # el canto de abajo de la nube
+        # los bollos de alrededor, iluminados desde la salida: más fuerte cerca y en su panza
+        d = np.sqrt(((C.xx - cx - 0.5) / 13) ** 2 + ((C.yy - yb + 1) / 9) ** 2)
+        zona = nub & (d < 1)
+        f = (np.clip(1 - d, 0, 1) ** 1.1 * 0.62)[zona]
+        C.rgb[zona] = (C.rgb[zona] * (1 - f[:, None]) + np.array(rgb("#78b8f0")) * f[:, None]).astype(np.uint8)
+        canto = nub & ~ndimage.shift(nub, (-1, 0), order=0, cval=False) & (np.abs(C.xx - cx - 0.5) < 9) & (C.yy > yb - 5)
+        C.rgb[canto & (np.abs(C.xx - cx - 0.5) < 4.5)] = rgb(RAYO[2])
+        C.rgb[canto & (np.abs(C.xx - cx - 0.5) >= 4.5)] = rgb(RAYO[3])
+        # el tronco del rayo, ya encendido dentro de la nube
+        for (x, y, c) in [(cx + 1, yb - 7, RAYO[3]), (cx + 1, yb - 6, RAYO[2]), (cx, yb - 5, RAYO[2]), (cx, yb - 4, RAYO[1]),
+                          (cx - 1, yb - 3, RAYO[1]), (cx, yb - 3, RAYO[0]), (cx, yb - 2, RAYO[0]), (cx + 1, yb - 2, RAYO[1]),
+                          (cx, yb - 1, RAYO[0]), (cx + 1, yb - 1, RAYO[0]), (cx, yb, RAYO[0]), (cx + 1, yb, RAYO[0])]:
+            C.px([(x, y)], c)
+        for (x, y) in [(cx - 1, yb - 1), (cx + 2, yb - 1), (cx - 1, yb), (cx + 2, yb), (cx - 1, yb - 2), (cx + 2, yb - 3)]:
+            C.px([(x, y)], RAYO[2])
+        # la tinta se abre donde sale: el canto de abajo pasa a resplandor
+        for x in range(cx - 4, cx + 6):
+            col_ = np.where(nub[:, x])[0]
+            if not len(col_): continue
+            y = col_.max() + 1; dx = abs(x - cx - 0.5)
+            C.luz([(x, y)], RAYO[0] if dx < 1 else (RAYO[2] if dx < 2.5 else (RAYO[3] if dx < 4 else RAYO[4])), tinta=True)
+        return yb + 1
+    y1 = salida(38)
+    rayo(C, [(38, y1), (36, 80), (41, 83), (35, 95), (39, 97), (33, 108)], grosor=2)
     rayo(C, [(36, 80), (29, 86), (30, 90)], rama=True)
-    rayo(C, [(92, 69), (95, 81), (90, 84), (97, 96), (93, 98), (98, 109)], grosor=2)
+    y2 = salida(92)
+    rayo(C, [(92, y2), (95, 81), (90, 84), (97, 96), (93, 98), (98, 109)], grosor=2)
     rayo(C, [(96, 96), (103, 101), (103, 104)], rama=True)
     # ---- lluvia: trazos inclinados, más claros arriba, que se pierden hacia abajo
     for k in range(26):

@@ -13,28 +13,45 @@ PERCEBE = tonos(["#f8f2e4", "#e0d4bc", "#bcae94", "#8e806c", "#5c5046"], 7)
 OJO = ["#8a7aa8", "#5c5070", "#3a3248", "#1c1826"]
 
 
-def hoyos(C, m, rnd, n, rmin=0.6, rmax=2.2, grietas=(), aristas=True):
-    """Roca porosa: hoyos de tamaños distintos (pocos grandes, más pequeños), cada uno con el fondo oscuro,
-    la pared de abajo a la derecha cogiendo algo de luz y el labio claro arriba a la izquierda. Grietas con
-    el labio de abajo iluminado. Nada de salpicado: cada marca es una forma."""
+def hoyos(C, m, rnd, n, rmin=1.1, rmax=2.2, grietas=(), aristas=True):
+    """Roca porosa: poros de tamaños distintos (pocos grandes, más pequeños). Cada uno es un hueco de al menos
+    dos píxeles: el labio de arriba a la izquierda claro, el fondo oscuro en degradado (hondo bajo el labio,
+    que le echa sombra, y la pared de abajo a la derecha cogiendo luz) y el canto de abajo algo levantado.
+    Grietas quebradas con la arista de abajo clara. Nada de salpicado: cada marca es una forma."""
     ys, xs = np.where(ndimage.binary_erosion(m, iterations=2))
     if not len(xs): return
     puestos = []
-    for _ in range(n * 6):
+    for _ in range(n * 8):
         if len(puestos) >= n: break
         k = rnd.randrange(len(xs)); x, y = xs[k] + 0.5, ys[k] + 0.5
-        r = rmin + (rmax - rmin) * rnd.random() ** 2.2
-        if any((x - px_) ** 2 + (y - py_) ** 2 < (r + pr + 1.5) ** 2 for px_, py_, pr in puestos): continue
+        r = rmin + (rmax - rmin) * rnd.random() ** 2.4
+        if any((x - px_) ** 2 + (y - py_) ** 2 < (r + pr + 2.5) ** 2 for px_, py_, pr in puestos): continue
+        h = C.elipse(x, y, r * 1.25, r * 0.95, rnd.uniform(-0.4, 0.4)) & m
+        if h.sum() < 3: continue
         puestos.append((x, y, r))
-        h = C.elipse(x, y, r * 1.2, r) & m
-        if not h.any(): continue
-        labio = ndimage.shift(h, (-1, -1), order=0, cval=False) & m & ~h                 # el labio de arriba a la izquierda
-        C.rgb[labio] = rgb(ROCA[1])
-        C.rgb[h] = rgb(ROCA[9] if r < 1.7 else ROCA[10])                                  # el fondo, oscuro
-        pared = h & ~ndimage.shift(h, (-1, -1), order=0, cval=False)                      # la pared de abajo a la derecha, al sol
-        if r >= 1.3: C.rgb[pared] = rgb(ROCA[6])
+        sh = lambda a, b: ndimage.shift(h, (a, b), order=0, cval=False)
+        labio = (sh(-1, -1) | sh(-1, 0) | sh(0, -1)) & ~h & m                              # media luna de arriba a la izquierda
+        t = ((x - C.xx) * 0.65 + (y - C.yy) * 0.76) / (r + 0.5)                          # +1 hacia arriba a la izquierda
+        # todo relativo al tono de la roca de alrededor, para que en la sombra el poro no salte como una raya
+        lab = labio & (t > 0.0); claro = np.array(rgb(ROCA[0]), float)
+        C.rgb[lab] = (C.rgb[lab] * 0.55 + claro * 0.45).astype(np.uint8)
+        hondo = h & (t > -0.1); medio = h & (t <= -0.1) & (t > -0.6); pared = h & (t <= -0.6)
+        C.rgb[hondo] = (C.rgb[hondo] * (0.36 if r >= 1.6 else 0.45)).astype(np.uint8)
+        C.rgb[medio] = (C.rgb[medio] * 0.58).astype(np.uint8)
+        C.rgb[pared] = (C.rgb[pared] * 0.8).astype(np.uint8)
     for pts in grietas:
-        C.trazo(pts, ROCA[10], solo=m); C.trazo([(x + 0.6, y + 1) for x, y in pts], ROCA[3], solo=m)
+        C.trazo(pts, ROCA[10], solo=m); C.trazo([(x + 0.6, y + 1) for x, y in pts], ROCA[2], solo=m)
+        C.trazo([(x - 0.6, y - 1) for x, y in pts[1:]], ROCA[5], solo=m)
+
+
+def relieve(C, m, rnd, fuerza=1.0):
+    """Superficie de roca: bultos y hoyuelos suaves de dos tamaños, iluminados desde arriba a la izquierda,
+    para que entre los poros la piedra no quede lisa como el yeso. Devuelve cuánto sube o baja la luz."""
+    from arte import LIGHT
+    rs = np.random.RandomState(rnd.randrange(1 << 30))
+    h = ndimage.gaussian_filter(rs.randn(C.h, C.w), 1.6) * 3.0 + ndimage.gaussian_filter(rs.randn(C.h, C.w), 3.2) * 6
+    gy, gx = np.gradient(h)
+    return np.where(m, (-gx * LIGHT[0] - gy * LIGHT[1]) * 0.4 * fuerza, 0)
 
 
 def percebe(C, x, y, r, rnd, solo=None):
@@ -81,7 +98,7 @@ def pinza(C, s, rnd):
         segs.append(m)
         # el canto delantero del segmento, gastado y claro
         C.trazo([(a[0] + (b[0] - a[0]) * 0.25 - s * 1.5, a[1] + (b[1] - a[1]) * 0.25 - 2.6), (a[0] + (b[0] - a[0]) * 0.7 - s * 1.5, a[1] + (b[1] - a[1]) * 0.7 - 2.6)], ROCA[2], solo=m)
-    for mm in segs: hoyos(C, mm & (C.dueno == C.dueno[mm].max()), rnd, 2, 0.9, 1.4)
+    for mm in segs: hoyos(C, mm & (C.dueno == C.dueno[mm].max()), rnd, 2, 1.1, 1.5)
     # la palma: masa abombada con su cresta de arriba y el talón
     palma, Ip = union_I(C, [(ox + s * 46, 35, 9.5, 8.5), (ox + s * 49, 30, 6.5, 5.5), (ox + s * 43, 40, 6, 5)], spec=0.25, mezcla=0.45)
     fijo_c = [((ox + s * 50, 30), (ox + s * 55, 20), 4.6, 3.8), ((ox + s * 55, 20), (ox + s * 56.5, 12), 3.8, 2.6), ((ox + s * 56.5, 12), (ox + s * 54, 6.5), 2.6, 1.1)]
@@ -98,34 +115,43 @@ def pinza(C, s, rnd):
     C.oscurece(C.elipse(ox + s * 47.5, 26, 3, 2) & (fijo | movil | palma), 0.75)
     C.px([(ox + s * 54.5, 7), (ox + s * 55.5, 8.5)], ROCA[0]); C.px([(ox + s * 47.5, 5.6), (ox + s * 46.5, 6.4)], ROCA[0])
     C.pieza(C.elipse(ox + s * 42.4, 28.4, 2.4, 2.2), C.color(C.I_esfera(ox + s * 41.8, 27.8, 2.4, 2.2, spec=0.4), ROCA, dither=0), perfil=ROCA[9])
-    hoyos(C, palma & (C.dueno == C.dueno[palma].max()), rnd, 5, 0.9, 1.8, grietas=[[(ox + s * 42, 32), (ox + s * 44.6, 34.6), (ox + s * 44, 38)]])
+    hoyos(C, palma & (C.dueno == C.dueno[palma].max()), rnd, 5, 1.1, 1.8, grietas=[[(ox + s * 42, 32), (ox + s * 44.6, 34.6), (ox + s * 44, 38)]])
     C.trazo(curva([(ox + s * 40, 32), (ox + s * 44, 27), (ox + s * 50, 25)], 3, cerrada=False), ROCA[1], solo=palma)
     return palma
 
 
 def cangrejo():
     C = Comp(128, 92); rnd = random.Random(110)
-    # ---- patas: cuatro por lado en tres tramos (muslo, tibia, uña) con la rodilla arriba y hacia fuera;
-    # de atrás (más cortas y oscuras) adelante; nacen tapadas bajo el caparazón
+    # ---- patas: cuatro por lado. Cada una sube desde debajo del caparazón hacia fuera hasta una rodilla en
+    # ángulo, por encima del canto, y baja doblada a la uña que se clava en el suelo. Las de atrás, más altas,
+    # más cortas, más finas y más oscuras, y medio tapadas por las de delante (se pintan antes)
+    PATAS = [  # raíz, rodilla, punta (dx desde el eje, y); k = 0 la de delante
+        ((34, 73), (47.5, 63), (41, 90)),
+        ((36, 68), (53.5, 56), (51, 89.5)),
+        ((37.5, 62.5), (58.5, 49), (58.5, 85.5)),
+        ((39, 57), (61.2, 42.5), (63, 77.5)),
+    ]
     for s in (-1, 1):
         for k in (3, 2, 1, 0):
-            f = 1.0 - 0.13 * k
-            # en abanico: la de delante dobla la tibia hacia dentro, bajo el cuerpo; la de atrás, hacia fuera
-            raiz = (64 + s * (30 + k * 3), 72 - k * 3.4)
-            rod = (64 + s * (41 + k * 3.8), 70.5 - k * 5.6)
-            pun = (64 + s * (33.5 + k * 8.7), 90 - k * 2.6)
-            tob = (rod[0] + (pun[0] - rod[0]) * 0.68 + s * 1.4, rod[1] + (pun[1] - rod[1]) * 0.68)
-            esc = 1 - 0.07 * k
-            m, I = bulto(C, raiz, rod, 3.4 * esc, f)                                       # muslo
+            (r0, r1), (k0, k1), (p0, p1) = PATAS[k]
+            f = 1.0 - 0.15 * k; esc = 1 - 0.1 * k
+            raiz, rod, pun = (64 + s * r0, r1), (64 + s * k0, k1), (64 + s * p0, p1)
+            # la tibia baja en arco: el tobillo queda algo hacia fuera de la recta rodilla-punta
+            tob = (rod[0] + (pun[0] - rod[0]) * 0.66 + s * 2.2, rod[1] + (pun[1] - rod[1]) * 0.66)
+            m, I = bulto(C, raiz, rod, 3.2 * esc, f * 0.95)                                # muslo, que sube
             C.pieza(m, C.color(I, ROCA, dither=0.25), perfil=ROCA[10])
-            m, I = bulto(C, rod, tob, 2.9 * esc, f)                                        # tibia
+            C.trazo([(raiz[0] + (rod[0] - raiz[0]) * 0.35 - 0.6, raiz[1] + (rod[1] - raiz[1]) * 0.35 - 2.2 * esc),
+                     (raiz[0] + (rod[0] - raiz[0]) * 0.75 - 0.6, raiz[1] + (rod[1] - raiz[1]) * 0.75 - 2.2 * esc)], ROCA[2] if k < 2 else ROCA[4], solo=m)
+            m, I = bulto(C, rod, tob, 2.8 * esc, f)                                        # tibia, que baja
             C.pieza(m, C.color(I, ROCA, dither=0.25), perfil=ROCA[10])
-            C.trazo([(rod[0] + s * 0.4 - 1.2, rod[1] + 2.4), (tob[0] - 1.4, tob[1] - 3)], ROCA[3], solo=m)
-            C.pieza(C.elipse(rod[0], rod[1], 2.7 * esc, 2.5 * esc), C.color(C.I_esfera(rod[0] - 0.8, rod[1] - 0.8, 2.7 * esc, 2.5 * esc, spec=0.5) * min(1, f * 1.08), ROCA, dither=0), perfil=ROCA[10])   # rodilla
-            ua = C.capsula(tob, pun, 1.9 * esc, 0.5)                                       # uña, que se clava en punta
-            C.pieza(ua, C.color(C.I_cil(tob, pun, 1.9, spec=0.3) * f, ROCA, dither=0.1), perfil=ROCA[10])
-            C.pieza(C.elipse(tob[0], tob[1], 2.0 * esc, 1.9 * esc), C.color(C.I_esfera(tob[0] - 0.6, tob[1] - 0.6, 2.0 * esc, 1.9 * esc, spec=0.35) * f, ROCA, dither=0), perfil=ROCA[10])   # tobillo
-            C.px([pun], ROCA[2]); C.px([(pun[0] - s * 0.6, pun[1] - 1.4)], ROCA[3])
+            C.trazo([(rod[0] - s * 0.2 - 1.4, rod[1] + 3), (tob[0] - 1.4, tob[1] - 3)], ROCA[3] if k < 2 else ROCA[5], solo=m)
+            # la rodilla: un nudo abombado en el ángulo, con su brillo arriba a la izquierda
+            rk = 2.5 * esc
+            C.pieza(C.elipse(rod[0], rod[1], rk, rk * 0.95), C.color(C.I_esfera(rod[0] - 0.8, rod[1] - 0.9, rk, rk * 0.95, spec=0.5) * min(1, f * 1.05), ROCA, dither=0), perfil=ROCA[10])
+            ua = C.capsula(tob, pun, 1.8 * esc, 0.5)                                       # uña, que se clava en punta
+            C.pieza(ua, C.color(C.I_cil(tob, pun, 1.8, spec=0.3) * f, ROCA, dither=0.1), perfil=ROCA[10])
+            C.pieza(C.elipse(tob[0], tob[1], 1.9 * esc, 1.8 * esc), C.color(C.I_esfera(tob[0] - 0.6, tob[1] - 0.6, 1.9 * esc, 1.8 * esc, spec=0.35) * f, ROCA, dither=0), perfil=ROCA[10])   # tobillo
+            C.px([(pun[0] - s * 0.6, pun[1] - 1.4)], ROCA[3])
     # ---- ojos en pedúnculos, que salen de las cuencas del frente del caparazón
     for s in (-1, 1):
         a, b = (64 + s * 7, 46), (64 + s * 9, 30)
@@ -152,11 +178,12 @@ def cangrejo():
     _, Ireg = union_I(C, [(64, 52, 16, 11), (44, 58, 15, 12), (84, 58, 15, 12), (64, 66, 18, 9), (34, 64, 9, 9), (94, 64, 9, 9)], spec=0.2, mezcla=0.5)
     I = np.clip(Ireg * 0.55 + C.I_esfera(60, 54, 46, 28, spec=0.25) * 0.55, 0, 1)
     I = I * (1 - 0.25 * np.clip((C.yy - 68) / 10, 0, 1))
-    C.pieza(cap, C.color(I, ROCA, dither=0.4), perfil=ROCA[10])
+    I = np.clip(I + relieve(C, cap, rnd), 0, 1)
+    C.pieza(cap, C.color(I, ROCA, dither=0.2), perfil=ROCA[10])
     # surcos entre las regiones del caparazón, con el labio de abajo claro
-    for pts in [[(50, 45), (54, 52), (52, 60), (56, 68)], [(78, 45), (74, 52), (76, 60), (72, 68)], [(56, 68), (64, 70), (72, 68)]]:
-        C.trazo(curva(pts, 4, cerrada=False), ROCA[9], solo=cap); C.trazo(curva([(x + 1, y + 1) for x, y in pts], 4, cerrada=False), ROCA[3], solo=cap)
-    hoyos(C, cap, rnd, 20, 0.9, 2.4, grietas=[[(34, 54), (38, 58), (36, 63)], [(92, 52), (95, 57), (93, 60)], [(60, 44), (62, 48)], [(68, 72), (71, 74.6)]])
+    for pts in [[(50, 45), (53.5, 50), (52, 54), (53.5, 58), (52.5, 62)], [(78, 45), (74.5, 50), (76, 55), (74, 59), (75.5, 64)]]:
+        C.trazo(curva(pts, 3, cerrada=False), ROCA[9], solo=cap); C.trazo(curva([(x + 1, y + 0.6) for x, y in pts], 3, cerrada=False), ROCA[2], solo=cap)
+    hoyos(C, cap, rnd, 18, 1.1, 2.7, grietas=[[(34, 54), (37, 57), (36.4, 60), (38, 63)], [(92, 52), (94.6, 55.4), (93.4, 59)], [(66, 66), (69, 68.4), (68.4, 71)]])
     # aristas: el lomo y el canto de arriba recogen la luz; el canto de abajo, en sombra con su borde gastado
     alto = cap & ~ndimage.shift(cap, (1, 1), order=0, cval=False)
     C.rgb[alto & (C.yy < 62) & (C.xx < 92)] = rgb(ROCA[0])
@@ -176,7 +203,7 @@ def cangrejo():
             x = cx_ + rnd.gauss(0, sx * 0.6); y = cy_ + rnd.gauss(0, sy * 0.6)
             if cap[int(y), int(x)]: mechon(C, x, y, -math.pi / 2 + rnd.uniform(-0.8, 0.8), rnd.uniform(1.5, 3.4), 1.2, MUSGO, MUSGO[6], solo=cap | base)
     LIQ = ["#c8c890", "#a4a870", "#7c8254"]
-    for x, y, r in [(31, 60, 2.2), (96, 58, 1.8), (58, 63, 1.6)]:
+    for x, y, r in [(31, 60, 2.2), (96, 58, 1.8), (62, 46.5, 1.5)]:
         lq = C.elipse(x, y, r * 1.3, r) & cap & ~C.elipse(x + 0.8, y - 0.4, r * 0.5, r * 0.4)
         C.rgb[lq] = rgb(LIQ[1]); C.rgb[lq & ~ndimage.binary_erosion(lq)] = rgb(LIQ[2])
         C.rgb[lq & ~ndimage.shift(lq, (1, 1), order=0, cval=False)] = rgb(LIQ[0])
