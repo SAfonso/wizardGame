@@ -9,7 +9,7 @@ async def main():
         n = await pg.evaluate("document.getElementById('devSel').options.length")
         print("villanos en el selector:", n)
         malos = []
-        for i in range(12, n):
+        for i in range(0, n):   # los 55, por el modo desarrollador
             await pg.evaluate("i => { const o = document.getElementById('devSel'); o.value = i; document.getElementById('devGo').click(); }", i)
             await pg.wait_for_timeout(150)
             d = await pg.evaluate("i => { const tag = document.getElementById('devSel').options[i].text; return tag; }", i)
@@ -20,7 +20,7 @@ async def main():
                 await pg.wait_for_timeout(200)
                 m = await pg.inner_text("#msg")
                 if "puntos" in m or "Te ha" in m or "esquivas" in m: break
-            ok = "puntos" in m
+            ok = "puntos" in m and "¡Era" in m  # «¡Era…» o «¡Eran…»   # vencido y con su nombre real descubierto
             print(("OK " if ok else "MAL"), d, "|", m[:70])
             if not ok: malos.append(d)
             await pg.wait_for_timeout(300)
