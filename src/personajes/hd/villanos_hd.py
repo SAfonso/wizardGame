@@ -508,9 +508,19 @@ def cazo():
 HOJA = tonos(["#ffffff", "#dce4f0", "#aab6c8", "#7c889e", "#566078", "#3a4256", "#22283a"], 10)
 
 
-def escarabajo():
+def escarabajo(var=None):
+    """T12. var (para V_ESC_CRISTAL): dict con 'cap' (rampa del caparazón), 'encima' (función que pinta el material
+    nuevo sobre el caparazón: recibe C y las máscaras) y 'cara' (función que pinta la cara en vez de la de hojalata)."""
+    var = var or {}
+    CAP = var.get("cap", HOJA)
     C = Comp(128, 96); rnd = random.Random(12)
-    # patas articuladas: muslo, rodilla y tarso con uña; las de atrás más oscuras
+    oro = tonos(R["oro"], 7)
+    # llave de cuerda: pintada antes que el caparazón, así su vástago entra por la muesca de arriba
+    C.pieza(C.capsula((64, 20), (64, 8), 1.7), C.color(C.I_cil((64, 20), (64, 8), 1.7, spec=0.5), oro), perfil="#5a3808")
+    for d in (-1, 1):
+        ala = C.elipse(64 + d * 6, 6, 5, 3.4) & ~C.elipse(64 + d * 6, 6, 2.2, 1.4)
+        C.pieza(ala, C.color(C.I_esfera(64 + d * 6, 5, 5, 3.4, spec=0.6), oro), perfil="#5a3808")
+    # patas articuladas: muslo, rodilla y tarso con uña; nacen por debajo del pronoto y del caparazón
     def pata(base, rod, pie, f):
         for a, b, r in [(base, rod, 3.4), (rod, pie, 2.6)]:
             C.pieza(C.capsula(a, b, r, r * 0.8), C.color(C.I_cil(a, b, r, spec=0.5) * f, HOJA), perfil=HOJA[9])
@@ -519,41 +529,93 @@ def escarabajo():
     for d in (-1, 1):
         for (bx, by), (rx, ry), (px_, py) in [((50, 62), (30, 56), (20, 72)), ((54, 70), (34, 76), (26, 90)), ((60, 74), (48, 84), (44, 94))]:
             pata((64 + d * (64 - bx), by), (64 + d * (64 - rx), ry), (64 + d * (64 - px_), py), 0.8 if by < 66 else 1.0)
-    # élitros: dos medias conchas de hojalata con la costura en el centro, remaches y abolladuras
-    for d in (-1, 1):
-        el = (C.elipse(64 + d * 17, 40, 19, 24) | C.poly([(64, 40), (64 + d * 36, 40), (64 + d * 26, 68), (64, 74)])) & (np.sign(C.xx - 64 + 0.01) == d)
-        I = C.I_esfera(64 + d * 12, 38, 24, 34, spec=0.8, brillo=18)
-        C.pieza(el, C.color(I, HOJA), perfil=HOJA[9])
-        for y in range(24, 74, 7): C.pieza(C.elipse(64 + d * 3, y, 1.4, 1.4), C.color(C.I_esfera(64 + d * 3 - 0.4, y - 0.4, 1.4, 1.4, spec=0.9), HOJA, dither=0))
-        C.trazo([(64 + d * 10, 22), (64 + d * 22, 34), (64 + d * 28, 56)], HOJA[1], solo=el)      # reflejo largo
-        C.trazo([(64 + d * 8, 60), (64 + d * 16, 68)], HOJA[5], solo=el)                          # pliegue de la chapa
-    C.trazo([(64, 18), (64, 76)], HOJA[9])
-    ab = C.elipse(52, 52, 3.6, 2.6)
-    C.oscurece(ab & (C.xx > 51), 0.72); C.px([(50, 50)], HOJA[0])
-    # coselete: placa entre los élitros y la cabeza, con su reborde
-    cos = C.elipse(64, 74, 17, 7)
-    C.pieza(cos, C.color(C.I_esfera(60, 71, 17, 7, spec=0.7), HOJA), perfil=HOJA[9])
-    C.trazo([(50, 72), (64, 69.5), (78, 72)], HOJA[1], solo=cos)
-    # cabeza: placa con cuerno de lata soldado, ojos de cristal ámbar y mandíbulas
-    cab = C.elipse(64, 80, 13, 9)
-    C.pieza(cab, C.color(C.I_esfera(61, 77, 13, 9, spec=0.7), HOJA), perfil=HOJA[9])
-    cuerno = C.poly([(61, 76), (67, 76), (65.5, 60), (64, 56), (62.5, 60)])
-    C.pieza(cuerno, C.color(C.I_cil((64, 76), (64, 56), 3, spec=0.8), HOJA), perfil=HOJA[9])
-    for x0 in (56, 72):
-        ojo(C, x0, 82, 2.6, 2.4, ["#fff0b0", "#ffcf5a", "#c88a28", "#6a4010"], rasgado=False)
-    for d in (-1, 1):
-        mand = C.capsula((64 + d * 5, 88), (64 + d * 2, 93), 1.8, 1)
-        C.pieza(mand, C.color(C.I_cil((64 + d * 5, 88), (64 + d * 2, 93), 1.8, spec=0.5), HOJA, dither=0), perfil=HOJA[9])
+    # pronoto: placa abombada de hojalata entre el caparazón y la cabeza, de ella nacen la cabeza y las patas
+    pro = C.poly(curva([(39, 70), (42, 62), (52, 57.5), (64, 56.6), (76, 57.5), (86, 62), (89, 70), (84, 77.4), (64, 80.6), (44, 77.4)], 6))
+    C.pieza(pro, C.color(np.clip(C.I_esfera(54, 64, 32, 14, spec=0.85, brillo=14) * 0.85 + 0.2, 0, 1), HOJA), perfil=HOJA[9])
+    C.trazo(curva([(41.6, 70.6), (45, 75), (52, 78), (64, 79.4), (76, 78), (83, 75), (86.4, 70.6)], 4, cerrada=False), HOJA[2], solo=pro)  # reborde
+    C.trazo(curva([(41.4, 68.6), (44, 65.4), (48, 63.6)], 3, cerrada=False), HOJA[0], solo=pro)            # brillo de la chapa
+    for x, y in ((45, 71.4), (83, 71.4)):
+        C.pieza(C.elipse(x, y, 1.4, 1.4), C.color(C.I_esfera(x - 0.4, y - 0.4, 1.4, 1.4, spec=0.9), HOJA, dither=0), perfil=HOJA[7])
+    # élitros: un solo caparazón ovalado, con el contorno de arriba casi continuo; solo una muesca donde sale la llave
+    cap = C.poly(curva([(64, 18.6), (60.4, 16.4), (50, 15.6), (38, 19), (28.6, 27.4), (23.6, 39), (24.4, 50), (29.4, 58), (39, 63.2),
+                        (52, 65.4), (64, 65.8), (76, 65.4), (89, 63.2), (98.6, 58), (103.6, 50), (104.4, 39), (99.4, 27.4),
+                        (90, 19), (78, 15.6), (67.6, 16.4)], 6))
+    I = np.clip(C.I_esfera(52, 30, 50, 40, spec=0.9, brillo=16) * 1.08 + 0.04, 0, 1)
+    I = np.where(C.xx > 64, np.clip(I * 0.9 + C.I_esfera(80, 30, 30, 36, spec=0.6, brillo=14) * 0.14, 0, 1), I)
+    C.pieza(cap, C.color(I, CAP), perfil=CAP[9])
+    # el canto: un reborde de chapa doblada todo alrededor, con luz arriba y sombra abajo
+    filo = cap & ~ndimage.binary_erosion(cap, iterations=2)
+    C.rgb[filo & ndimage.binary_erosion(cap) & (C.yy < 40)] = rgb(CAP[2])
+    C.oscurece(filo & (C.yy > 52) & ndimage.binary_erosion(cap), 0.82)
+    # la costura central: una línea fina con su canto de luz y una fila de remaches; no corta la silueta
+    C.trazo([(64, 20), (64, 65)], CAP[7], solo=cap); C.trazo([(65, 21), (65, 64)], CAP[2], solo=cap)
+    for y in range(25, 64, 6):                                                          # remaches: cúpula clara y su sombra
+        C.px([(62.4, y)], CAP[0]); C.px([(62.4, y + 1), (61.4, y + 1)], CAP[6]); C.px([(61.4, y)], CAP[3])
+    # reflejos largos de la chapa, un pliegue y una abolladura
+    C.trazo(curva([(37, 25), (30, 34), (28, 46)], 4, cerrada=False), CAP[0], solo=cap)
+    C.trazo(curva([(45, 21), (38, 26)], 3, cerrada=False), CAP[1], solo=cap)
+    C.trazo(curva([(85, 22), (94, 30), (99, 42)], 4, cerrada=False), CAP[2], solo=cap)
+    C.trazo([(44, 57), (52, 61)], CAP[5], solo=cap); C.trazo([(80, 60), (88, 55)], CAP[5], solo=cap)
+    ab = C.elipse(48, 46, 3.6, 2.6)
+    C.oscurece(ab & (C.xx > 47), 0.76); C.px([(46, 44)], CAP[0])
+    if "encima" in var: var["encima"](C, cap, pro)
+    # cabeza: placa abombada de lata, con un cuerno soldado que sube sobre el pronoto
+    for d in (-1, 1):                                                                  # mandíbulas: pinzas curvas a los lados de la boca
+        mand = C.poly(curva([(64 + d * 10, 88), (64 + d * 12.4, 91.0), (64 + d * 10.6, 94.0), (64 + d * 7.6, 94.2), (64 + d * 9.0, 92.0), (64 + d * 8.4, 89.6)], 4))
+        C.pieza(mand, C.color(C.I_esfera(64 + d * 9 - 1, 90.5, 4.4, 4, spec=0.7), HOJA, dither=0), perfil=HOJA[9])
+    cab = C.poly(curva([(46.5, 82), (50, 74.4), (57, 71), (64, 70.4), (71, 71), (78, 74.4), (81.5, 82), (78.0, 90.0), (64, 95.0), (50.0, 90.0)], 6))
+    C.pieza(cab, C.color(np.clip(C.I_esfera(58, 76, 22, 16, spec=0.75, brillo=16) * 0.8 + 0.2, 0, 1), HOJA), perfil=HOJA[9])
+    C.trazo(curva([(50, 76.6), (56, 72.8), (62, 72)], 3, cerrada=False), HOJA[0], solo=cab)    # brillo de la chapa
+    C.trazo([(48.5, 86), (51, 89), (56, 92)], HOJA[3], solo=cab)                                 # luz rebotada abajo
+    cuerno, Tc, Dc = _espina(C, [(64, 74), (64.4, 67), (63.2, 60.6), (61.4, 57.4)], lambda t: 3.6 * (1 - t) ** 0.9 + 0.45)
+    eje = 64 + (Tc * 0.6 - Tc ** 2 * 3.2)
+    sx = np.clip((C.xx - eje) / np.maximum(0.8, 3.6 * (1 - Tc) ** 0.9 + 0.45), -1, 1)
+    C.pieza(cuerno, C.color(np.clip(0.92 - (sx + 1) * 0.36 + Tc * 0.08, 0, 1), HOJA, dither=0.2), perfil=HOJA[9])
+    C.trazo([(62.4, 72), (62.4, 65), (61.8, 61)], HOJA[0], solo=cuerno)
+    C.pieza(C.elipse(64, 74.2, 5.0, 1.9), C.color(C.I_esfera(63, 73.6, 5.0, 1.9, spec=0.8), HOJA, dither=0), perfil=HOJA[9])   # soldadura
+    if "cara" in var:
+        var["cara"](C, cab)
+    else:
+        cara_escarabajo(C, cab)
     # antenas de alambre con bolita
     for d in (-1, 1):
         C.trazo([(64 + d * 6, 72), (64 + d * 12, 66), (64 + d * 18, 64)], HOJA[5])
         C.pieza(C.elipse(64 + d * 18, 64, 1.6, 1.6), C.color(C.I_esfera(64 + d * 18, 63.5, 1.6, 1.6, spec=0.8), HOJA, dither=0))
-    # llave de cuerda asomando por detrás, en lo alto
-    C.pieza(C.capsula((64, 18), (64, 8), 1.6), C.color(C.I_cil((64, 18), (64, 8), 1.6, spec=0.5), tonos(R["oro"], 7)), perfil="#5a3808")
-    for d in (-1, 1):
-        ala = C.elipse(64 + d * 6, 6, 5, 3.4) & ~C.elipse(64 + d * 6, 6, 2.2, 1.4)
-        C.pieza(ala, C.color(C.I_esfera(64 + d * 6, 5, 5, 3.4, spec=0.6), tonos(R["oro"], 7)), perfil="#5a3808")
     return C
+
+
+def cara_escarabajo(C, cab, iris=("#fff4c0", "#ffd870", "#f0b030", "#c07a18", "#7a4410", "#40200a"), ceja=None, ceja_ramp=None):
+    """La cara de T12, de dibujo: un corretón nervioso y avergonzado (fue lata de sardinas). Ojos grandes, altos y
+    ovalados, muy abiertos, con el párpado apenas cortando y subido hacia el centro (cejas de apuro), ámbar
+    como los cristales de antes y la mirada de reojo, hacia un lado, como quien se quiere escabullir."""
+    CR = ceja_ramp or HOJA
+    for x0, s_ in ((56.4, 1), (71.6, -1)):
+        mo = ojo_dibujo(C, x0, 81.6, 5.8, 6.6, list(iris), s_,
+                        ceno=0.14, inclina=-0.3, almendra=0.1, iris_t=0.92, mira=(-1.3, 0.4), pupila="#1a0c04",
+                        blanco=("#ffffff", "#eef2fa", "#b8c2d4"), linea="#17121f", solo=cab)
+        C.rgb[_borde_hacia(mo, 0, -1, 2) & ~_borde_hacia(mo, 0, 1, 1)] = rgb("#17121f")
+        # ceja de chapa: una tira remachada que sube hacia el centro (apuro), con su canto de luz
+        if ceja is None:
+            pc = [(x0 + s_ * 6.0, 74.6), (x0 + s_ * 1.0, 72.4), (x0 - s_ * 4.4, 72.4), (x0 - s_ * 6.4, 73.4),
+                  (x0 - s_ * 4.4, 75.0), (x0 + s_ * 1.0, 75.4), (x0 + s_ * 5.4, 76.8)]
+        else:
+            pc = ceja(x0, s_)
+        ce = C.poly(curva(pc, 4)) & cab
+        pinta(C, ce, C.color(np.clip(0.95 - (C.yy - 72.2) / 5, 0, 1), CR, dither=0))
+        C.rgb[_borde_hacia(ce, 0, 1) | _borde_hacia(ce, 0, -1)] = rgb(CR[8])
+        C.px([(x0 - s_ * 3.4, 73.4)], CR[9])                                                   # remache de la ceja
+    # boca de juguete: una sonrisa de apuro ancha y abierta, con dos dientes de chapa y la lengüita al fondo
+    boca = C.poly(curva([(55.8, 87.8), (60, 89.0), (64, 89.2), (68.4, 88.8), (72.4, 87.0), (71.0, 90.6), (67.6, 93.2), (63.6, 94.0), (59.2, 93.0), (56.8, 90.6)], 5)) & cab
+    pinta(C, boca, C.color(np.clip(0.8 - (C.yy - 89) / 5, 0, 1), tonos(["#d0607a", "#a03050", "#601530", "#30081a"], 5), dither=0))
+    leng = C.elipse(64.6, 93.0, 4.2, 1.9) & boca
+    pinta(C, leng, C.color(C.I_esfera(63.6, 92.0, 4.2, 2.4, spec=0.3), tonos(["#ffa8bc", "#e8708e", "#b04068"], 5), dither=0))
+    C.rgb[boca & ~ndimage.binary_erosion(boca) & (C.yy > 89.6)] = rgb("#17121f")
+    C.trazo(curva([(55.4, 87.4), (60, 88.6), (64, 88.8), (68.4, 88.4), (72.8, 86.6)], 3, cerrada=False), "#17121f")
+    C.px([(54.8, 86.8), (73.4, 85.9)], "#17121f")                                                # comisuras subidas
+    for x in (61.0, 64.8):                                                                       # dos dientes de chapa
+        di = C.poly([(x - 0.4, 89.4), (x + 2.8, 89.3), (x + 2.6, 92.0), (x + 1.2, 92.4), (x - 0.2, 92.0)])
+        pinta(C, di, plano_color(C, "#f4f8ff"))
+        C.rgb[_borde_hacia(di, 1, 0) | _borde_hacia(di, 0, 1)] = rgb(HOJA[4])
 
 
 LADR = tonos(["#f0a880", "#cc7658", "#a8523e", "#7e3630", "#552228", "#36141c"], 8)
@@ -2275,6 +2337,28 @@ def dama():
     return C
 
 GUIONES = {"T10": raiz, "T11": bandido, "J01": dama, "T03": hojarasca, "T04": soldadito, "T08": murcielago, "T01": diablillo, "T02": espantapajaros, "MAGO": mago, "MAGO_SIN_BASTON": mago_sin_baston, "T05": piedrecita, "T07": cazo, "T12": escarabajo}
+
+
+def _tramo2(k):
+    """Los villanos 13–18 están en villanos_tramo2.py (para no engordar este archivo); se cargan al pedirlos."""
+    def f():
+        import villanos_tramo2
+        return villanos_tramo2.GUIONES2[k]()
+    return f
+
+
+GUIONES.update({k: _tramo2(k) for k in ("B_POLILLA", "B_SETA", "B_ANGUILA", "B_MEDUSA", "B_TOPO")})
+
+
+def _tramo3(k):
+    """Los villanos 19–25 están en villanos_tramo3.py; se cargan al pedirlos."""
+    def f():
+        import villanos_tramo3
+        return villanos_tramo3.GUIONES3[k]()
+    return f
+
+
+GUIONES.update({k: _tramo3(k) for k in ("V_MURC_BRASAS", "V_CUBITO", "B_OJO", "V_ESC_CRISTAL", "V_LIMO", "B_GIGANTE", "V_CAZO_COBRE")})
 
 if __name__ == "__main__":
     import sys
