@@ -205,36 +205,88 @@ def cara(S, canta):
 
 
 def engranaje(S):
-    """La rueda dentada del mecanismo, repintada a su tamaño: dientes iguales, llanta, alma rebajada con su cubo y el
-    eje de hierro en medio; latón con el brillo arriba a la izquierda. Sigue detrás del hombro y de la cabeza."""
+    """La rueda dentada del mecanismo, repintada a su tamaño: dientes iguales alrededor de un disco, llanta, alma
+    rebajada con su cubo y el eje de hierro en medio; latón con el brillo arriba a la izquierda. Asoma entera por
+    encima del hombro (tapa la casaca, que recibe su sombra de contacto); la cabeza, el brazo y el fusil la tapan a
+    ella, y la charretera, que se pinta después, solo le come los dientes de abajo. En los soldaditos pequeños se
+    dibuja algo más grande y más arriba para que no se quede en una corona de dientes."""
     s = S.escala
     viejo = np.isin(S.dueno, ENGRANAJE)
     X, Y = nat(S)
-    cx, cy = 73.4 * s, 38.6 * s + 2
-    R1 = 8.0 * s + 0.5; R0 = R1 - max(1.6, 2.4 * s)
+    peque = s < 0.6
+    cx, cy = 73.4 * s + (1.4 if peque else 0), 38.6 * s + 2 - (1.6 if peque else 0)
+    R1 = max(8.0 * s + 0.5, 6.0); R0 = R1 - 1.8
     r = np.hypot(X - cx, Y - cy); ang = np.arctan2(Y - cy, X - cx)
-    diente = np.cos(7 * (ang - 0.2)) > -0.1
+    diente = np.cos((6 if peque else 7) * (ang - 0.2)) > -0.05             # pequeño: menos dientes, para que se lean
     G = r <= np.where(diente, R1, R0)
-    libre = viejo | (S.dueno < 0)
+    libre = viejo | (S.dueno < 0) | np.isin(S.dueno, (CHAQUETA,) + CHARRETERAS + LLAVE + (COLLARIN, 33))
+    luz = math.atan2(LIGHT[1], LIGHT[0])
     u = ((X - cx) + (Y - cy)) / (R1 * 1.4)
-    I = 0.6 - 0.4 * u
-    llanta = (r > R0 - 1.1) & (r <= R0)
-    alma = r <= R0 - 1.1
-    rc = max(1.25, 2.6 * s)
-    I = np.where(alma, I - 0.18, I)
-    I = np.where(llanta, I + 0.12 * np.sign(-u), I)
-    I = np.where(r > R0, 0.55 - 0.45 * np.cos(ang - math.atan2(LIGHT[1], LIGHT[0])), I)      # flancos de los dientes
+    I = 0.62 - 0.42 * u                                                     # la cara del disco: clara arriba a la izquierda
+    rc = max(1.6, 2.6 * s)
+    llanta = (r > R0 - 1.0) & (r <= R0)
+    alma = (r <= R0 - 1.0) & (r > rc)
+    I = np.where(alma, I - 0.2, I)                                          # alma rebajada
+    canto_alma = alma & (r > R0 - 1.9)
+    I = np.where(canto_alma & (np.cos(ang - luz) > 0.2), I - 0.12, I)       # la llanta da sombra dentro, arriba a la izquierda
+    I = np.where(llanta, I + 0.1, I)
+    I = np.where(r > R0, 0.5 + 0.42 * np.cos(ang - luz), I)                 # flancos de los dientes: claros los que miran a la luz
     cubo = r <= rc
     Ic = S._I((X - cx + 0.3) / rc, (Y - cy + 0.3) / rc, np.sqrt(np.clip(1 - ((X - cx + 0.3) ** 2 + (Y - cy + 0.3) ** 2) / rc ** 2, 0, 1)) + 0.2, spec=0.8)
     I = np.where(cubo, Ic, I)
     col = S.color(np.clip(I, 0, 1), ORO, dither=0)
     S.dueno[viejo] = -1
+    if peque:                                                               # a este tamaño, la rueda píxel a píxel
+        G, col = rueda_px(S, int(cx), int(cy))
     pinta = G & libre
-    S.rgb[pinta] = col[pinta]; S.dueno[pinta] = ENGRANAJE[0]
-    eje = (np.abs(X - cx) < 0.6) & (np.abs(Y - cy) < 0.6) & pinta
-    S.rgb[eje] = rgb(HIERRO[7])
-    bx, by = int(cx - (R0 - 0.6) * 0.72), int(cy - (R0 - 0.6) * 0.72)
+    S.pieza(pinta, col, perfil=ORO[7]); S.i_engranaje = len(S.piezas) - 1
+    ex, ey = int(cx), int(cy)                                               # el eje: un píxel de hierro con su brillo
+    eje = np.zeros_like(pinta); eje[ey, ex] = True
+    eje &= pinta
+    S.rgb[eje] = rgb(HIERRO[6])
+    if pinta[ey - 1, ex - 1]: S.rgb[ey - 1, ex - 1] = rgb("#fffbe8")      # brillo del cubo, arriba a la izquierda
+    bx, by = int(cx - (R0 - 0.5) * 0.72), int(cy - (R0 - 0.5) * 0.72)
     if pinta[by, bx]: S.rgb[by, bx] = rgb("#fffbe8")                        # brillo del latón en la llanta
+
+
+# rueda pequeña de 13x13 con ocho dientes: «#» disco, «t» diente
+RUEDA = [".....ttt.....",
+         "..tt.ttt.tt..",
+         "..ttt###ttt..",
+         "...#######...",
+         ".tt#######tt.",
+         ".tt#######tt.",
+         ".tt#######tt.",
+         ".tt#######tt.",
+         "...#######...",
+         "..ttt###ttt..",
+         "..tt.ttt.tt..",
+         ".....ttt.....",
+         "............."]
+
+
+def rueda_px(S, ex, ey):
+    """Rueda dentada píxel a píxel: los dientes que miran a la luz, claros, y los de abajo a la derecha, oscuros; la
+    llanta con su canto; el alma rebajada (sombra dentro, arriba a la izquierda, y la pared de abajo iluminada);
+    el cubo abombado con su brillo y el eje de hierro en medio."""
+    G = np.zeros((S.h, S.w), bool); col = np.zeros((S.h, S.w, 3), np.uint8)
+    oro = [rgb(c) for c in ORO]
+    for j, fila in enumerate(RUEDA):
+        for i, ch in enumerate(fila):
+            if ch == ".": continue
+            dx, dy = i - 6, j - 5.5
+            y, x = ey + j - 6, ex + i - 6
+            if not (0 <= y < S.h and 0 <= x < S.w): continue
+            r = math.hypot(dx, dy); u = (dx + dy) / max(r, 1)              # -1.4 arriba a la izquierda, 1.4 abajo a la derecha
+            if ch == "t": t = 2.4 + 2.2 * u
+            elif r > 2.7: t = 1.8 + 1.0 * u                                 # llanta
+            elif r > 1.6: t = 4.9 - 0.5 * u                                 # alma rebajada
+            else: t = 1.6 + 1.0 * u                                         # cubo
+            col[y, x] = oro[int(np.clip(round(t), 0, 7))]; G[y, x] = True
+    col[ey - 1, ex - 1] = rgb("#fffbe8")                                     # brillo del cubo
+    col[ey, ex] = rgb(HIERRO[6])                                            # eje
+    col[ey - 4, ex - 2] = rgb("#fffbe8")                                     # brillo de la llanta, arriba a la izquierda
+    return G, col
 
 
 def acorta_llave(S, dx):
@@ -278,7 +330,10 @@ def mano_colgando(S):
     patron = MANO_G if grande else MANO_P
     y0 = filas(S, (BOCAMANGA_I,))[1] + 1
     x0 = np.nonzero(vieja)[1].min()
-    tono = {"a": PIELP[0], "b": PIELP[1], "c": PIELP[2], "d": PIELP[3], "e": PIELP[4], "n": rgb("#fff4ea")}
+    if grande:
+        tono = {"h": PIELP[0], "a": PIELP[1], "b": PIELP[2], "c": PIELP[4], "d": PIELP[5], "e": PIELP[6], "n": rgb("#fff4ea")}
+        x0 -= 1                                                              # que el pulgar asome por delante del faldón
+    else: tono = {"a": PIELP[0], "b": PIELP[1], "c": PIELP[2], "d": PIELP[3], "e": PIELP[4], "n": rgb("#fff4ea")}
     m = np.zeros((S.h, S.w), bool); col = np.zeros((S.h, S.w, 3), np.uint8)
     for j, fila in enumerate(patron):
         for i, ch in enumerate(fila):
@@ -289,13 +344,16 @@ def mano_colgando(S):
     S.pieza(m & ~tapa, col, perfil=MADERA_P[6])
 
 
-# mano que cuelga: a = luz ... e = sombra, n = uña del pulgar; «.» = nada
-MANO_G = ["dcccd.",
-          "cbabcd",
-          "babbad",
-          "bcbcne",
-          "bdbdc.",
-          "c.c..."]
+# mano que cuelga: (h) a = luz ... e (f) = sombra, n = uña del pulgar; «.» = nada. La grande: dorso con luz arriba a la
+# izquierda, nudillos, dedos de largo distinto algo doblados hacia el muslo y el pulgar por delante, con su uña.
+MANO_G = ["cddddc.",
+          "bbaabcd",
+          "ahaabcd",
+          "hahabdc",
+          "abacbad",
+          "bcacbnd",
+          ".dbdcd.",
+          "..cd..."]
 MANO_P = ["dccd.",
           "cbabd",
           "babnd",
@@ -346,10 +404,12 @@ def charreteras(S):
     X, Y = nat(S)
     S.dueno[np.isin(S.dueno, CHARRETERAS)] = CHAQUETA
     delante = np.zeros((S.h, S.w), bool)
-    for i in range(BOCAMANGA_I + 4, len(S.piezas)): delante |= S.dueno == i          # mano, fusil, cabeza...: no se tapan
+    for i in range(BOCAMANGA_I + 4, len(S.piezas)):                                 # mano, fusil, cabeza...: no se tapan
+        if i != getattr(S, "i_engranaje", -1): delante |= S.dueno == i              # (el engranaje sí: va detrás del hombro)
     for d in (-1, 1):
         x0, y0 = (56 + d * 18.6) * s, 46.6 * s + 2
-        rx, ry = max(3.0, 7.0 * s), max(1.6, 3.2 * s)
+        peque = s < 0.6
+        rx, ry = (3.6, 2.3) if peque else (max(3.0, 7.0 * s), max(1.6, 3.2 * s))   # pequeña: almohadilla más alta
         pad = ((X - x0) / rx) ** 2 + ((Y - y0) / ry) ** 2 <= 1
         # flecos: cuelgan bajo la mitad de afuera de la almohadilla
         fl = np.zeros((S.h, S.w), bool); fI = np.zeros((S.h, S.w))
@@ -357,12 +417,15 @@ def charreteras(S):
         xs = np.arange(int(x0 - rx + 1), int(x0 + rx))
         for j, x in enumerate(xs):
             yb = int(y0 + ry * np.sqrt(max(0, 1 - ((x + 0.5 - x0) / rx) ** 2)) - 0.5)
-            L = largos[(j * 3 + (d > 0)) % len(largos)] if s >= 0.55 else 2
+            L = largos[(j * 3 + (d > 0)) % len(largos)]
+            if peque:                                                        # flecos sueltos, uno sí y otro no, bajo la mitad de fuera
+                if (x - xs[0]) % 2 == 1 or (x + 0.5 - x0) * d < -rx * 0.35: continue
+                L = 3 if (x // 2) % 2 == 0 else 2
             for k in range(L):
                 yy = yb + 1 + k
                 if 0 <= yy < S.h:
                     fl[yy, x] = True
-                    fI[yy, x] = (0.8 if j % 2 == 0 else 0.5) - 0.18 * k - 0.15 * (x - x0) / rx
+                    fI[yy, x] = ((0.85 - 0.22 * k) if peque else (0.8 if j % 2 == 0 else 0.5) - 0.18 * k) - 0.15 * (x - x0) / rx
         Ip = S._I((X - x0 + 0.8) / (rx * 1.2), (Y - y0 + 0.6) / (ry * 1.4), np.sqrt(np.clip(1 - ((X - x0) / rx) ** 2 - ((Y - y0) / ry) ** 2, 0, 1)) + 0.25, spec=0.8, brillo=14)
         canto = pad & ~ndimage.binary_erosion(pad)
         Ip = np.where(canto & (Y < y0), Ip + 0.15, Ip)
