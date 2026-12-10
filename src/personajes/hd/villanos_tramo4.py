@@ -41,11 +41,15 @@ def chispas(C, lista, cols=("#fff4b0", "#ffad38", "#e04a1a")):
         for k in range(1, L + 1): C.px([(x + k * 0.4, y + k)], cols[min(k, len(cols) - 1)])
 
 
-def vigia_penasco(C, rnd):
+PENASCO = [(28, 94), (32, 78), (40, 66), (52, 59), (66, 57), (80, 60), (92, 68), (100, 80), (104, 94)]
+
+
+def vigia_penasco(C, rnd, contorno=PENASCO, pie_poste=70):
     """El sitio del vigía, al fondo: el poste de la frontera con su banderín y el peñasco de roca azulada por la
-    distancia, con su gorro de nieve. Lo comparten el Ascua vigía (26) y la Gota vigía (39)."""
+    distancia, con su gorro de nieve. Lo comparten el Ascua vigía (26), la Gota vigía (39) y la Piedra vigía (45);
+    esta última le da otro contorno (ladera de canto irregular) y clava el poste más abajo, en la roca."""
     # el poste de la frontera, detrás del peñasco, con su banderín
-    poste = C.poly([(95.4, 22), (98.2, 21.4), (98.8, 70), (95.6, 70)])
+    poste = C.poly([(95.4, 22), (98.2, 21.4), (98.8, pie_poste), (95.6, pie_poste)])
     C.pieza(poste, C.color(np.clip(C.I_cil_v(97, 1.8, spec=0.1) * 0.9, 0, 1), MADERA, dither=0.2), perfil=MADERA[6])
     for y in (34, 52): C.trazo([(95.4, y), (98.6, y + 0.6)], MADERA[5], solo=poste)
     ban = C.poly(curva([(98.6, 23), (106, 24.6), (113, 26.2), (110, 28.6), (113.6, 31.6), (106, 31.4), (98.6, 31)], 4))
@@ -56,7 +60,7 @@ def vigia_penasco(C, rnd):
     C.pieza(ban, colb.astype(np.uint8), perfil="#7a2a2a")
     C.pieza(C.elipse(97, 21.4, 2.0, 1.6), C.color(C.I_esfera(96.4, 20.8, 2, 1.6, spec=0.4), MADERA, dither=0), perfil=MADERA[6])
     # el peñasco de vigía: roca azulada por la distancia, con su gorro de nieve
-    pen = roca_g(C, [(28, 94), (32, 78), (40, 66), (52, 59), (66, 57), (80, 60), (92, 68), (100, 80), (104, 94)], rnd, 6, 0.95,
+    pen = roca_g(C, contorno, rnd, 6, 0.95,
                  mordiscos=[(41, 65, 2.4), (99, 78, 2.2)], grietas=2, ramp=ROCA_LEJOS, R=8)
     # el gorro de nieve: borde de abajo festoneado que cuelga, luz arriba, sombra azul en el canto
     nieve = pen & (C.yy < 67 + 2.4 * np.sin(C.xx / 3.2) + np.abs(C.xx - 66) * 0.22)

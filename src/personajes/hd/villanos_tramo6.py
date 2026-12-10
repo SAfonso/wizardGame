@@ -161,6 +161,7 @@ def tropa():
         a = villanos_hd.soldadito()
     with a_escala(0.74, villanos_hd):
         c = villanos_hd.soldadito()
+        _sargento(c)
     G = Grupo(136, 124)
     G.pon(a, 0, 30, f=0.9)
     G.pon(a, 67, 28, f=0.86)
@@ -169,6 +170,39 @@ def tropa():
 
 
 GUIONES6["V_TROPA"] = tropa
+
+
+def _rehaz(C, i, m, col, perfil):
+    """Vuelve a pintar la pieza i de un lienzo ya dibujado con otra forma, en su mismo sitio del orden: queda delante
+    de las piezas anteriores y detrás de las posteriores (las sombras de contacto siguen saliendo bien)."""
+    nuevo = m & (C.dueno < i)
+    C.rgb[nuevo] = col[nuevo] if col.ndim == 3 else col
+    C.dueno[nuevo] = i
+    C.piezas[i] = (m.copy(), perfil)
+
+
+def _sargento(C):
+    """El sargento de la tropa está delante del de la izquierda: su llave de cuerda, que en T04 sale de la espalda
+    hacia la izquierda, quedaría pintada sobre la casaca del otro como dos medallones: aquí la tapa su cuerpo (la llave
+    del de la izquierda sí se ve, entera, por fuera del grupo). Y el fusil se inclina un poco hacia el hombro para no
+    cruzar la cara del de la derecha. Lo demás es T04 tal cual. Piezas de soldadito(): 0–6 la llave, 7–12 el fusil."""
+    from villanos_hd import ORO, MADERA
+    for i in range(13):                                                                 # fuera la llave y el fusil de T04
+        q = C.dueno == i; C.rgb[q] = 0; C.dueno[q] = -1
+    # la llave queda a su espalda, tapada por el cuerpo (la del de la izquierda sí se ve): sus piezas se quedan vacías
+    for i in range(7):
+        C.piezas[i] = (np.zeros_like(C.dueno, bool), None)
+    # el fusil, apoyado hacia el hombro: pasa por la mano (los dedos siguen por delante) y se aleja de la cara del
+    # de la derecha
+    eje = lambda y: 88.6 + (y - 75.5) * 0.15                                            # x del eje a la altura y
+    p = lambda y: (eje(y), y)
+    culata = C.poly([(eje(102) - 3, 102), (eje(100) + 3, 100), (eje(112) + 4, 112), (eje(114) - 3, 114)])
+    _rehaz(C, 7, culata, C.color(C.I_borde(culata, spec=0.3), MADERA), MADERA[6])
+    _rehaz(C, 8, C.capsula(p(100), p(34), 2.2), C.color(C.I_cil(p(100), p(34), 2.2, spec=0.3), MADERA), MADERA[6])
+    _rehaz(C, 9, C.capsula(p(40), p(14), 1.4), C.color(C.I_cil(p(40), p(14), 1.4, spec=0.7), HIERRO), HIERRO[9])
+    _rehaz(C, 10, C.poly([(eje(14) - 1.4, 14), (eje(14) + 1.5, 14), (eje(3) + 0.6, 3), (eje(3) - 0.4, 3)]), C.color(C.I_cil(p(14), p(2), 1.4, spec=0.9), HIERRO, dither=0), HIERRO[9])
+    for i, y in ((11, 60), (12, 84)):
+        _rehaz(C, i, C.capsula((eje(y) - 2.5, y), (eje(y) + 2.5, y), 1), C.color(C.I_cil((eje(y) - 2.5, y), (eje(y) + 2.5, y), 1, spec=0.6), ORO, dither=0), None)
 
 
 # ---------------------------------------------------------------- 44 V_SETAS corro de setas, base B_SETA
@@ -195,12 +229,13 @@ def topos():
     """Tres topos de latón (B_TOPO tal cual) que asoman a la vez de sus montones de tierra, que se juntan en uno:
     los de atrás más pequeños y apagados. Muchos juntos → Explosión."""
     import villanos_tramo2
-    with a_escala(0.54, villanos_tramo2):
-        a = villanos_tramo2.topo()
-    with a_escala(0.6, villanos_tramo2):
-        b = villanos_tramo2.topo()
-    with a_escala(0.66, villanos_tramo2):
-        c = villanos_tramo2.topo()
+    figs = []
+    for s_, semilla in ((0.54, 1), (0.6, 2), (0.66, 3)):
+        with a_escala(s_, villanos_tramo2):
+            C = villanos_tramo2.topo()
+            _monton_topo(C, random.Random(520 + semilla))
+        figs.append(C)
+    a, b, c = figs
     G = Grupo(128, 100)                                                                 # escalonados: cada cabeza a la vista
     G.pon(a, 0, 22, f=0.86)
     G.pon(b, 20, 29, f=0.93)
@@ -211,6 +246,38 @@ def topos():
 GUIONES6["V_TOPOS"] = topos
 
 
+def _monton_topo(C, rnd):
+    """El topo de B_TOPO tal cual, pero su montón de tierra (que en B_TOPO llega al borde del lienzo y acaba recto)
+    se vuelve un montón entero: el borde de abajo curvo e irregular, que sube por los dos lados y redondea las
+    puntas, una franja de sombra debajo, terrones sueltos que se han caído rodando y algo más de luz en la frente y
+    el hocico para que se lean las gafas y los ojos a su tamaño. Se describe en las unidades de B_TOPO."""
+    from villanos_tramo2 import terrones, TIERRA_T, LATON
+    rs = np.random.RandomState(rnd.randrange(10 ** 6))
+    t = (C.xx - 64) / 62
+    ondas = 0.9 * np.sin(C.xx / 5.3 + rnd.uniform(0, 6)) + 0.6 * np.sin(C.xx / 2.4 + rnd.uniform(0, 6))
+    yb = 98.0 - 6.0 * np.abs(t) ** 2 + ondas                                             # el borde de abajo del montón
+    # las dos puntas, redondas: el montón acaba en una panza, no en cuña
+    puntas = C.poly(curva([(19, 0), (19.4, 76), (15.6, 81.4), (12.4, 87), (11.6, 93), (14.4, 97.6), (21, 99.6), (110, 99.6), (120.6, 97.4),
+                           (124.4, 92.4), (123.2, 86), (119, 78), (116, 0)], 5))
+    fuera = (C.yy > yb) | (~puntas & (C.yy > 72))
+    C.rgb[fuera] = 0; C.dueno[fuera] = -1
+    sil = C.dueno >= 0
+    debajo = sil & (C.yy > yb - 4.2) & (C.yy > 74)                                       # la panza del montón, en sombra
+    mezcla(C, debajo, TIERRA_T[7], np.clip((C.yy - (yb - 4.2)) / 4.2, 0, 1) * 0.55)
+    # terrones sueltos que han rodado hasta el pie del montón, y alguno ya fuera
+    lista = []
+    for x in (20, 34, 52, 79, 101, 114):
+        x += rnd.uniform(-3, 3); y = 98.0 - 6.0 * abs((x - 64) / 62) ** 2 - rnd.uniform(0.6, 1.8)
+        lista.append((x, y, rnd.uniform(2.4, 3.6), rnd.uniform(1.7, 2.4)))
+    terrones(C, lista, TIERRA_T, rnd)
+    # luz en la frente y en el hocico (la cabeza de latón, no las gafas): las gafas se recortan sobre algo claro
+    cab = C.poly(curva([(26, 52), (28, 40), (36, 32), (48, 30), (58, 36), (62, 48), (58, 60), (46, 66), (32, 64)], 8))
+    i_cab = next(i for i, (m, _) in enumerate(C.piezas) if m.shape == cab.shape and (m == cab).all())
+    lat = C.dueno == i_cab
+    luz = np.clip(1 - ((C.xx - 42) / 13) ** 2 - ((C.yy - 33.4) / 4.2) ** 2, 0, 1) + np.clip(1 - ((C.xx - 38) / 10) ** 2 - ((C.yy - 56.6) / 4.4) ** 2, 0, 1)
+    mezcla(C, lat & (luz > 0), LATON[1], np.clip(luz, 0, 1) * 0.55)
+
+
 # ---------------------------------------------------------------- 45 V_VIGIA_PIEDRA piedra vigía (128x104), base C26
 def vigia_piedra():
     """En el sitio del Ascua vigía (C26: el mismo peñasco nevado azulado por la distancia, el poste con su banderín y
@@ -218,11 +285,15 @@ def vigia_piedra():
     líquenes, un gorrito de nieve y la base hundida en la nieve. El Abuelo de la loma: párpados pesados de sueño,
     cejas de musgo que le caen sobre los ojos, nariz de bola de piedra y un bigote de musgo; mira al frente sin
     moverse. Lejos y sin atacar → Disparo."""
-    from villanos_tramo4 import vigia_penasco, vigia_bruma, lejania
+    from villanos_tramo4 import vigia_penasco, lejania
     from villanos_tramo3 import roca_g, contacto, NIEVE, PIEDRA_G
     from villanos_hd import MUSGO
     C = Comp(128, 104); rnd = random.Random(45); rs = np.random.RandomState(45)
-    pen = vigia_penasco(C, rnd)
+    # el peñasco de C26 con la ladera derecha de canto irregular (un rellano donde se clava el poste, un escalón y
+    # una panza), y el poste que baja hasta meterse en la roca
+    pen = vigia_penasco(C, rnd, contorno=[(28, 94), (32, 78), (40, 66), (52, 59), (66, 57), (80, 60), (88, 63.6), (93.4, 68.4),
+                                           (97.4, 69.8), (100.4, 72.4), (101.0, 76.6), (104.4, 79.0), (104.2, 82.4), (107.0, 84.0), (107.8, 87.4), (110.8, 89.6), (108, 95)],
+                        pie_poste=74)
     roc = roca_g(C, [(44, 60), (42, 48), (46, 37), (55, 29), (66, 27), (77, 30), (85, 39), (87, 50), (85, 60), (66, 62.6)], rnd, 6, 1.0,
                  mordiscos=[(85, 36, 2.0)], grietas=2, ramp=PIEDRA_G, R=9)
     lejania(C, roc, 0.22)                                                              # está lejos: también se azula
@@ -262,7 +333,35 @@ def vigia_piedra():
     C.pieza(big, C.color(np.clip(0.9 - (C.yy - 53) / 7 + (64 - C.xx) / 60, 0, 1), LIQ, dither=0.2), perfil=LIQ[6])
     for x in (58.6, 61.6, 64.4, 67.4, 70.4):
         C.trazo([(x, 55.4), (x + (x - 65) * 0.3, 58.6)], LIQ[4], solo=big)
-    vigia_bruma(C)
+    # el pie del poste, clavado en la nieve del rellano: un montoncito de nieve que lo abraza, con la sombra del
+    # poste (la luz viene de la izquierda) y un filo oscuro donde la madera entra en la nieve
+    pie, Ip = union_I(C, [(97.0, 70.6, 3.4, 2.8), (94.0, 72.4, 3.2, 1.8), (100.6, 72.6, 3.0, 2.0)], spec=0.2)
+    pie &= pen | (C.yy < 73.4)
+    C.pieza(pie, C.color(np.clip(Ip * 0.55 + 0.45, 0, 1), NIEVE, dither=0.25), perfil=NIEVE[5])
+    C.px([(95.6, 68.6), (96.6, 68.4), (97.6, 68.6)], NIEVE[6])                       # donde la madera entra en la nieve
+    for x, y in ((98.6, 69.4), (99.6, 70.2), (100.6, 71.0), (99.6, 71.2), (101.4, 71.8)):
+        C.px([(x, y)], NIEVE[4])                                                     # la sombra del poste
+    contacto(C, pie, pen & ~pie, 1, 0.78)
+    # el ventisquero de la base: nieve aplastada por el viento, baja y alargada, con el lomo ondulado, la cornisa que
+    # vuela un poco por la izquierda (de donde sopla) y las sombras azuladas debajo del lomo y en los surcos
+    top = lambda x: 90.2 + 2.0 * math.sin(x / 9.0 + 0.4) + 0.9 * math.sin(x / 3.7 + 1.3) + max(0.0, abs(x - 64) - 50) ** 1.5 * 0.26
+    xs_ = np.arange(5, 122.01, 3.0)
+    arriba = [(x, top(x)) for x in xs_]
+    abajo = [(123.8, 97.6), (123.0, 100.4), (118, 101.8), (64, 102.2), (10, 101.8), (4.4, 100.6), (3.4, 97.6)]
+    ven = C.poly(arriba + abajo)
+    T = np.array([top(x) for x in C.xx[0]])[None, :]
+    prof = C.yy - T                                                                    # cuánto por debajo del lomo
+    surco = np.sin(C.xx / 6.2 - prof * 0.9) * np.clip(prof / 3, 0, 1)                   # ondas que deja el viento
+    Iv = 0.98 - np.clip(prof, 0, 10) / 10 * 0.58 + (64 - C.xx) / 300 - 0.08 * np.clip(surco, 0, 1)
+    Iv -= (0.26 + 0.14 * np.sin(C.xx / 7.0)) * ((prof > 1.4) & (prof < 3.6))           # sombra azul bajo la cornisa
+    C.pieza(ven, C.color(np.clip(Iv, 0, 1), NIEVE, dither=0.3), perfil=NIEVE[5])
+    C.rgb[ven & (prof < 1.0)] = rgb(NIEVE[0])                                         # el filo del lomo, a la luz
+    C.rgb[ven & (prof >= 3.4) & (prof < 4.2) & (np.sin(C.xx / 2.3) > 0.1)] = rgb(NIEVE[2])   # el labio de la cornisa
+    for x0 in (22, 47, 76, 101):                                                       # surcos del viento, largos y planos
+        C.trazo(curva([(x0, top(x0) + 6.0), (x0 + 6, top(x0) + 6.6), (x0 + 13, top(x0) + 6.2)], 3, cerrada=False), NIEVE[4], solo=ven & (prof > 4.5))
+    for x, y in ((14, 95), (39, 97), (58, 95.4), (88, 96.6), (112, 95)):
+        C.px([(x, y)], "#ffffff")
+    contacto(C, ven, pen, 2, 0.7)
     return C
 
 
@@ -278,22 +377,33 @@ def esc_hielo():
     rectas y la boquita de juguete con media sonrisa. Caparazón → Golpe; a ras de suelo → Bajo."""
     import villanos_hd
     from villanos_tramo3 import NIEVE
-    HOJA_F = enfria(villanos_hd.HOJA, "#163a78", "#eaf8ff", fo=0.4, fc=0.25)
+    # la chapa sigue siendo la de T12 (blanca en el brillo, con su degradado): solo las sombras y la luz rebotada se
+    # van al azul frío
+    HOJA_F = enfria(villanos_hd.HOJA, "#163a78", "#ffffff", fo=0.3, fc=0.0)
     rnd = random.Random(49); rs = np.random.RandomState(49)
 
     def encima(C, cap, pro):
-        # costra de escarcha moteada en la mitad de arriba del caparazón
-        costra = cap & (C.yy < 44 + 4 * np.sin(C.xx / 5)) & (ndimage.gaussian_filter(rs.rand(C.h, C.w), 1.4) > 0.49)
-        mezcla(C, costra, "#e4f6ff", 0.62)
-        C.rgb[costra & ~np.roll(costra, -1, 0) & cap] = rgb("#8cb4dc")                  # el canto de la costra, con su sombra
-        # plumitas de escarcha que salen del canto de arriba y de la costura
-        borde = cap & ~ndimage.binary_erosion(cap, iterations=2) & (C.yy < 46)
-        ys, xs = np.where(borde | (cap & (np.abs(C.xx - 64.5) < 1) & (C.yy < 60)))
-        for k in rs.choice(len(xs), min(len(xs), 70), replace=False):
-            a = rnd.uniform(-math.pi * 0.95, -math.pi * 0.05); L = rnd.uniform(1.2, 2.8)
+        # la escarcha solo arriba y en los bordes: placas blancas que se pegan al canto de chapa, más anchas en lo
+        # alto (donde se posa) y estrechas por los lados; por dentro, la chapa brillante queda a la vista
+        dt = ndimage.distance_transform_edt(cap)
+        ruido = ndimage.gaussian_filter(rs.rand(C.h, C.w), 1.6); ruido = (ruido - ruido.mean()) / (ruido.std() + 1e-9)
+        ancho = np.where(C.yy < 30, 4.4, np.where(C.yy < 44, 2.6, 1.4)) + ruido * 1.3
+        placas = cap & (dt < ancho) & (C.yy < 54) & ~(np.abs(C.xx - 64.5) < 1.2)
+        placas = ndimage.binary_opening(placas) & placas
+        Ip = np.clip(0.95 - (C.yy - 16) / 60 - np.clip(dt - 1, 0, 6) * 0.04 + (64 - C.xx) / 260, 0, 1)
+        pinta(C, placas, C.color(Ip, NIEVE, dither=0.3))
+        abajo = placas & ~np.roll(placas, -1, 0) & cap                                  # el canto de la placa, con su sombra
+        C.rgb[abajo] = rgb(NIEVE[4])
+        C.oscurece(np.roll(abajo, 1, 0) & cap & ~placas, 0.8)
+        junta = placas & (np.abs(ndimage.sobel(ruido, 1)) > 0.55) & (dt > 1.5) & (rs.rand(C.h, C.w) < 0.5)
+        C.rgb[junta] = rgb(NIEVE[3])                                                     # juntas entre placas
+        # plumitas de escarcha que salen del borde de las placas hacia la chapa
+        ys, xs = np.where(abajo & (C.yy < 46))
+        for k in rs.choice(len(xs), min(len(xs), 26), replace=False):
+            a = rnd.uniform(math.pi * 0.25, math.pi * 0.75); L = rnd.uniform(1.2, 2.6)
             C.trazo([(xs[k], ys[k]), (xs[k] + math.cos(a) * L, ys[k] + math.sin(a) * L)], "#f4fbff", solo=cap)
-        # flores de escarcha: dos estrellitas de hielo sobre los élitros
-        for x, y in ((42, 38), (86, 44)):
+        # copos: dos estrellitas de hielo pegadas a la escarcha del borde, no en medio de la chapa
+        for x, y in ((31, 49), (95, 35)):
             for a in range(6):
                 t = a * math.pi / 3
                 C.trazo([(x, y), (x + math.cos(t) * 3.2, y + math.sin(t) * 3.2)], "#ffffff", solo=cap)
@@ -665,58 +775,112 @@ def zigzag(C, a, b, rnd, quiebros=4, r=0.8, col=RAYO_E):
 
 
 def medusa_ch():
-    """La Medusa flotante (B_MEDUSA) tal cual (la misma campana de gelatina, los mismos brazos y tentáculos, la misma
-    cara), cargada de electricidad y lejos, allá arriba (se dibuja más pequeña): la gelatina vira del violeta al azul
-    eléctrico, dentro de la campana brilla un rayo que se ve a través, los tentáculos llevan el núcleo encendido y
-    cuentas de chispa, entre ellos saltan arcos en zigzag y de la campana salen chispas. Iris amarillo de chispa.
+    """La Medusa flotante (B_MEDUSA) tal cual (la misma campana de gelatina lila, los mismos brazos y tentáculos, la
+    misma cara), cargada de electricidad y lejos, allá arriba (se dibuja más pequeña). La gelatina sigue lila: solo
+    las sombras se enfrían y los brillos se vuelven más blancos. Lo eléctrico va encima y es lo que la distingue de
+    la 17: un resplandor amarillo dentro de la campana, alrededor de los rayos que se ven a través; las puntas de
+    los tentáculos encendidas; chispas gruesas que corren por los propios tentáculos siguiendo su curva y saltan
+    de las puntas, y arcos que salen del canto de la campana. Iris amarillo de chispa.
     Lo eléctrico → Tierra; allá arriba → Alto; lejos y sin atacar → Disparo."""
     import villanos_tramo2 as t2
-    from matplotlib.colors import rgb_to_hsv, hsv_to_rgb
     with a_escala(0.8, t2):
         C = t2.medusa()
-    rnd = random.Random(55)
+    rnd = random.Random(55); rs = np.random.RandomState(55)
     sil = C.dueno >= 0
     cara = (C.elipse(38.4, 25.6, 7.8, 8.0) | C.elipse(65.6, 25.6, 7.8, 8.0) | C.elipse(52, 37.4, 8.6, 4.4) |
             C.elipse(37.0, 35.0, 4.8, 2.6) | C.elipse(67.0, 35.0, 4.8, 2.6))
-    # la gelatina vira al azul eléctrico (el mismo material, otro matiz); la cara conserva sus colores
-    hsv = rgb_to_hsv(C.rgb / 255.0)
-    vio = sil & ~cara & (hsv[..., 1] > 0.08)
-    hsv[..., 0] = np.where(vio, (hsv[..., 0] - 0.17) % 1.0, hsv[..., 0])
-    hsv[..., 1] = np.where(vio, np.clip(hsv[..., 1] * 1.1, 0, 1), hsv[..., 1])
-    C.rgb[vio] = (hsv_to_rgb(hsv)[vio] * 255).astype(np.uint8)
+    # el lila de B_MEDUSA se queda; las sombras se enfrían hacia el índigo y los brillos se vuelven blanco frío
+    L = C.rgb.astype(float).mean(axis=2) / 255
+    gel = sil & ~cara
+    mezcla(C, gel, "#28307a", np.clip((0.55 - L) / 0.4, 0, 1) * 0.42)
+    mezcla(C, gel, "#f4f8ff", np.clip((L - 0.72) / 0.2, 0, 1) * 0.35)
     # el iris, amarillo de chispa
     ojos = C.elipse(38.4, 25.6, 7.4, 7.6) | C.elipse(65.6, 25.6, 7.4, 7.6)
     for a, b in zip(t2.OJO_MED, ["#ffffff", "#fffbd0", "#fff27a", "#ffd23e", "#e8a020", "#8a5410"]):
         sel = ojos & np.all(np.abs(C.rgb.astype(int) - np.array(rgb(a))) < 12, axis=2)
         C.rgb[sel] = rgb(b)
     camp = C.poly(curva([(9, 47), (8, 34), (14, 19), (27, 8), (42, 3), (52, 2.4), (62, 3), (77, 8), (90, 19), (96, 34), (95, 47), (80, 50), (52, 51.6), (24, 50)], 10))
-    # dentro de la campana, un rayo que se ve a través de la gelatina (por detrás de la cara)
+    # dentro de la campana, rayos que se ven a través de la gelatina, con su resplandor amarillo alrededor
     dentro = np.zeros((C.h, C.w), bool)
-    for pts in ([(16, 44), (22, 38), (19, 32), (25, 25), (22, 18)], [(88, 44), (82, 38), (86, 31), (79, 24), (82, 17)], [(42, 8), (48, 12), (53, 7), (59, 11), (64, 7)]):
+    for pts in ([(16, 44), (22, 38), (19, 32), (25, 25), (22, 18)], [(88, 44), (82, 38), (86, 31), (79, 24), (82, 17)], [(42, 8), (48, 12), (53, 7), (59, 11), (64, 7)],
+                [(30, 47), (36, 43), (42, 46.4), (48, 43), (54, 46.6), (60, 43), (66, 46.4), (72, 43), (76, 47)]):
         for p, q in zip(pts, pts[1:]): dentro |= C.capsula(p, q, 0.9)
     dentro &= camp & ~cara
-    d = ndimage.distance_transform_edt(~dentro)
-    mezcla(C, camp & ~cara & (d < 5) & ~dentro, "#fff08a", np.clip(1 - d / 5, 0, 1) * 0.5)
+    d = ndimage.distance_transform_edt(~dentro) / C.s
+    halo = camp & ~cara & ~dentro & (d < 6.5)
+    mezcla(C, halo, "#fff2a0", np.clip(1 - d / 6.5, 0, 1) ** 1.2 * 0.66)
     C.rgb[dentro] = rgb("#fffbe0")
     C.rgb[dentro & ndimage.binary_erosion(dentro | ~camp)] = rgb("#ffffff")
-    # los tentáculos, cargados: el lado de la luz se enciende casi blanco y llevan cuentas de chispa
-    tent = sil & (C.yy > 54) & ~camp
+    # la boca de la campana, por dentro, encendida: de ahí sale la carga hacia los tentáculos
+    boca = camp & ~cara & (C.yy > 40)
+    mezcla(C, boca, "#fff08a", np.clip(1 - np.abs(C.yy - 47) / 7, 0, 1) * np.clip(1 - np.abs(C.xx - 52) / 44, 0, 1) * 0.22)
+    # los tentáculos: sus espinas son las mismas curvas de B_MEDUSA (en sus unidades)
+    ry0, cx = 48, 52
+    espinas = []
+    for k, x0 in enumerate([18, 28, 38, 66, 76, 86]):
+        sw = 1 if k % 2 else -1
+        espinas.append(curva([(x0, ry0), (x0 + sw * 3, 64), (x0 - sw * 3, 80), (x0 + sw * 3.6, 96), (x0 - sw * 1.4 + (x0 - cx) * 0.06, 114)], 14, cerrada=False))
+    for k, (x0, dx) in enumerate([(34, -6), (44, -2), (60, 3), (70, 7)]):
+        sw = -1 if k % 2 else 1
+        espinas.append(curva([(x0, ry0 - 1), (x0 + dx * 0.4 + sw * 3, 62), (x0 + dx * 0.8 - sw * 3.4, 76), (x0 + dx + sw * 2, 88)], 14, cerrada=False))
+    tent = sil & ~camp & (C.yy > 50)
+    # el lado de la luz de cada tentáculo, algo encendido
     L = C.rgb.astype(float).mean(axis=2) / 255
-    mezcla(C, tent, "#e8fcff", np.clip((L - 0.45) / 0.3, 0, 1) * 0.6)
-    ys, xs = np.where(tent & ndimage.binary_erosion(tent))
-    rs = np.random.RandomState(55)
-    for k in rs.choice(len(xs), min(len(xs), 22), replace=False):
-        C.px([(xs[k] / C.s, ys[k] / C.s)], RAYO_E[1 + k % 2])
-    # arcos que saltan entre los tentáculos y chispas que salen de la campana
-    for a, b in (((18, 66), (30, 74)), ((74, 64), (87, 70)), ((36, 90), (49, 96)), ((62, 86), (76, 92)), ((26, 104), (40, 110)), ((70, 104), (84, 110))):
-        zigzag(C, a, b, rnd, r=1.0)
+    mezcla(C, tent, "#fbf4ff", np.clip((L - 0.5) / 0.3, 0, 1) * 0.3)
+    # las puntas encendidas: el último tramo de cada tentáculo vira al amarillo y acaba en un punto blanco
+    puntas = []
+    for P in espinas:
+        P = np.array(P); seg = np.hypot(*np.diff(P, axis=0).T); Ls = np.r_[0, np.cumsum(seg)]
+        tx, ty = P[-1]
+        dd = np.hypot(C.xx - tx, C.yy - ty)
+        m = tent & (dd < 7)
+        mezcla(C, m, "#ffe05a", np.clip(1 - dd / 7, 0, 1) ** 0.8 * 0.9)
+        C.px([(tx, ty - 0.6)], "#ffffff"); C.px([(tx, ty - 2.0)], "#fffbe0")
+        puntas.append((tx, ty, P[-1] - P[-4]))
+    # chispas que corren por los tentáculos: siguen su eje con quiebros cortos, gruesas (orla amarilla y núcleo
+    # blanco), en tramos; nunca cruzan de uno a otro
+    def chispa(P, t0, t1, r=1.0):
+        P = np.array(P); seg = np.hypot(*np.diff(P, axis=0).T); Ls = np.r_[0, np.cumsum(seg)]
+        ts = np.linspace(t0, t1, max(3, int((t1 - t0) * Ls[-1] / 2.6)))
+        pts = []
+        for j, t in enumerate(ts):
+            s_ = t * Ls[-1]; x = np.interp(s_, Ls, P[:, 0]); y = np.interp(s_, Ls, P[:, 1])
+            i = min(len(P) - 2, np.searchsorted(Ls, s_)); tx_, ty_ = P[i + 1] - P[i]; tl = math.hypot(tx_, ty_) + 1e-9
+            j_ = 0 if j in (0, len(ts) - 1) else (1 if j % 2 else -1) * rnd.uniform(0.5, 1.1)
+            pts.append((x - ty_ / tl * j_, y + tx_ / tl * j_))
+        m = np.zeros((C.h, C.w), bool)
+        for p, q in zip(pts, pts[1:]): m |= C.capsula(p, q, r)
+        m &= tent | ndimage.binary_dilation(tent, iterations=1)
+        C.pieza(m, plano_color(C, RAYO_E[3]), perfil=None)
+        C.trazo(pts, RAYO_E[0], solo=m)
+    for k, P in enumerate(espinas):
+        if k < 6:
+            chispa(P, 0.42 + 0.08 * (k % 3), 0.7 + 0.06 * (k % 2), r=0.75)
+        else:
+            chispa(P, 0.28 + 0.1 * (k % 2), 0.72, r=1.15)
+    # arcos que saltan del canto de la campana, hacia fuera
     for a, b in (((8, 32), (1, 22)), ((96, 32), (103, 22)), ((14, 14), (5, 5)), ((90, 14), (99, 5)), ((50, 3), (46, 0.5))):
-        zigzag(C, a, (max(0.5, b[0]), max(0.5, b[1])), rnd, quiebros=3, r=0.9)
-    for x, y in ((4, 52), (100, 54), (2, 6), (102, 4), (52, 116), (6, 88), (98, 92)):
+        zigzag(C, a, (max(0.5, b[0]), max(0.5, b[1])), rnd, quiebros=3, r=1.25)
+    for x, y in ((4, 52), (100, 54), (2, 6), (102, 4), (6, 88), (98, 92)):
         destello(C, x, y, 2, "#ffffff", "#fff08a")
-    # está lejos: un velo de aire azulado muy leve
-    mezcla(C, C.dueno >= 0, "#b4c4e8", 0.12)
-    return C
+    # está lejos: un velo de aire muy leve
+    mezcla(C, C.dueno >= 0, "#c4c4e8", 0.08)
+
+    # sin tinta: el resplandor de las puntas (unos píxeles de luz alrededor) y la chispa que salta de cada punta
+    # siguiendo la dirección del tentáculo
+    def brillo(img):
+        libre = img[..., 3] == 0
+        for tx, ty, (dx, dy) in puntas:
+            dd = np.hypot(C.xx - tx, C.yy - ty)
+            on = libre & (dd < 4.2) & (rs.rand(C.h, C.w) < np.clip(1 - dd / 4.2, 0, 1) * 0.7)
+            img[on, :3] = rgb("#ffe86a"); img[on, 3] = 255
+            n_ = math.hypot(dx, dy) + 1e-9; ux, uy = dx / n_, dy / n_
+            for j in range(1, 4):
+                x = tx + ux * (j * 1.6) + (0.9 if j % 2 else -0.9) * -uy; y = ty + uy * (j * 1.6) + (0.9 if j % 2 else -0.9) * ux
+                px_, py_ = int(x * C.s), int(y * C.s)
+                if 0 <= px_ < C.w and 0 <= py_ < C.h and img[py_, px_, 3] == 0:
+                    img[py_, px_] = (*rgb(RAYO_E[0] if j == 1 else RAYO_E[2]), 255)
+    return sin_tinta(C, brillo)
 
 
 GUIONES6["V_MEDUSA_CH"] = medusa_ch
@@ -724,20 +888,19 @@ GUIONES6["V_MEDUSA_CH"] = medusa_ch
 
 # ---------------------------------------------------------------- 54 V_BANDIDO_ARENA bandido de arena (120x132), base T11
 ARENA = tonos(["#fff4d4", "#f4dca8", "#e2c080", "#c8a060", "#a47c44", "#7a5a30", "#4e381c"], 10)
-PONCHO = tonos(["#d8b080", "#b48a58", "#8e6a40", "#6a4c2c", "#48321c", "#2a1c10"], 9)
-SOMBRERO = tonos(["#c09a6a", "#9a7448", "#76552e", "#543a1e", "#362412", "#1e1408"], 9)
 
 
 def bandido_arena():
-    """El Bandido de niebla (T11) con la misma figura (poncho con flecos y franjas, pañuelo rojo, sombrero de ala ancha
-    con pluma, la cara en la sombra del ala con sus ojos de pillo), pero de arena: bajo el poncho el cuerpo es arena
-    que se escurre en un chorro y se amontona en una duna con ondas; poncho y sombrero, de forastero, color tierra.
-    Con la mano de arena te tira un puñado de polvo: el chorro de granos sale hacia ti y se deshace en bocanadas.
-    Arena → Aguacero; cara a cara → Medio; te lanza cosas → Escudo."""
-    from villanos_hd import tela, ROJO, NIEBLA
+    """El Bandido de niebla (T11) con la misma figura y los mismos colores en el poncho y el sombrero (con las sombras
+    algo más cálidas, del sol del desierto), pero de arena: bajo el poncho el cuerpo es arena que se escurre y se
+    amontona en una duna con ondas, y la arena se le mete encima de todo: polvo en el ala del sombrero, arena en los
+    pliegues del poncho y granos que caen del fleco. Con la mano de arena te tira un puñado: una nube de polvo fino
+    que se abre en abanico desde la mano. Arena → Aguacero; cara a cara → Medio; te lanza cosas → Escudo."""
+    from villanos_hd import tela, ROJO, NIEBLA, CAPA_V
+    PONCHO = enfria(CAPA_V, "#4a2410", "#ffffff", fo=0.32, fc=0.0)                    # el de T11, con la sombra cálida
+    CARA = enfria(NIEBLA, "#5a3a1c", "#e8cc98", fo=0.3, fc=0.22)
     C = Comp(120, 132); rnd = random.Random(54); rs = np.random.RandomState(54)
-    # el cuerpo de arena: bajo el poncho no hay piernas, sino arena que se amontona y se escurre hasta el suelo, en
-    # montones blandos (como las bocanadas del de niebla, pero pesados: se asientan y se ensanchan abajo)
+    # el cuerpo de arena: bajo el poncho no hay piernas, sino arena que se amontona hasta el suelo en una duna
     abajo = [(60, 120, 27, 9), (38, 124, 13, 6), (82, 123.6, 13, 6.4), (60, 111, 18, 8), (48, 114, 10, 6), (73, 113, 10, 6.4)]
     mb, Ib = union_I(C, abajo, spec=0.1, mezcla=0.55)
     mb &= C.yy < 130.5
@@ -747,24 +910,44 @@ def bandido_arena():
     Ia = Ia * np.clip((C.yy - 91) / 12, 0.45, 1)                                     # a la sombra del poncho
     C.pieza(ma, C.color(np.clip(Ia, 0, 1), ARENA, dither=0.45), perfil=ARENA[8])
     cuerpo = mb | ma
-    for k, (x0, x1, y0) in enumerate(((30, 90, 124.0), (38, 82, 118.6), (46, 74, 113.0))):   # ondas de la arena
-        C.trazo(curva([(x0, y0 + 0.8), (x0 + (x1 - x0) * 0.33, y0 - 0.6), (x0 + (x1 - x0) * 0.66, y0 + 0.4), (x1, y0 - 0.4)], 4, cerrada=False), ARENA[5], solo=mb)
-        C.trazo(curva([(x0, y0 - 0.2), (x0 + (x1 - x0) * 0.33, y0 - 1.6), (x0 + (x1 - x0) * 0.66, y0 - 0.6), (x1, y0 - 1.4)], 4, cerrada=False), ARENA[1], solo=mb)
-    grano = cuerpo & (rs.rand(C.h, C.w) < 0.05)
+    # ondas de duna: líneas sinuosas que se curvan hacia abajo por los lados siguiendo el montón, cada una de su
+    # largo y cortada a trozos; la cresta a la luz y la sombra debajo
+    grano = cuerpo & (rs.rand(C.h, C.w) < 0.025)
     C.rgb[grano & (rs.rand(C.h, C.w) < 0.5)] = rgb(ARENA[0]); C.rgb[grano & (rs.rand(C.h, C.w) < 0.4)] = rgb(ARENA[6])
-    for x0 in (44, 58, 71):                                                             # chorritos que se escurren
-        C.trazo([(x0, 104), (x0 + 0.6, 110), (x0 + 0.2, 116)], ARENA[1], solo=cuerpo)
-        C.trazo([(x0 + 1, 105), (x0 + 1.6, 111)], ARENA[5], solo=cuerpo)
-    # el poncho de forastero, con pliegues, flecos y franjas tejidas
+    for k, (yc, x0, x1, hueco) in enumerate(((112.4, 44, 77, 59), (117.6, 31, 89, 69), (123.0, 23, 96, 47))):
+        xs_ = np.arange(x0, x1 + 0.1, 0.5)
+        ys_ = yc + 0.0055 * (xs_ - 60) ** 2 + 1.2 * np.sin(xs_ / 5.6 + k * 1.9)
+        zona = mb & (C.yy > 107) & ndimage.binary_erosion(mb)
+        for x, y in zip(xs_, ys_):
+            if abs(x - hueco) < 2.4: continue
+            for (u, v, col) in ((x - 0.5, y - 1, ARENA[1]), (x, y, ARENA[5])):
+                u, v = int(round(u)), int(round(v))
+                if 0 <= v < C.h and 0 <= u < C.w and zona[v, u]: C.px([(u, v)], col)
+    for x0 in (44, 58, 71):                                                             # chorritos que se escurren bajo el poncho
+        C.trazo([(x0, 103), (x0 + 0.6, 108)], ARENA[1], solo=ma)
+    # el poncho de T11, con pliegues, flecos y franjas tejidas
     pon = C.poly([(46, 48), (74, 48), (90, 62), (100, 92), (20, 92), (30, 62)])
     C.pieza(pon, tela(C, pon, PONCHO, 28, 12, amp=0.6, base=C.I_borde(pon)), perfil=PONCHO[8])
     for x in range(23, 98, 3):
         C.trazo([(x, 92), (x + 0.5, 96 + (x % 2) * 2)], PONCHO[2 + (x % 3)])
     for y0 in (66, 80):
         yb = y0 + 0.003 * (C.xx - 60) ** 2 + 1.3 * np.sin(2 * math.pi * (C.xx - 28) / 12)
-        C.tinte(pon & (np.abs(C.yy - yb) < 1.3), "#c84a34", 0.6)
-        C.tinte(pon & (np.abs(C.yy - yb - 2.4) < 0.6), "#f0dca8", 0.45)
-    C.oscurece(pon & C.elipse(78, 76, 8, 10) & (np.abs(np.sin((C.xx + C.yy) / 2.2)) < 0.25), 0.82)   # remiendo
+        C.tinte(pon & (np.abs(C.yy - yb) < 1.3), "#d86a50", 0.62)
+        C.tinte(pon & (np.abs(C.yy - yb - 2.4) < 0.6), "#e8c898", 0.4)
+    # arena metida en los pliegues: se acumula, blanda, en el fondo de cada pliegue (el lado en sombra) y más
+    # cuanto más abajo, sobre todo encima de las franjas y junto al borde; con algún grano de luz
+    ang = 2 * math.pi * (C.xx - 28) / 12
+    fondo = np.clip((np.sin(ang + 0.5) - 0.35) / 0.65, 0, 1)
+    repisa = np.zeros_like(C.xx)
+    for y0 in (80, 89.6):
+        yb = y0 + 0.003 * (C.xx - 60) ** 2 * (y0 < 85) + 1.3 * np.sin(2 * math.pi * (C.xx - 28) / 12) * (y0 < 85)
+        repisa = np.maximum(repisa, np.clip(1 - np.abs(C.yy - (yb - 2.6)) / 3.2, 0, 1))
+    manchas = ndimage.gaussian_filter(rs.rand(C.h, C.w), 1.8); manchas = np.clip((manchas - manchas.mean()) / manchas.std() * 0.5 + 0.6, 0, 1)
+    f = fondo * np.maximum(repisa, np.clip((C.yy - 70) / 26, 0, 1) * 0.35) * manchas
+    mezcla(C, pon & (f > 0.08), ARENA[3], np.clip(f * 1.1, 0, 0.78))
+    C.rgb[pon & (f > 0.45) & (rs.rand(C.h, C.w) < 0.18)] = rgb(ARENA[1])
+    borde = pon & (C.yy > 89) & (rs.rand(C.h, C.w) < 0.25)
+    mezcla(C, borde, ARENA[3], 0.5)
     # el brazo de arena que sale del poncho y la mano abierta que acaba de soltar el puñado
     brazo, Ib = miembro(C, [((31, 72), (23, 65), 5.4, 4.8), ((23, 65), (17, 57), 4.8, 4.2)], ARENA, f=0.95)
     C.pieza(brazo, Ib, perfil=ARENA[8])
@@ -776,17 +959,6 @@ def bandido_arena():
         C.pieza(C.capsula(p0, p1, 1.5, 1.1), C.color(C.I_cil(p0, p1, 1.5, spec=0.2), ARENA, dither=0.1), perfil=ARENA[8])
     pul = ((12.6, 54.6), (8.6, 52.8))
     C.pieza(C.capsula(*pul, 1.6, 1.2), C.color(C.I_cil(*pul, 1.6, spec=0.2), ARENA, dither=0.1), perfil=ARENA[8])
-    # el puñado de polvo que vuela hacia ti: un abanico de granos y bocanadas que se deshacen
-    for x, y, r in ((7, 40, 3.4), (3, 47, 2.6), (12, 34, 2.4), (2.6, 36, 1.8)):
-        m, I = union_I(C, [(x, y, r, r * 0.9), (x + r * 0.7, y + r * 0.3, r * 0.7, r * 0.6)], spec=0.1)
-        C.pieza(m, C.color(np.clip(I * 0.7 + 0.35, 0, 1), ARENA, dither=0.35), perfil=ARENA[7])
-    granos = [(x, y) for x, y in ((14, 42), (10, 46), (18, 38), (8, 30), (16, 30), (4, 54), (20, 44), (6, 58), (13, 26), (22, 36), (1, 42), (10, 52),
-                                  (30, 106), (90, 104), (26, 112), (94, 110), (34, 116), (88, 116))]
-
-    def polvo(img):
-        for k, (x, y) in enumerate(granos):
-            if img[y, x, 3] == 0:
-                img[y, x] = (*rgb(ARENA[1] if k % 2 else ARENA[3]), 255)
     # pañuelo rojo de bandido con estampado
     pan = C.poly([(40, 44), (80, 44), (60, 64)])
     C.pieza(pan, C.color(C.I_borde(pan, spec=0.1) * 0.7 + 0.25, ROJO), perfil=ROJO[8])
@@ -796,37 +968,75 @@ def bandido_arena():
     C.pieza(C.elipse(78, 46, 3, 2.4), C.color(C.I_esfera(77, 45, 3, 2.4), ROJO, dither=0), perfil=ROJO[8])
     for a, b in [((80, 47), (86, 56)), ((80, 47), (84, 58))]:
         C.pieza(C.capsula(a, b, 1.4, 1), C.color(C.I_cil(a, b, 1.4), ROJO, dither=0), perfil=ROJO[8])
-    # la cara de arena, en la sombra del ala; sólo brillan los ojos de pillo
+    # la cara, en la sombra del ala como en T11 (la misma sombra fría, apenas templada por la arena); brillan los
+    # ojos de pillo
     cara = C.poly(curva([(48, 30), (72, 30), (73, 38), (68, 46), (60, 48), (52, 46), (47, 38)], 6))
     Ic = C.I_esfera(58, 38, 14, 12) * np.clip((C.yy - 26) / 22, 0.25, 1)
-    C.pieza(cara, C.color(np.clip(Ic * 0.55, 0, 1), ARENA[2:]), perfil=ARENA[9])
+    C.pieza(cara, C.color(np.clip(Ic * 0.6, 0, 1), CARA[3:]), perfil=CARA[9])
     IRIS_A = ["#ffffff", "#fff8d0", "#ffe080", "#f0b030", "#b87418", "#6a3c0a"]
     for x0, s_, ceno, inc in ((53.2, 1, 0.4, 0.2), (66.8, -1, 0.22, -0.06)):
         C.tinte(C.elipse(x0, 39.6, 7.4, 5) & cara, "#c88a3a", 0.3)
         ojo_dibujo(C, x0, 40.2, 5.0, 3.6, IRIS_A, s_, ceno=ceno, inclina=inc, almendra=0.7, giro=0.12, iris_t=1.0,
                    blanco=("#fffaf0", "#f4e4c4", "#d0b890"), linea="#1a0e06", pupila="#3a1a04", mira=(-1.0, 0.2), solo=cara)
-    C.trazo(curva([(48.2, 36.0), (51.4, 36.0), (54.6, 37.0), (57.8, 38.6)], 4, cerrada=False), ARENA[1], solo=cara)
+    C.trazo(curva([(48.2, 36.0), (51.4, 36.0), (54.6, 37.0), (57.8, 38.6)], 4, cerrada=False), "#d4d0ea", solo=cara)
     for dy in (0, 1):
-        C.trazo(curva([(62.2, 36.4 + dy), (64.4, 34.8 + dy), (67.6, 34.4 + dy * 0.6), (71.0, 35.8)], 4, cerrada=False), ARENA[1] if dy == 0 else ARENA[5], solo=cara)
-    # sombrero de ala ancha de forastero: copa con cinta, ala con canto y la pluma
+        C.trazo(curva([(62.2, 36.4 + dy), (64.4, 34.8 + dy), (67.6, 34.4 + dy * 0.6), (71.0, 35.8)], 4, cerrada=False), "#d4d0ea" if dy == 0 else "#8a86ac", solo=cara)
+    # sombrero de ala ancha de T11: copa con cinta, ala con canto y la pluma
     ala = C.elipse(60, 28, 36, 6.4)
-    C.pieza(ala, C.color(C.I_esfera(56, 25, 38, 9, spec=0.2), SOMBRERO), perfil=SOMBRERO[8])
+    C.pieza(ala, C.color(C.I_esfera(56, 25, 38, 9, spec=0.2), PONCHO), perfil=PONCHO[8])
     C.oscurece(ala & (C.yy > 29), 0.8)
-    C.trazo(curva([(26, 27), (40, 23.4), (60, 22.4), (80, 23.4), (94, 27)], 5, cerrada=False), SOMBRERO[1], solo=ala)
     copa = C.poly([(44, 28), (46, 12), (54, 8), (66, 8), (74, 12), (76, 28)])
-    C.pieza(copa, C.color(C.I_borde(copa, spec=0.15) * 0.5 + C.I_esfera(58, 14, 18, 14) * 0.55, SOMBRERO), perfil=SOMBRERO[8])
-    C.trazo([(52, 10), (60, 13), (68, 10)], SOMBRERO[7], solo=copa)
+    C.pieza(copa, C.color(C.I_borde(copa, spec=0.15) * 0.5 + C.I_esfera(58, 14, 18, 14) * 0.55, PONCHO), perfil=PONCHO[8])
+    C.trazo([(52, 10), (60, 13), (68, 10)], PONCHO[7], solo=copa)
     cinta = copa & (C.yy > 21) & (C.yy < 27)
     C.pieza(cinta, C.color(C.I_borde(cinta) * 0.9, ROJO), perfil=ROJO[8])
+    # polvo posado en lo que mira arriba: el ala por encima, más espeso hacia el canto, y un poco en la hendidura
+    encima = ala & ~copa & (C.yy < 28.4)
+    pol = encima & (ndimage.gaussian_filter(rs.rand(C.h, C.w), 0.9) > 0.47 + 0.05 * np.abs(C.xx - 60) / 36 * -1)
+    mezcla(C, pol, ARENA[3], 0.55)
+    C.rgb[pol & (rs.rand(C.h, C.w) < 0.3)] = rgb(ARENA[1])
+    C.rgb[encima & ~np.roll(encima, 1, 0) & (rs.rand(C.h, C.w) < 0.6)] = rgb(ARENA[2])   # el canto de arriba, empolvado
+    C.px([(56, 11.6), (63, 11.8), (60, 12.6), (58, 12.4)], ARENA[3])
     pluma = C.poly(curva([(74, 25), (77, 18), (84, 10), (92, 4), (98, 2), (96, 6), (90, 14), (82, 21), (77, 26)], 6))
-    C.pieza(pluma, C.color(C.I_borde(pluma, spec=0.3) * 0.7 + 0.25, tonos(["#fffaf0", "#f0e0c0", "#d0b490", "#a08260", "#6a5234"], 7)), perfil="#4a3820")
+    C.pieza(pluma, C.color(C.I_borde(pluma, spec=0.3) * 0.7 + 0.25, tonos(["#ffffff", "#e0dcec", "#b0acc4", "#7a7690", "#4a4660"], 7)), perfil="#3a3650")
     C.trazo(curva([(75, 26), (80, 19), (88, 10), (97, 3)], 5, cerrada=False), "#ffffff")
     for k in range(9):
         t = k / 9; x = 76 + 20 * t; y = 24 - 20 * t
-        C.trazo([(x, y), (x + 2.6, y + 2.2)], "#a08260", solo=pluma)
-    # arena que se le escapa del ala y del poncho
-    for x, y in ((28, 30), (92, 31), (22, 94), (98, 95)):
-        C.px([(x, y)], ARENA[2])
+        C.trazo([(x, y), (x + 2.6, y + 2.2)], "#8a86a0", solo=pluma)
+
+    # sin tinta: el puñado de polvo fino que se abre en abanico desde la mano hacia el mago, y los granos que caen
+    # del fleco y del ala
+    B = ndimage.gaussian_filter(rs.rand(C.h, C.w), 0.6); B = (B - B.min()) / (B.max() - B.min())   # umbral irregular, no la rejilla
+    hx, hy = 11.4, 46.6
+    r = np.hypot(C.xx - hx, C.yy - hy); th = np.arctan2(C.yy - hy, C.xx - hx)
+    eje = -2.0 - 0.006 * r                                                            # el abanico se abre hacia arriba y a la izquierda
+    dif = np.angle(np.exp(1j * (th - eje)))
+    abre = np.minimum(0.4 + r * 0.045, 1.25)
+    nube = np.clip(1 - (dif / abre) ** 2, 0, 1) ** 0.5 * np.clip(r / 2.5, 0, 1) * np.clip(1 - r / 44, 0, 1) ** 1.8 * 1.25
+    luz = np.clip(0.62 - dif / abre * 0.35 - r / 90, 0, 1)                              # el lado de arriba a la izquierda, a la luz
+    cols = np.array([rgb(c) for c in ARENA[1:6]])
+    sueltos = (rs.rand(C.h, C.w) < 0.035) & (nube > 0.05)
+    caen = []
+    for x0 in (22, 25, 29, 92, 95, 98):                                                # del fleco, a los lados (sobre el vacío)
+        for k in range(rnd.randint(2, 4)):
+            caen.append((x0 + rnd.uniform(-0.6, 0.6), 99 + k * 2.6 + rnd.uniform(0, 1.2)))
+    for x0 in (36, 47, 59, 70, 83):                                                     # y sobre la arena del cuerpo
+        for k in range(2):
+            caen.append((x0 + rnd.uniform(-0.8, 0.8), 98.5 + k * 2.4))
+    for x0, y0 in ((27, 31), (93, 31.6), (25, 33.6)):                                   # del ala
+        caen.append((x0, y0)); caen.append((x0 + 0.3, y0 + 2.8))
+
+    def polvo(img):
+        libre = img[..., 3] == 0
+        on = libre & (B < nube * 0.95)
+        idx = np.clip(((1 - luz) * (len(cols) - 1) + (B - 0.5) * 0.8).round().astype(int), 0, len(cols) - 1)
+        img[on, :3] = cols[idx][on]; img[on, 3] = 255
+        g = libre & sueltos & ~on
+        img[g, :3] = rgb(ARENA[2]); img[g, 3] = 255
+        for k, (x, y) in enumerate(caen):
+            x, y = int(round(x)), int(round(y))
+            if 0 <= x < C.w and 0 <= y < C.h:
+                img[y, x] = (*rgb(ARENA[1] if k % 2 else ARENA[3]), 255)
     return sin_tinta(C, polvo)
 
 
@@ -908,15 +1118,29 @@ def _ojos(C, E, esc, cab, iris, **k):
 IRIS_H = ["#ffffff", "#e8fcff", "#a0ecff", "#4cc4f0", "#2484c8", "#10447a"]
 
 
-def _boca(C, E, esc, cab, ancho=1.0, abierta=0.0, sonrisa=0.0):
-    pts = [E(-4.8 * ancho, 9.4 - sonrisa), E(0, 10.2 + sonrisa * 0.5), E(4.8 * ancho, 9.4 - sonrisa)]
-    if abierta:
-        bo = C.poly(curva(pts + [E(3 * ancho, 10.2 + abierta), E(0, 10.8 + abierta * 1.3), E(-3 * ancho, 10.2 + abierta)], 4)) & cab
-        pinta(C, bo, plano_color(C, "#2a0c3a"))
-        for u in (-2.2 * ancho, 2.2 * ancho):                                            # colmillos de cristal
-            di = C.poly([E(u - 0.9, 9.8), E(u + 0.9, 9.8), E(u, 12.0)])
-            pinta(C, di, plano_color(C, "#ffffff"))
+def _boca(C, E, esc, cab, ancho=1.0, abierta=0.0, sonrisa=0.0, colmillos=(-2.4, 2.4), sesgo=0.0):
+    """Boca de dragón de dibujo, grande: el labio de arriba en tinta, el hueco oscuro con la lengua al fondo y
+    colmillos de cristal que cuelgan del labio. sesgo > 0 abre más el lado derecho de la cara (media sonrisa)."""
+    arriba = lambda u: 7.8 - sonrisa * (abs(u) / 5.0) ** 1.6 + 0.8 * (1 - (u / (5.2 * ancho)) ** 2) - sesgo * u / 5.0
+    us = np.linspace(-5.2 * ancho, 5.2 * ancho, 7)
+    pts = [E(u, arriba(u)) for u in us]
+    abre = lambda u: abierta * (1 - (u / (5.4 * ancho)) ** 2) * (1 + sesgo * u / 5.0)
+    bajo = [E(u, arriba(u) + max(0.3, abre(u))) for u in us[::-1][1:-1]]
+    bo = C.poly(curva(pts + bajo, 4)) & cab
+    pinta(C, bo, plano_color(C, "#2a0c3a"))
+    leng = C.elipse(*E(0.8 + sesgo, arriba(0) + abierta * 0.95), 2.8 * ancho * esc, max(0.8, abierta * 0.45) * esc) & bo
+    pinta(C, leng, C.color(np.clip(C.I_esfera(*E(0, arriba(0) + abierta * 0.7), 3 * esc, 1.6 * esc, spec=0.3), 0, 1), tonos(["#f8a8e8", "#d064c0", "#902c84", "#561650"], 5), dither=0))
+    for u in colmillos:                                                               # colmillos de cristal
+        v = arriba(u)
+        di = C.poly([E(u - 1.3, v - 0.3), E(u + 1.3, v - 0.3), E(u + 0.2, v + min(3.4, abre(u) * 0.75 + 0.8))])
+        pinta(C, di, plano_color(C, "#ffffff"))
+        C.rgb[di & _borde_hacia(di, 1, 0)] = rgb(CRIS[3])                            # su lado en sombra
+    C.rgb[bo & ~ndimage.binary_erosion(bo) & ~np.roll(bo, 1, 0)] = rgb("#1e0a30")
     C.trazo(curva(pts, 3, cerrada=False), "#1e0a30", solo=cab)
+    C.rgb[np.roll(bo, 1, 0) & ~bo & cab] = rgb(CRIS[2])                               # el labio de abajo, con luz
+    C.rgb[np.roll(bo, 2, 0) & ~np.roll(bo, 1, 0) & ~bo & cab] = rgb(CRIS[4])
+    for d in (-1, 1):                                                                 # comisuras
+        C.px([E(d * (5.6 * ancho + 0.4), arriba(d * 5.2 * ancho) - 0.6 * (sonrisa > 0) + 0.6 * (sonrisa < 0))], "#1e0a30")
 
 
 def hidra():
@@ -925,34 +1149,38 @@ def hidra():
     carácter, porque nunca se ponen de acuerdo: la de la izquierda, asustada (votó rendirse), la gruñona, la creída
     y la bocazas. En medio, un cuello cortado del que ya le brotan dos cabecitas nuevas: cortarle una cabeza no
     sirve, salen dos (hay que darles a todas: Explosión). Cristal → Vapor; desde muy arriba → Alto."""
-    from villanos_tramo3 import prisma
+    from villanos_tramo3 import prisma, contacto
     C = Comp(144, 168); rnd = random.Random(53)
     r_cu = lambda r0, r1: (lambda t: r0 + (r1 - r0) * t)
+    # los cuellos que llevan cabeza se ensanchan arriba, como el arranque de la nuca, y entran en el cráneo por
+    # detrás de la mandíbula (el último punto va dentro de la cabeza, que se pinta encima)
+    r_nuca = lambda r0, r1, ens: (lambda t: r0 + (r1 - r0) * t + ens * np.clip((t - 0.62) / 0.38, 0, 1) ** 1.6)
     # los cuellos de atrás (los de fuera) y sus cabezas
-    _cuello(C, curva([(40, 128), (30, 104), (22, 80), (20, 62), (24, 50)], 8, cerrada=False), r_cu(8.0, 4.6), f=0.9)
-    _cuello(C, curva([(104, 128), (114, 104), (122, 82), (124, 64), (120, 52)], 8, cerrada=False), r_cu(8.0, 4.6), f=0.85)
+    cu_a = _cuello(C, curva([(40, 128), (30, 104), (22, 80), (20, 62), (23, 48), (25.6, 40)], 8, cerrada=False), r_nuca(8.0, 4.6, 5.8), f=0.9)[0]
+    cu_b = _cuello(C, curva([(104, 128), (114, 104), (122, 82), (124, 64), (121, 50), (118.6, 42)], 8, cerrada=False), r_nuca(8.0, 4.6, 5.8), f=0.85)[0]
 
     def asustada(C, E, esc, cab):
         _ojos(C, E, esc, cab, IRIS_H, ceno=0.02, inclina=-0.35, iris_t=0.6, pupila_t=0.9, mira=(0.6, 0.4))
         for d in (-1, 1):
             C.trazo([E(d * 1.6, -8.0), E(d * 4.6, -9.0), E(d * 6.6, -8.4)], CRIS[9], solo=cab)   # cejas subidas por dentro
-        C.trazo(curva([E(-2.6, 10.4), E(-1.2, 9.8), E(0, 10.4), E(1.2, 9.8), E(2.6, 10.4)], 3, cerrada=False), "#1e0a30", solo=cab)  # boca temblona
+        _boca(C, E, esc, cab, ancho=0.82, abierta=3.4, sonrisa=-1.4, colmillos=(-1.8, 1.8))     # boca de susto, con los dientes fuera
         C.px([E(7.4, -6.4)], "#e8fcff"); C.px([E(7.6, -5.4)], "#a0ecff")                # gota de sudor
 
     def grunona(C, E, esc, cab):
         _ojos(C, E, esc, cab, ["#fff8e0", "#ffe0a0", "#ffb050", "#e07020", "#a03a10", "#501a06"], ceno=0.42, inclina=0.5, almendra=0.6, rasgado=True, iris_t=0.95, mira=(0.0, 0.6))
-        _boca(C, E, esc, cab, ancho=1.0, abierta=1.6, sonrisa=-1.0)
+        _boca(C, E, esc, cab, ancho=1.05, abierta=4.0, sonrisa=-1.2, colmillos=(-3.0, -1.0, 1.0, 3.0))
 
     def creida(C, E, esc, cab):
         _ojos(C, E, esc, cab, ["#fff0ff", "#ffc8f4", "#f080d8", "#c040b0", "#801878", "#400838"], ceno=0.5, inclina=-0.1, almendra=0.35, mejilla=0.15, iris_t=0.9, mira=(-0.4, 0.8))
-        C.trazo(curva([E(-4.0, 10.0), E(0, 10.6), E(3.0, 9.6), E(4.8, 8.2)], 3, cerrada=False), "#1e0a30", solo=cab)   # media sonrisa
+        _boca(C, E, esc, cab, ancho=1.0, abierta=2.8, sonrisa=1.0, colmillos=(2.6,), sesgo=0.8)  # media sonrisa con un colmillo
 
     def bocazas(C, E, esc, cab):
         _ojos(C, E, esc, cab, ["#ffffe0", "#fff27a", "#ffd23a", "#f0a018", "#b06010", "#5a2a08"], ceno=0.12, inclina=0.15, mejilla=0.3, iris_t=0.95, mira=(-0.6, 0.6))
-        _boca(C, E, esc, cab, ancho=1.25, abierta=2.6, sonrisa=1.2)
+        _boca(C, E, esc, cab, ancho=1.2, abierta=4.4, sonrisa=1.4, colmillos=(-3.0, 3.0))
 
-    _cabeza(C, 26, 38, 0.18, 1.25, asustada, rnd, f=0.92)
-    _cabeza(C, 118, 40, -0.2, 1.25, bocazas, rnd, f=0.88)
+    ca_a = _cabeza(C, 26, 38, 0.18, 1.25, asustada, rnd, f=0.92)
+    ca_b = _cabeza(C, 118, 40, -0.2, 1.25, bocazas, rnd, f=0.88)
+    contacto(C, ca_a, cu_a, 3, 0.6); contacto(C, ca_b, cu_b, 3, 0.6)                 # la mandíbula hace sombra en el cuello
     # el cuello cortado del medio, del que brotan dos cabecitas nuevas
     _cuello(C, curva([(72, 128), (73, 112), (72, 98)], 6, cerrada=False), r_cu(8.6, 7.0), f=0.95)
     corte = C.elipse(72, 97.6, 7.0, 2.6)
@@ -964,10 +1192,11 @@ def hidra():
             _ojos(C, E, esc, cab, IRIS_H, ceno=0.0, inclina=0.0, iris_t=1.0, pupila_t=0.7, mira=(0.0, 0.4), brillos=True)
         _cabeza(C, bx, by, d * 0.25, 0.62, bebe, rnd)
     # los cuellos de delante y sus cabezas (las que más miran desde arriba)
-    _cuello(C, curva([(58, 128), (50, 100), (46, 70), (48, 44), (52, 32)], 8, cerrada=False), r_cu(9.0, 5.0))
-    _cuello(C, curva([(88, 128), (96, 100), (100, 72), (98, 46), (94, 30)], 8, cerrada=False), r_cu(9.0, 5.0), f=0.96)
-    _cabeza(C, 94, 20, -0.08, 1.38, creida, rnd, f=0.98)
-    _cabeza(C, 52, 22, 0.1, 1.38, grunona, rnd)
+    cu_c = _cuello(C, curva([(58, 128), (50, 100), (46, 70), (48, 44), (51, 30), (52, 24)], 8, cerrada=False), r_nuca(9.0, 5.0, 6.2))[0]
+    cu_d = _cuello(C, curva([(88, 128), (96, 100), (100, 72), (98, 46), (95, 28), (94, 22)], 8, cerrada=False), r_nuca(9.0, 5.0, 6.2), f=0.96)[0]
+    ca_d = _cabeza(C, 94, 20, -0.08, 1.38, creida, rnd, f=0.98)
+    ca_c = _cabeza(C, 52, 22, 0.1, 1.38, grunona, rnd)
+    contacto(C, ca_c, cu_c & ~ca_d, 3, 0.6); contacto(C, ca_d, cu_d & ~ca_c, 3, 0.6)
     # la mole de cristal: un montón de drusas que tapa el nacimiento de los cuellos
     mole = C.poly([(10, 165), (9, 156), (14, 148), (17, 140), (25, 134), (30, 127), (40, 124), (47, 119), (58, 118), (64, 115), (76, 116),
                    (86, 115), (96, 119), (106, 122), (113, 127), (120, 133), (126, 138), (130, 147), (135, 154), (134, 165), (110, 167),
