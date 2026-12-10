@@ -3,7 +3,8 @@
 #   boton.png / boton_pulsado.png: botón en 9-slice (64x36). Márgenes de las esquinas: izquierda 14, derecha 14,
 #     arriba 10, abajo 12 px (del PNG). Las columnas del centro (14..49) son iguales entre sí: se estira en horizontal
 #     sin que se note. Los dos tienen el mismo tamaño: al pulsarlo, la cara baja 3 px y desaparece el canto.
-#   ico_jugar, ico_tutorial, ico_grimorio, ico_libro: iconos de 32x32 (16x16 lógicos).
+#   ico_jugar, ico_tutorial, ico_grimorio, ico_libro, ico_bestiario: iconos de 32x32 (16x16 lógicos).
+#   pagina.png: hoja de papel en 9-slice (96x96; márgenes 24 por los cuatro lados) para las pantallas de libro.
 # Uso: herramientas/py src/arte/interfaz.py
 import rutas
 import numpy as np, math
@@ -141,7 +142,89 @@ def ico_libro():
     return C
 
 
-ICONOS = {"ico_jugar": ico_jugar, "ico_tutorial": ico_tutorial, "ico_grimorio": ico_grimorio, "ico_libro": ico_libro}
+def ico_bestiario():
+    """Bestiario: un libro gordo de tapas verdes de escamas, con tres arañazos de garra y un ojo de monstruo de
+    pupila rasgada en la portada (de pie y algo de lado, para que no se confunda con el grimorio ni el libro)."""
+    C = Comp(32, 32)
+    ESC = tonos(["#c8e47a", "#8ec04a", "#5a9234", "#3a6626", "#22401a"], 8)
+    hojas = C.poly([(23.6, 5.6), (27.4, 7.4), (27.6, 27.4), (24, 27.6)])                  # el canto de las hojas, a la derecha
+    C.pieza(hojas, C.color(np.clip(0.75 - (C.xx - 24) / 8, 0, 1), PAPEL, 0.2), PAPEL[-2])
+    for x in (25.2, 26.4): C.trazo([(x, 8), (x + 0.2, 26.4)], PAPEL[3], solo=hojas)
+    tapa = C.poly(curva([(5.4, 4.6), (22.4, 3.6), (24.6, 4.8), (25, 27.2), (23, 28.6), (5.8, 28.4), (4.2, 27), (4.2, 6)], 3))
+    I = C.I_borde(tapa, R=5, spec=0.2) * 0.6 + 0.3 - 0.15 * (C.yy - 4) / 24
+    C.pieza(tapa, C.color(np.clip(I, 0, 1), ESC, 0.35), ESC[-1])
+    C.pieza(C.poly([(4.2, 5.6), (7.6, 4.8), (7.8, 28.4), (4.2, 27.2)]), C.color(C.I_cil_v(6, 2.2, spec=0.3), ESC, 0.2), ESC[-1])   # lomo
+    for y in (9, 23): C.trazo([(4.6, y), (7.6, y)], LATON[2])
+    for y in range(6, 29, 4):                                                             # escamas en hileras, suaves
+        for x in range(10 + (y % 8 == 2) * 2, 24, 4):
+            C.trazo([(x - 1.4, y), (x, y + 1), (x + 1.4, y)], ESC[4], solo=tapa)
+    # el ojo de la portada: almendra afilada con el blanco a los dos lados, iris ámbar y pupila en rendija
+    ox, oy = 16, 13.4
+    blanco = C.poly(curva([(ox - 8, oy + 0.6), (ox - 4, oy - 3.2), (ox + 3, oy - 3.4), (ox + 8, oy - 0.6), (ox + 4, oy + 3.2), (ox - 3.4, oy + 3.4)], 4))
+    C.pieza(blanco, C.color(np.clip(1.0 - 0.35 * (C.yy - oy + 3.4) / 7, 0, 1), tonos(["#fffbea", "#f0e2b8", "#c8ae78"], 4), 0), "#2a1a10")
+    ri = 3.2
+    iris = C.elipse(ox, oy + 0.1, ri, ri) & blanco
+    C.pieza(iris, C.color(np.clip(1.0 - 0.5 * np.hypot(C.xx - ox + 0.6, C.yy - oy - 1.2) / (ri + 1), 0, 1), tonos(["#ffe680", "#f5a830", "#c05a10", "#7a2a08"], 5), 0))
+    C.pieza((np.abs(C.xx - ox) <= 0.5) & (np.abs(C.yy - oy) <= 2.6) & blanco, np.array(rgb("#1a0e08")))
+    C.px([(ox - 1.6, oy - 1.2), (ox - 1.6, oy - 0.2)], "#ffffff")
+    C.trazo([(ox - 8.4, oy + 0.2), (ox - 4, oy - 4.0), (ox + 3, oy - 4.2), (ox + 8.6, oy - 1.0)], "#1a100a")     # párpado de arriba, grueso
+    for k in range(3):                                                                    # tres arañazos de garra
+        x0 = 10.6 + k * 3.6
+        pts = [(x0 + 3.4, 19.4), (x0 + 1.6, 22.8), (x0 - 0.4, 26.4)]
+        C.trazo(pts, PAPEL[1], solo=tapa); C.trazo([(x + 1, y + 0.2) for x, y in pts], ESC[6], solo=tapa)
+    for (x, y, sx, sy) in ((24.6, 4.6, -1, 1), (24.6, 28.2, -1, -1)):                    # cantoneras
+        esq = C.poly([(x, y), (x + sx * 4.4, y), (x, y + sy * 4.4)])
+        C.pieza(esq, C.color(C.I_borde(esq, R=2, spec=0.6) * 0.7 + 0.3, LATON, 0), LATON[-1])
+    return C
+
+
+# ---------------------------------------------------------------- página de libro en 9-slice
+PW = PH = 96
+PMARGEN = {"izquierda": 24, "derecha": 24, "arriba": 24, "abajo": 24}
+
+
+def pagina():
+    """Hoja de papel viejo para el libro de cuentos, el grimorio y el bestiario, en 9-slice: bordes gastados y algo
+    oscurecidos, una orla fina de tinta parda con un adorno en cada esquina y el centro liso con manchas suaves.
+    El borde y el centro son periódicos (48 px): se pueden estirar o, mejor, repetir sin que se note la junta."""
+    C = Comp(PW, PH)
+    M = 24; T = PW - 2 * M                                                      # tamaño del trozo que se repite
+    pe = lambda v: np.sin(2 * math.pi * v / T)
+    # borde ondulado y gastado, periódico a lo largo de cada lado
+    ond = lambda v, f: 0.9 * pe(v * 2 + f) + 0.5 * pe(v * 5 + 3 * f) + 0.35 * pe(v * 7 + f * 7)
+    xx, yy = C.xx, C.yy
+    hoja = (xx >= 3 + ond(yy, 1)) & (xx <= PW - 4 - ond(yy, 4)) & (yy >= 3 + ond(xx, 2)) & (yy <= PH - 4 - ond(xx, 5))
+    esq = lambda cx, cy: np.hypot(xx - cx, yy - cy) <= 5
+    for (cx, cy, sx, sy) in ((8, 8, -1, -1), (PW - 9, 8, 1, -1), (8, PH - 9, -1, 1), (PW - 9, PH - 9, 1, 1)):
+        zona = ((xx - cx) * sx > 0) & ((yy - cy) * sy > 0)
+        hoja &= ~zona | esq(cx, cy)
+    # manchas periódicas
+    r = np.random.RandomState(5).rand(T, T)
+    man = ndimage.gaussian_filter(r, 4.0, mode="wrap"); man = (man - man.min()) / (man.max() - man.min())
+    mm = man[(yy.astype(int) - M) % T, (xx.astype(int) - M) % T]
+    d = np.minimum(np.minimum(xx, PW - xx), np.minimum(yy, PH - yy))            # distancia al borde
+    I = 0.86 - 0.3 * np.clip(1 - d / 14, 0, 1) ** 2 - 0.05 * (mm - 0.5)
+    C.pieza(hoja, C.color(np.clip(I, 0, 1), PAPEL, 0.3))
+    borde = hoja & ~ndimage.binary_erosion(hoja, iterations=2)
+    C.tinte(borde, "#8a6c42", 0.45)
+    C.tinte(hoja & ~ndimage.binary_erosion(hoja, iterations=1), "#64492a", 0.35)
+    # orla: una línea de tinta a 12 px del borde y un rombo con volutas en cada esquina
+    o = 12
+    C.trazo([(o + 4, o), (PW - 1 - o - 4, o)], TINTA_PAG); C.trazo([(o + 4, PH - 1 - o), (PW - 1 - o - 4, PH - 1 - o)], TINTA_PAG)
+    C.trazo([(o, o + 4), (o, PH - 1 - o - 4)], TINTA_PAG); C.trazo([(PW - 1 - o, o + 4), (PW - 1 - o, PH - 1 - o - 4)], TINTA_PAG)
+    for (x, y, sx, sy) in ((o, o, 1, 1), (PW - 1 - o, o, -1, 1), (o, PH - 1 - o, 1, -1), (PW - 1 - o, PH - 1 - o, -1, -1)):
+        C.px([(x, y), (x + sx, y), (x, y + sy), (x - sx, y), (x, y - sy)], TINTA_PAG)
+        C.px([(x + sx * 2, y + sy), (x + sx * 3, y + sy * 2), (x + sx * 2, y + sy * 3), (x + sx, y + sy * 2)], TINTA_PAG)
+        C.px([(x + sx * 3, y), (x, y + sy * 3)], TINTA_PAG)
+    img = C.final()
+    # 9-slice: las franjas del centro se repiten con periodo T, así que valen igual estiradas que repetidas
+    return Image.fromarray(img, "RGBA")
+
+
+TINTA_PAG = "#7a5a36"
+
+ICONOS = {"ico_jugar": ico_jugar, "ico_tutorial": ico_tutorial, "ico_grimorio": ico_grimorio, "ico_libro": ico_libro,
+          "ico_bestiario": ico_bestiario}
 
 if __name__ == "__main__":
     UI.mkdir(parents=True, exist_ok=True)
@@ -149,3 +232,4 @@ if __name__ == "__main__":
     print(UI / "boton.png", UI / "boton_pulsado.png")
     for k, f in ICONOS.items():
         f().png().save(UI / f"{k}.png"); print(UI / f"{k}.png")
+    pagina().save(UI / "pagina.png"); print(UI / "pagina.png")
