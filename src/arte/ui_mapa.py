@@ -440,14 +440,16 @@ def mapa():
     for k in range(len(P) - 1):
         a, b = P[k], P[k + 1]; d = b - a; L = np.hypot(*d); nrm = np.array([-d[1], d[0]]) / L
         for t, s in ((0.33, 1), (0.66, -1)):
-            ctrl.append(tuple(a + d * t + nrm * s * min(11, L * 0.12) * (1 if k % 2 else -1)))
+            ctrl.append(tuple(a + d * t + nrm * s * min(11, L * 0.12) * (1 if k % 2 or k == 2 else -1)))   # en el páramo gira abierto, sin horquilla
         ctrl.append(tuple(b))
+    # no tiene cabos sueltos: sale de la puerta de una casa de la aldea y acaba en la puerta de la torre
+    casa_cam = (P[0][0] - 14, P[0][1] - 12)                                                # pie de la casa donde empieza: el camino llega de frente a su puerta
+    puerta_c = (casa_cam[0] + 3, casa_cam[1] - 3)
+    puerta_t = (P[6][0] + 3, P[6][1] - LIBRE + 3 - 11)                                     # la puerta de la torre, sobre el peñasco
+    ctrl = [puerta_c, (puerta_c[0] + 1, puerta_c[1] + 7)] + ctrl
+    ctrl += [(P[6][0] + 2, P[6][1] - 10), puerta_t]
     camino = curva(ctrl, 10, cerrada=False)
     cam, dcam = linea_mask(camino, 2.6)
-    for (ex, ey), (qx, qy) in ((camino[0], camino[3]), (camino[-1], camino[-4])):           # en los dos extremos se deshace en la tierra
-        d_ext = np.hypot(XX - ex, YY - ey); dx, dy = ex - qx, ey - qy; L = math.hypot(dx, dy) + 1e-9
-        mas_alla = ((XX - ex) * dx + (YY - ey) * dy) / L                                    # > 0: pasado el final
-        cam &= ~((mas_alla > -1) & (dcam > 1.2 + 1.4 * ruido(2, 35)) & (d_ext < 5))
 
     # el río baja de los picos y se pierde en la ciénaga
     rio_pts = curva([(304, -4), (300, 30), (292, 62), (298, 96), (290, 124), (280, 146), (282, 170), (290, 196)], 10, cerrada=False)
@@ -458,6 +460,9 @@ def mapa():
     charca = REG["cienaga"] & (fbm(77, (20, 10, 5), (0.6, 0.3, 0.1)) > 0.56) & (dcam > 5)
     charca |= ((XX - 292) / 22) ** 2 + ((YY - 204) / 13) ** 2 <= 1                       # la charca grande donde muere el río
     charca &= ~(np.hypot(XX - P[3][0], YY - P[3][1]) < LIBRE)
+    charca = ndimage.gaussian_filter(charca.astype(float), 1.8) + (ruido(3, 78) - 0.5) * 0.25 > 0.5     # orillas curvas e irregulares
+    charca &= REG["cienaga"] | (((XX - 292) / 24) ** 2 + ((YY - 204) / 15) ** 2 <= 1)
+    charca &= (dcam > 5) & ~(np.hypot(XX - P[3][0], YY - P[3][1]) < LIBRE)
     agua = (rio | charca) & ~cam
     Iw = np.clip(0.5 + (ruido(4, 9) - 0.5) * 0.4 - np.clip(ndimage.distance_transform_edt(agua) / 8, 0, 0.3), 0, 1)
     M.rgb[rio & ~cam] = colorea(Iw, AGUA, 0.4)[rio & ~cam]
@@ -465,7 +470,7 @@ def mapa():
     orilla = ndimage.binary_dilation(agua, iterations=1) & ~agua & ~cam
     M.rgb[orilla] = (M.rgb[orilla] * 0.6).astype(np.uint8)
     brillo = agua & (np.roll(~agua, 1, 0)) & (BY < 0.2)                                    # la luz en el borde de arriba del agua
-    M.rgb[ndimage.binary_dilation(brillo) & agua & (BY < -0.1)] = rgb(AGUA[1])
+    M.rgb[ndimage.binary_dilation(brillo) & rio & ~charca & (BY < -0.1)] = rgb(AGUA[1])      # solo en el río; las charcas, quietas
     for _ in range(40):                                                                    # destellos en el agua
         ys, xs = np.nonzero(agua); k = rnd.randrange(len(xs)); M.rgb[ys[k], xs[k]] = rgb("#e8f8ff")
     rsd = np.random.RandomState(5)
@@ -481,12 +486,10 @@ def mapa():
     pared = cam & (dcam > 1.5)
     Ic = np.where(pared & (cara_c > 0.2), Ic - 0.2, np.where(pared & (cara_c < -0.2), Ic + 0.14, Ic))
     sc = suave["cienaga"]; sp = suave["paramo"]
-    Ic = Ic - 0.16 * sd - 0.07 * sp - 0.18 * sc
     M.rgb[cam] = colorea(np.clip(Ic, 0, 1), TIERRA, 0.4)[cam]
-    nieve_cam = cam & (suave["montana"] * (0.45 + 0.6 * ruido(3, 33)) + np.clip(dcam - 1.2, 0, 2) * 0.25 > 0.62) & ~((dcam < 1.1) & (ruido(2, 34) > 0.35))
-    M.rgb[nieve_cam] = colorea(np.clip(Ic * 0.55 + 0.35, 0, 1), NIEVE, 0.3)[nieve_cam]
     borde = (dcam > 2.6) & (dcam <= 3.6) & ~agua
-    M.rgb[borde] = (M.rgb[borde] * 0.7).astype(np.uint8)
+    M.rgb[borde] = (M.rgb[borde] * 0.62).astype(np.uint8)
+    rgb_cam = M.rgb.copy()                                                                 # para volver a pintar la subida al peñasco
 
     # claros alrededor de cada punto: el suelo se aplana y se aclara un poco para el marcador
     for k, (x, y) in enumerate(P):
@@ -513,7 +516,8 @@ def mapa():
 
     # aldea: casas alrededor del punto, árboles redondos, un huerto
     ax, ay = P[0]
-    for k, (dx, dy) in enumerate([(-30, -14), (-10, -24), (14, -26), (-38, 10), (26, 6), (-18, 24), (8, 30), (34, 28), (-44, -34)]):
+    objetos.append((casa_cam[1], casa_cam[0], casa(rnd, 18), "forzar"))                    # la casa donde nace el camino
+    for k, (dx, dy) in enumerate([(-38, -8), (14, -26), (-38, 10), (-18, 24), (26, 6), (8, 30), (34, 28), (-44, -34)]):
         x, y = ax + dx + rnd.uniform(-2, 2), ay + dy + rnd.uniform(-2, 2)
         objetos.append((y, x, casa(rnd, rnd.choice([16, 18, 18, 20]))))
     for cx_, cy_, rx_, ry_, ang in [(ax - 34, ay - 62, 20, 11, 0.3), (ax + 4, ay - 66, 16, 10, -0.2), (ax - 40, ay + 34, 14, 7, 0.1)]:   # huertos con surcos
@@ -580,6 +584,9 @@ def mapa():
         if not forzar and vedado[Y[ok], X[ok]].any(): continue
         M.pega(im, x, y)
 
+    # el camino sube por el peñasco hasta la puerta de la torre: se vuelve a pintar encima de la roca
+    subida = (dcam <= 3.6) & (YY > puerta_t[1] - 0.5) & (YY < P[6][1] - 6) & (np.abs(XX - puerta_t[0]) < 9)
+    M.rgb[subida] = rgb_cam[subida]
     # humo de las chimeneas de la aldea (se va hacia la derecha)
     # marco: viñeta suave y un borde de tinta
     d_borde = np.minimum.reduce([XX, YY, W - XX, H - YY])
@@ -587,7 +594,9 @@ def mapa():
     vin = np.where(d_borde < 10, vin, 1.0)
     M.rgb[...] = (M.rgb * vin[..., None]).astype(np.uint8)
     M.rgb[d_borde < 2] = INK
-    tramos = [[(round(x), round(y)) for x, y in camino[30 * k:30 * k + 31:3]] for k in range(len(P) - 1)]
+    idx = [int(np.argmin([math.hypot(x - px, y - py) for x, y in camino])) for px, py in P]   # dónde pasa el camino por cada punto
+    tramos = [[(round(x), round(y)) for x, y in camino[idx[k]:idx[k + 1] + 1:3]] for k in range(len(P) - 1)]
+    for k, t in enumerate(tramos): t[0] = tuple(int(v) for v in P[k]); t[-1] = tuple(int(v) for v in P[k + 1])
     return M, P, tramos
 
 

@@ -193,13 +193,28 @@ def mago_frente():
     for y in (62, 132):                                                                        # nudos de la madera
         C.pieza(C.elipse(sx, y, 3.6, 1.8), C.color(C.I_esfera(sx - 0.6, y - 0.6, 3.6, 1.8, spec=0.3), MAD_M, dither=0), perfil=MAD_M[7])
     C.px([(sx + 1, 116), (sx + 1, 117)], MAD_M[6]); C.px([(sx + 1, 118)], MAD_M[3])         # un nudo pequeño
-    for k, y in enumerate((97.5, 100.4, 103.3, 106.2)):                                        # los dedos rodean el palo por delante
-        a, b = (sx - 4.4, y), (sx + 3.2, y + 0.5)
-        C.pieza(C.capsula(a, b, 1.5), C.color(C.I_cil(a, b, 1.5, spec=0.15), PIELM), perfil=PIELM[7])
-        C.px([(sx + 2, round(y) - 1)], PIELM[1])                                               # nudillo
-        C.px([(sx + 3, round(y + 0.5))], PIELM[6])
-    C.pieza(C.capsula((sx - 5, 96), (sx + 0.5, 94.6), 1.7), C.color(C.I_cil((sx - 5, 96), (sx + 0.5, 94.6), 1.7, spec=0.15), PIELM), perfil=PIELM[7])   # pulgar por encima
-    C.px([(sx + 0.5, 94.6)], "#f6dcc4")
+    # el puño cerrado sobre el palo: el dorso sale de la manga y cada dedo se dobla por delante del palo en dos falanges,
+    # con su nudillo redondo (luz arriba a la izquierda) y la yema metida hacia la palma; largos distintos (el corazón es
+    # el más largo y el meñique el más corto) y el pulgar cruza por delante, en diagonal, sobre el índice
+    dorso_m, dorso_I = union_I(C, [(sx - 5.2, 101.6, 3.6, 5.6), (sx - 3.6, 103, 3, 4.6)], spec=0.15, mezcla=0.5)
+    C.pieza(dorso_m, C.color(np.clip(dorso_I * 0.8 + 0.12, 0, 1), PIELM, dither=0.1), perfil=PIELM[7])
+    largos = (0.4, 1.1, 0.6, -0.5)                                                             # índice, corazón, anular, meñique
+    for k in (3, 2, 1, 0):                                                                     # de abajo arriba: cada dedo tapa al de debajo
+        y = 97.8 + k * 3.1
+        L = largos[k]
+        r = 1.9 - k * 0.1
+        dm, dI = union_I(C, [(sx - 2.6, y, r + 0.5, r + 0.1), (sx + 0.6, y + 0.3, r + 0.2, r - 0.1), (sx + 2.6 + L, y + 0.9, r - 0.2, r - 0.25)], spec=0.2, mezcla=0.45)
+        C.pieza(dm, C.color(np.clip(dI * 0.75 + 0.22, 0, 1), PIELM, dither=0), perfil=PIELM[7])
+        C.px([(sx - 3.4, y - 0.8)], PIELM[0])                                                  # brillo del nudillo
+        C.px([(sx + 0.2, y - 0.4)], PIELM[1])                                                  # brillo de la segunda falange
+        C.px([(sx + 1.8, y + 0.6)], PIELM[5])                                                  # pliegue de la articulación
+    pul = [(sx - 6.4, 96.6), (sx - 3.2, 96.8), (sx - 0.4, 98.6), (sx + 1.4, 100.4)]
+    pm = np.zeros((C.h, C.w), bool)
+    for i, (a, b) in enumerate(zip(pul, pul[1:])): pm |= C.capsula(a, b, 2.0 - i * 0.25, 1.75 - i * 0.25)
+    C.oscurece(ndimage.binary_dilation(pm) & ~pm & (C.yy > 98), 0.78)                         # su sombra sobre el índice
+    C.pieza(pm, C.color(np.clip(C.I_borde(pm, spec=0.3) * 0.6 + C.I_esfera(sx - 3.6, 96.2, 4, 2.4, spec=0.2) * 0.45, 0, 1), PIELM, dither=0.05), perfil=PIELM[7])
+    C.px([(sx - 4.2, 95.8), (sx - 3.2, 95.8)], PIELM[0])
+    C.px([(sx + 1.2, 99.6)], "#f6dcc4")                                                        # uña del pulgar
     # pomo: el mismo nudo macizo de madera retorcida del mago de espaldas, visto por delante (su silueta, al revés),
     # con la piedra azul engastada en un hueco con labio
     nudo_p = C.poly(curva([(sx + 7.6, 28.4), (sx + 3, 30.4), (sx - 2.6, 30.2), (sx - 6.6, 28.6), (sx - 8.2, 23.4), (sx - 7.8, 18.6),
@@ -258,12 +273,28 @@ def mago_frente():
         C.px([(ex + d * 3.4, ey + 0.8), (ex + d * 3.9, ey + 1.9)], PIELM[5])                       # patas de gallo
 
     # ---- pelo blanco: cae en mechones agrupados y ondulados por los lados de la cara desde debajo del ala, tapando las sienes
+    # la melena se abre hacia los hombros: cada mechón nace pegado a la sien y se curva hacia fuera sobre la capa, con
+    # puntas a alturas distintas; detrás, una masa en sombra hecha de los mismos mechones engordados (sin cantos rectos)
+    melena = {  # (x raíz, abertura hacia fuera, y de la punta, ancho): de fuera adentro, los de dentro tapan
+        -1: [(16.5, 10.5, 84, 3.0), (14.8, 7.5, 91, 3.2), (13.0, 5.0, 79, 2.8), (11.4, 2.6, 73, 2.2)],
+        1: [(16.5, 9.5, 88, 3.0), (14.8, 7.0, 80, 3.2), (13.0, 4.6, 86, 2.8), (11.4, 2.2, 75, 2.2)]}
+    rutas_m = {}
     for d in (-1, 1):
-        mel = C.poly(curva([(cx + d * 10, 52), (cx + d * 16, 51), (cx + d * 20, 60), (cx + d * 21, 72), (cx + d * 22, 84), (cx + d * 16, 87), (cx + d * 12.4, 80), (cx + d * 11.4, 66), (cx + d * 10.6, 58)], 8))
-        C.pieza(mel, C.color(np.clip(C.I_borde(mel) * 0.4 + 0.06, 0, 1), BARBA, dither=0), perfil=BARBA[8])
-        for k, (xo, xi, yf, w) in enumerate([(18.6, 21, 86, 3.2), (15.2, 17.8, 82, 3.0), (12.2, 14.2, 76, 2.4)]):   # de fuera adentro: los de dentro tapan
-            pts = [(cx + d * xo, 52), (cx + d * (xo + 2.2), 60), (cx + d * (xi - 1.8), 68 + k), (cx + d * (xi + 0.6), 76 + k), (cx + d * (xi - 0.6), yf + rnd.uniform(-1, 1.5))]
-            mechon_g(C, pts, w, 0.9, BARBA, BARBA[7], f=(0.95 if d < 0 else 0.8) - k * 0.04)
+        lista = []
+        for k, (xo, ab, yf, w) in enumerate(melena[d]):
+            yf += rnd.uniform(-1, 1)
+            lista.append(([(cx + d * xo, 51.5), (cx + d * (xo + 1.6), 59), (cx + d * (xo + 1.2 + ab * 0.25), 66),
+                           (cx + d * (xo + ab * 0.7), 73 + k * 0.6), (cx + d * (xo + ab), yf)], w))
+        rutas_m[d] = lista
+        sombra = np.zeros((C.h, C.w), bool)
+        for pts, w in lista:
+            cam = curva(pts, 8, cerrada=False); n = len(cam) - 1
+            for i, (a, b) in enumerate(zip(cam, cam[1:])):
+                sombra |= C.capsula(a, b, w + 1.2 - (w + 0.4) * i / n, w + 1.2 - (w + 0.4) * (i + 1) / n)
+        C.oscurece(ndimage.binary_dilation(sombra) & ~sombra & (C.yy > 64), 0.7)              # sombra de contacto sobre la capa
+        C.pieza(sombra, C.color(np.clip(C.I_borde(sombra) * 0.3 + 0.05, 0, 1), BARBA, dither=0), perfil=BARBA[8])
+        for k, (pts, w) in enumerate(lista):
+            mechon_g(C, pts, w, 1.1, BARBA, BARBA[7], f=(0.9 if d < 0 else 0.76) - k * 0.03)
 
     # ---- barba larga hasta el cinturón: una masa en sombra y, encima, mechones agrupados y ondulados que van a la punta
     bar = C.poly(curva([(cx - 11, 66), (cx - 13, 74), (cx - 13, 84), (cx - 10, 96), (cx - 5, 104), (cx, 110), (cx + 4, 104), (cx + 9, 96),
@@ -309,7 +340,10 @@ def mago_frente():
     for lim, f in ((56.6, 0.78), (59.4, 0.85), (62.2, 0.9)):
         borde = lim + 0.16 * (C.xx - cx) + (np.abs(C.xx - cx) / 23) ** 2 * 2 + ((C.xx.astype(int) + C.yy.astype(int)) % 2) * 0.6
         C.oscurece(bajo_ala & (C.yy < borde), f)
-    for x, y in globos: C.px([(x, y)], "#ffffff")                                                # el brillo de los ojos sigue vivo
+    lados = bajo_ala & (np.abs(C.xx - cx) > 9.5) & (C.yy < 60 + (np.abs(C.xx - cx) - 10) * 0.15)   # el ala tapa la luz al arranque de la melena
+    C.oscurece(lados, 0.8)
+    C.oscurece(lados & (C.yy < 56), 0.85)
+    for x, y in globos: C.px([(x, y)], "#ffffff")                                              # el brillo de los ojos sigue vivo
 
     # ---- sombrero: ala ancha con grosor en el canto, cono de tela con arrugas, cinta y hebilla delante
     ala = C.elipse(cx, 47.5, 39, 6)
