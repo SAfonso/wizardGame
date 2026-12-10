@@ -81,7 +81,12 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .lista li b{font-weight:600}.lista li span{font-size:14px;color:var(--dim);grid-column:2}
 .lista li.no{opacity:.55}
 .lista .muestra{width:22px;height:22px;border:3px solid var(--line);grid-row:span 2}
-.lista img{image-rendering:pixelated;grid-row:span 3;max-width:96px;max-height:96px}
+.lista img{image-rendering:pixelated;grid-row:span 3;max-width:96px;max-height:96px;justify-self:center}
+.lista.bichos li{grid-template-columns:96px 1fr}
+.pBtns button.pila{flex-direction:column;align-items:flex-start;gap:2px}
+/* lo que aún no se ha descubierto: una casilla con «?» por cada uno, para no llenar la pantalla de «???» */
+.huecos{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.huecos li{width:30px;height:30px;background:var(--panel);border:3px solid var(--line);font:12px/24px Silkscreen,monospace;color:#6c6684;text-align:center}
 </style>
 <div class="case" id="caja" data-modo="combate">
   <div class="top"><span class="soloCombate">Villano <b id="nVill">1</b></span><span>Puntos <b id="score">0</b></span><span>Récord <b id="best">0</b></span><button class="mini soloCombate" id="menuBtn" hidden>Menú</button></div>
@@ -198,15 +203,6 @@ const faseDe = i => Math.max(0, HIST.fases.findIndex(f => numDe(i) >= f.desde &&
 const jugable = f => HIST.fases[f] && HIST.fases[f].desde <= V.length;   // las que pasan del 55, «Próximamente»
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
 const parrafos = t => String(t ?? "").split(/\n+/).map(x => `<p>${esc(x)}</p>`).join("");
-// «¡Era el Murciélago de brasas!»: artículo del nombre real. Si el texto trae «art», manda; si no, se deduce (PROVISIONAL).
-function articulo(vi){
-  if (vi.art) return vi.art;
-  const w = vi.n.split(" ")[0], raro = {Ascua: "el", "Raíz": "la", Nube: "la", "Espantapájaros": "el"};
-  if (raro[w]) return raro[w];
-  if (/[oe]s$/.test(w)) return "los"; if (/as$/.test(w)) return "las";
-  return /a$/.test(w) ? "la" : "el";
-}
-
 const $ = id => document.getElementById(id);
 const cv = $("cv"), cx = cv.getContext("2d"); cx.imageSmoothingEnabled = false;
 const HDK = new Set(__HDK__);   // sprites dibujados a doble resolución (los demás, a la de antes, se ven al doble)
@@ -861,8 +857,7 @@ async function cast(){
       const h = [hasDir() ? sel.dir : "", el, tipo || ""].join("|"); if (!part.hechizos.includes(h)) part.hechizos.push(h);
       guardaPartida();
     }
-    const art = articulo(vi);
-    $("msg").textContent = `¡${art.endsWith("s") ? "Eran" : "Era"} ${art} ${vi.n}! ${spell}: +${pts} puntos` + (kind==="alternativa" ? ". Funciona, pero había una solución mejor." : kind==="epica" ? ". Has encontrado la combinación secreta." : ".")
+    $("msg").textContent = `¡${/s$/.test(vi.art) ? "Eran" : "Era"} ${vi.art} ${vi.n}! ${spell}: +${pts} puntos` + (kind==="alternativa" ? ". Funciona, pero había una solución mejor." : kind==="epica" ? ". Has encontrado la combinación secreta." : ".")
       + (st.tries===0 ? " Extra por acertar a la primera." : "");
     $("score").textContent = st.score; ocupado = false; $("goBtn").disabled = false; next();
     return;
@@ -944,6 +939,7 @@ function next(){
 }
 
 // ---------- pantallas fuera del combate
+let avance = null;                                      // el camino que avanza en el mapa al liberar un hada: {f: tramo, t0: inicio}
 let modo = "combate", flujo = 0;                        // flujo: cada pantalla nueva corta lo que quedara esperando de la anterior
 function pon(m){
   modo = m; $("caja").dataset.modo = m;
@@ -954,6 +950,7 @@ function pon(m){
   if (m !== "combate" && m !== "celebra") $("score").textContent = part.puntos;
   $("best").textContent = best;
   if (m !== "combate" && m !== "celebra") VIVOS = [];
+  if (m !== "mapa" && avance?.t0 != null) avance = null;   // si se sale del mapa a medio avance, ya se ha visto
   draw();
 }
 // pinta el panel de abajo y espera a que se pulse uno de sus botones; devuelve su valor
@@ -998,6 +995,7 @@ async function finFase(f){                              // has vencido al últim
   const tk = ++flujo, F_ = HIST.fases[f], h = F_.hada;
   ocupado = true; $("goBtn").disabled = true;
   if (h != null && !part.hadas.includes(h)) part.hadas.push(h);
+  if (f + 1 > part.fase) avance = {f, t0: null};         // el camino avanzará hasta la fase siguiente al abrir el mapa
   part.fase = Math.max(part.fase, f + 1); part.puntos = Math.max(part.puntos, st.score); saveBest();
   guardaPartida();                                      // la partida se guarda en el hada
   if (f === 0) await celebra();
@@ -1083,14 +1081,15 @@ cv.addEventListener("click", e => {                     // también se elige toc
 function grimorio(){
   flujo++; pon("grimorio");
   const lanzado = n => part.hechizos.some(h => { const [d, el, t] = h.split("|"); return el === n.el && (!n.alt || d === n.alt) && (!n.tipo || t === n.tipo); });
-  const els = ELEMENTOS.map(el => part.known.includes(el)
-    ? `<li><i class="muestra" style="background:${COL[el]}"></i><b>${esc(el)}</b><span>${esc(GRIM.elementos[el] || "")}</span></li>`
-    : `<li class="no"><i class="muestra" style="background:#17121f"></i><b>???</b><span>Aún no lo has descubierto.</span></li>`).join("");
-  const nom = (GRIM.nombres || []).map(n => lanzado(n)
-    ? `<li><i class="muestra" style="background:${COL[n.el] || "#c684ff"}"></i><b>${esc(n.nombre)}</b><span>${esc([n.alt, n.el, n.tipo].filter(Boolean).join(" · "))}${n.texto ? ". " + esc(n.texto) : ""}</span></li>`
-    : `<li class="no"><i class="muestra" style="background:#17121f"></i><b>???</b><span>Un hechizo que aún no has lanzado.</span></li>`).join("");
-  panel(`<h2>Grimorio</h2><h3>Elementos: ${part.known.length} de ${ELEMENTOS.length}</h3><ul class="lista">${els}</ul>`
-    + `<h3>Hechizos con nombre</h3>${nom ? `<ul class="lista">${nom}</ul>` : `<p class="nota">Aún no hay hechizos con nombre.</p>`}`,
+  const sabidos = ELEMENTOS.filter(el => part.known.includes(el)), noSabidos = ELEMENTOS.length - sabidos.length;
+  const nombres = GRIM.nombres || [], lanzados = nombres.filter(lanzado);
+  const huecos = (n, que) => n ? `<p class="nota">${que}</p><ul class="huecos" aria-hidden="true">${"<li>?</li>".repeat(n)}</ul>` : "";
+  const els = sabidos.map(el => `<li><i class="muestra" style="background:${COL[el]}"></i><b>${esc(el)}</b><span>${esc(GRIM.elementos[el] || "")}</span></li>`).join("");
+  const nom = lanzados.map(n => `<li><i class="muestra" style="background:${COL[n.el] || "#c684ff"}"></i><b>${esc(n.nombre)}</b><span>${esc([n.alt, n.el, n.tipo].filter(Boolean).join(" · "))}${n.texto ? ". " + esc(n.texto) : ""}</span></li>`).join("");
+  panel(`<h2>Grimorio</h2><h3>Elementos: ${sabidos.length} de ${ELEMENTOS.length}</h3><ul class="lista">${els}</ul>`
+    + huecos(noSabidos, `Te ${noSabidos === 1 ? "falta 1 elemento" : `faltan ${noSabidos} elementos`} por descubrir.`)
+    + `<h3>Hechizos con nombre: ${lanzados.length} de ${nombres.length}</h3>${nom ? `<ul class="lista">${nom}</ul>` : ""}`
+    + (nombres.length ? huecos(nombres.length - lanzados.length, lanzados.length ? "Y otros que aún no has lanzado." : "Aún no has lanzado ninguno.") : `<p class="nota">Aún no hay hechizos con nombre.</p>`),
     [{t: "Volver al menú", v: 1}]).then(menu);
 }
 async function libro(){
@@ -1098,7 +1097,7 @@ async function libro(){
   while (tk === flujo){
     const cs = CUENTOS.filter(c => part.hadas.includes(c.hada));
     const r = await panel(`<h2>Libro de cuentos</h2>` + (cs.length ? `<p class="nota">Cada hada que liberas te trae cuentos nuevos.</p>` : `<p class="nota">Aún no tienes cuentos: libera hadas para que te los traigan.</p>`),
-      cs.map(c => ({t: `${esc(c.titulo)} <small>${esc(HADAS[c.hada]?.nombre || "")}</small>`, v: c})).concat([{t: "Volver al menú", v: null}]));
+      cs.map(c => ({t: `${esc(c.titulo)} <small>${esc(HADAS[c.hada]?.nombre || "")}</small>`, v: c, cls: "pila"})).concat([{t: "Volver al menú", v: null}]));
     if (tk !== flujo) return;
     if (!r) return menu();
     await panel(`<h2>${esc(r.titulo)}</h2><div class="texto">${parrafos(r.texto)}</div>`, [{t: "Volver al libro", v: 1, cls: "prin"}]);
@@ -1109,7 +1108,7 @@ function bestiario(){
   const vs = V.filter(x => part.bestiario.includes(x.id));
   const li = vs.map(x => { const im = imgs[x.id], z = im.hd ? 1 : 2;
     return `<li><img src="${IMG[x.id]}" alt="" style="width:${Math.round(im.naturalWidth * z * 0.6)}px"><b>${esc(x.n)}</b><span>Mientras luchabas: «${esc(x.apodo || x.n)}»</span><span>${esc(x.look)}</span></li>`; }).join("");
-  panel(`<h2>Bestiario</h2><h3>Vencidos: ${vs.length} de ${V.length}</h3>` + (li ? `<ul class="lista">${li}</ul>` : `<p class="nota">Aún no has vencido a ningún villano.</p>`),
+  panel(`<h2>Bestiario</h2><h3>Vencidos: ${vs.length} de ${V.length}</h3>` + (li ? `<ul class="lista bichos">${li}</ul>` : `<p class="nota">Aún no has vencido a ningún villano.</p>`),
     [{t: "Volver al menú", v: 1}]).then(menu);
 }
 
@@ -1154,16 +1153,56 @@ function fondoMapa(){                                   // PROVISIONAL: regiones
   P.forEach(([x, y], k) => deco[terreno(HIST.fases[k])]?.(x, y));
   return (mapaFondo = c);
 }
+// El camino entre fase y fase: con el mapa dibujado, los «tramos» de mapa.json (siguen el sendero pintado);
+// sin él, en línea recta. Cada tramo se convierte en pasos cada 4 px (en la escena de 160x144) para pintar el progreso.
+let pasosMapa = null;
+function pasosTramos(){
+  const conDibujo = !!(imgs.MAPA && MAPA_DATOS?.tramos?.length), clave = conDibujo ? "dibujo" : "recto";
+  if (pasosMapa?.clave === clave) return pasosMapa.tr;
+  const P = puntosMapa(), lineas = conDibujo ? MAPA_DATOS.tramos.map(t => t.map(([x, y]) => [x / 2, y / 2])) : P.slice(1).map((p, k) => [P[k], p]);
+  const tr = lineas.map(L => {                          // puntos equiespaciados a lo largo de la línea, redondeados al píxel real (medio píxel de la escena)
+    const out = []; let resto = 4;
+    for (let k = 0; k + 1 < L.length; k++){
+      const [x0, y0] = L[k], [x1, y1] = L[k + 1], d = Math.hypot(x1 - x0, y1 - y0);
+      let s = resto; while (s <= d){ out.push([Math.round((x0 + (x1 - x0) * s / d) * 2) / 2, Math.round((y0 + (y1 - y0) * s / d) * 2) / 2]); s += 4; }
+      resto = s - d;
+    }
+    while (out.length && Math.hypot(out.at(-1)[0] - L.at(-1)[0], out.at(-1)[1] - L.at(-1)[1]) < 4) out.pop();   // el último lo tapa el marcador
+    return out;
+  });
+  pasosMapa = {clave, tr}; return tr;
+}
+// Al liberar un hada, el camino avanza por su tramo hasta la fase siguiente (se dibuja al abrir el mapa)
+const AV_ESPERA = 0.5, AV_SEG = 1.8;
+function pasoCamino(g, x, y, color){ g.fillStyle = "#17121f"; g.fillRect(x - 1.5, y - 1.5, 3, 3); g.fillStyle = color; g.fillRect(x - 1, y - 1, 2, 2); }
 function drawMapa(g){
-  const t = performance.now() / 1000, P = puntosMapa();
-  if (imgs.MAPA?.complete) dib(g, imgs.MAPA, 0, 0); else g.drawImage(fondoMapa(), 0, 0);
-  for (let k = 0; k + 1 < P.length; k++){               // el camino, a puntos
-    const [x0, y0] = P[k], [x1, y1] = P[k + 1], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4);
-    g.fillStyle = k + 1 <= part.fase ? "#ffd84a" : "#8a84a8";
-    for (let j = 1; j < n; j++) g.fillRect(Math.round(x0 + (x1 - x0) * j / n), Math.round(y0 + (y1 - y0) * j / n), 2, 2);
-  }
+  const ahora = performance.now(), t = ahora / 1000, P = puntosMapa(), TR = pasosTramos(), dibujo = imgs.MAPA?.complete;
+  if (dibujo) dib(g, imgs.MAPA, 0, 0); else g.drawImage(fondoMapa(), 0, 0);
+  let llega = -1, kAv = 1;
+  if (avance && TR[avance.f]){
+    if (avance.t0 == null) avance.t0 = ahora;
+    kAv = Math.max(0, Math.min(1, ((ahora - avance.t0) / 1000 - AV_ESPERA) / AV_SEG)); llega = avance.f + 1;
+    if (kAv >= 1){                                      // llega: estallido dorado en la fase nueva
+      const [x, y] = P[llega], pal = rampa("#ffd84a");
+      lanza("collectBurst", {x, y: y + 30, palette: pal}, 1.3); lanza("sunburst", {x, y, palette: pal, light: 0.5}, 0.4);
+      avance = null; llega = -1;
+    }
+  } else avance = null;
+  TR.forEach((pasos, k) => {                            // tramos recorridos, a pasos dorados; los que faltan, con el dibujo basta
+    if (k === llega - 1){
+      const n = Math.floor(pasos.length * kAv);
+      pasos.slice(0, n).forEach(([x, y]) => pasoCamino(g, x, y, "#ffd84a"));
+      if (kAv > 0 && n < pasos.length){                  // la chispa que va delante
+        const [x, y] = pasos[Math.max(0, n - 1)], b = Math.floor(t * 12) % 2;
+        g.fillStyle = "#17121f"; g.fillRect(x - 2.5, y - 2.5, 5, 5); g.fillStyle = b ? "#ffffff" : "#fff6c4"; g.fillRect(x - 2, y - 2, 4, 4);
+      }
+    }
+    else if (k < part.fase) pasos.forEach(([x, y]) => pasoCamino(g, x, y, "#ffd84a"));
+    else if (!dibujo) pasos.forEach(([x, y]) => { g.fillStyle = "#8a84a8"; g.fillRect(x - 1, y - 1, 2, 2); });
+  });
   P.forEach(([x, y], f) => {
-    x = Math.round(x); y = Math.round(y); const e = estadoFase(f);
+    x = Math.round(x); y = Math.round(y); let e = estadoFase(f);
+    if (f === llega) e = jugable(f) ? "cerrada" : "pronto";   // aún no ha llegado el camino
     if (e === "actual"){ const r = 6 + Math.round(Math.sin(t * 5)); g.fillStyle = "#fff6c4"; g.fillRect(x - r, y - 1, 2 * r + 1, 3); g.fillRect(x - 1, y - r, 3, 2 * r + 1); }
     g.fillStyle = "#17121f"; g.fillRect(x - 4, y - 4, 9, 9);
     g.fillStyle = e === "hecha" ? "#ffd84a" : e === "actual" ? "#ffd84a" : e === "cerrada" ? "#6c6684" : "#3a3458"; g.fillRect(x - 3, y - 3, 7, 7);

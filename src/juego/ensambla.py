@@ -12,6 +12,7 @@ V = []
 for r in reglas:
     t = textos.get(r["id"])
     if t is None: raise SystemExit(f"Falta el texto del villano {r['id']} en datos/villanos_textos.json")
+    if t.get("art") not in ("el", "la", "los", "las"): raise SystemExit(f"Falta el artículo («art»: el, la, los, las) del villano {r['id']} en datos/villanos_textos.json")
     v = {k: x for k, x in r.items() if x is not None}; v.update(t); V.append(v)
 s = s.replace("__VILLANOS__", json.dumps(V, ensure_ascii=False))
 ks = [v["id"] for v in V]

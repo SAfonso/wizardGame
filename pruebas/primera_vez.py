@@ -1,6 +1,6 @@
 # La primera vez que se abre el juego, de principio a fin, con capturas de cada pantalla en build/revision/flujo_*.png:
 # sin partida → historia → rótulo de la fase 1 → villano 1 con su apodo (sin el nombre real) → vencer a los 10 →
-# celebración, hada liberada, fin del tutorial y explicación del menú → mapa → recargar → menú principal,
+# celebración, hada liberada, fin del tutorial y explicación del menú → mapa (el camino avanza hasta la fase 2) → recargar → menú principal,
 # grimorio, libro y bestiario → fase 2 desde el mapa → perder y volver al inicio de la fase.
 import rutas
 import asyncio, json, sys
@@ -11,6 +11,12 @@ fallos = []
 def comprueba(cond, que):
     print(("OK  " if cond else "MAL ") + que)
     if not cond: fallos.append(que)
+
+# qué parte de cada tramo de mapa.json tiene un paso dorado (#ffd84a) a menos de 5 px en el canvas
+TRAMOS_EN_ORO = """tr => { const d = document.getElementById('cv').getContext('2d').getImageData(0, 0, 320, 288).data;
+  const oro = (x, y) => { for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++){ const k = ((y + j) * 320 + x + i) * 4;
+    if (d[k] === 0xff && d[k + 1] === 0xd8 && d[k + 2] === 0x4a) return true; } return false; };
+  return tr.map(t => { const m = t.slice(2, -2); return m.filter(([x, y]) => oro(x, y)).length / m.length; }); }"""
 
 async def main():
     R.mkdir(parents=True, exist_ok=True)
@@ -80,7 +86,11 @@ async def main():
             await foto(f"08_guia_{k + 1}_{clave}")
             await pg.click("#guiaSig"); await pg.wait_for_timeout(250)
         comprueba(await modo() == "mapa", "la guía termina en el mapa")
-        await pg.wait_for_timeout(300); await foto("09_mapa")
+        await pg.wait_for_timeout(1300); await foto("09a_mapa_avanza")      # el camino avanza por el tramo hasta la fase 2
+        await pg.wait_for_timeout(2600); await foto("09_mapa")
+        oro = await pg.evaluate(TRAMOS_EN_ORO, json.loads((rutas.RAIZ / "assets/ui/mapa.json").read_text())["tramos"])
+        print("    pasos dorados junto a cada tramo:", oro)
+        comprueba(oro[0] >= 0.75 and all(x == 0 for x in oro[1:]), "el camino dorado sigue el tramo 1 → 2 y solo ese")
         comprueba(await pg.is_disabled("#fase3") and "próximamente" in (await pg.inner_text("#fase3")).lower(), "la fase 4 sale «Próximamente»")
         comprueba(not await pg.is_disabled("#fase1"), "la fase 2 se puede jugar")
 
