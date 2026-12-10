@@ -1,286 +1,337 @@
 {
   "T01": {
     "n": "Diablillo de la chimenea",
+    "apodo": "El Diablillo",
     "look": "Diablillo de hollín y llamas que asoma por una chimenea",
     "say": "¡No me tires agua! ¡Agua no, que me apago!"
   },
   "T02": {
     "n": "Espantapájaros de paja",
+    "apodo": "El Guardián del Trigal",
     "look": "Paja y palos, sombrero de ala ancha",
-    "say": "Soy de paja seca y crujiente… ¡ni una chispa cerca de mí, eh!"
+    "say": "Me rellenaron de verano. Lo único que me quita el sueño es la noche de las hogueras."
   },
   "T03": {
     "n": "Monstruo de hojarasca",
+    "apodo": "El Montón del Patio",
     "look": "Montón de hojas secas con dos ojos y una boca que cruje",
-    "say": "Que nadie abra la ventana, ¿eh? Me ha costado toda la tarde amontonarme."
+    "say": "Me costó todo el otoño juntarme. Cierra la puerta, que con una corriente me desparramo."
   },
   "T04": {
     "n": "Juguete de cuerda",
+    "apodo": "El Soldadito del Tic-Tac",
     "look": "Soldadito de cuerda con la llave girando en la espalda",
-    "say": "¡Tic, tac! Mientras nadie me atasque los engranajes con agua y tierra…",
+    "say": "¡Tic, tac! Mis ruedecitas solo se atascan cuando piso un camino después de llover.",
     "tip": "Novedad: toca dos elementos seguidos para mezclarlos. Lo que descubras se queda en la rueda."
   },
   "T05": {
     "n": "Piedrecita gruñona",
+    "apodo": "La Gruñona",
     "look": "Roca pequeña con cejas enfadadas",
-    "say": "Soy dura como una roca. Solo el fuego que sale de la tierra podría fundirme."
+    "say": "Soy más dura que un mal día. Solo me ablanda lo que escupen las montañas que humean."
   },
   "T06": {
     "n": "Gota de gelatina",
+    "apodo": "La Temblona",
     "look": "Gelatina verde que tiembla",
-    "say": "¡Soy blandita y me escurro! Con agua y viento frío me quedaría tiesa…"
+    "say": "Bailo y tiemblo sin parar. Solo una noche en el congelador me ha dejado quieta."
   },
   "T07": {
     "n": "Cazo con patas",
+    "apodo": "El Cocinillas",
     "look": "Cazo de hierro con patitas y la tapa como sombrero",
-    "say": "¡Soy de hierro! Cuando el fuego sube al cielo y truena, me escondo."
+    "say": "¡Clonc! En la cocina mando yo, pero cuando el cielo se raja de luz, me meto en el armario."
   },
   "T08": {
     "n": "Murciélago de escarcha",
+    "apodo": "El Vampirito de Enero",
     "look": "Murciélago con alas de hielo, vuela",
-    "say": "¡Desde aquí arriba no me alcanzas!",
+    "say": "Revoloteo por encima de tu sombrero. Con una buena hoguera, me quedo en charquito.",
     "tip": "Novedad: aparece el anillo de alturas, en el centro. Elige primero la altura y luego el elemento."
   },
   "J01": {
     "n": "Señora de la Niebla",
+    "apodo": "La Señora Gris",
     "look": "Dama gigante de niebla con corona de humo. Primer jefe",
-    "say": "En mi niebla todos se pierden. Ningún viento ha llegado nunca hasta mi corona."
+    "say": "Nadie ve dos pasos en mi reino. Mi corona está muy alta, pero una buena ráfaga me despeinaría."
   },
   "T10": {
     "n": "Raíz carnívora",
+    "apodo": "La Muerdetobillos",
     "look": "Planta con dientes que asoma del suelo",
-    "say": "Te espero aquí abajo, bien enterradita."
+    "say": "Muerdo tobillos desde mi agujero. Sueño con jardineros y tengo pesadillas con fogatas."
   },
   "T11": {
     "n": "Bandido de niebla",
+    "apodo": "El Embozado",
     "look": "Capa y sombrero sobre un cuerpo de niebla",
-    "say": "Tu bolsa o tu vida. Y mírame a la cara, que estoy aquí delante."
+    "say": "¡La bolsa o la vida! Aquí me tienes, a tu altura. Date prisa, que si sopla brisa me esfumo."
   },
   "T12": {
     "n": "Escarabajo de hojalata",
+    "apodo": "El Correteador",
     "look": "Escarabajo de hojalata que corretea",
-    "say": "Clic, clac, por el suelo voy, brillando como una olla."
+    "say": "Clic, clac, corro entre tus botas, reluciente como una olla. Los días de truenos no salgo."
   },
   "B_POLILLA": {
     "n": "Polilla de papel",
+    "apodo": "La Lectora",
     "look": "Polilla con alas de páginas arrancadas de un libro, revoloteando por encima de ti",
-    "say": "Vivo entre libros viejos, revoloteando. Lo único que temo es una buena corriente.",
+    "say": "Me arranqué de un libro viejo. Revoloteo sobre tu sombrero hasta que alguien abre la ventana.",
     "tip": "Desde aquí, el tramo «Aprender»: en el juego salen al azar; en el prototipo van en orden."
   },
   "B_SETA": {
     "n": "Seta del bosque",
+    "apodo": "El Sombrerito",
     "look": "Una seta grande que asoma del suelo, con ojos bajo el sombrero",
-    "say": "Crezco a ras de suelo, donde nadie mira. Con un poco de lluvia, me pongo más grande."
+    "say": "Broté en una noche, a ras de suelo. No temo a los que traen cesta; a la quema de rastrojos, sí."
   },
   "B_CICLOPE": {
     "n": "Cíclope pastor",
+    "apodo": "El Pastor",
     "look": "Pastor robusto de un solo ojo enorme, con su cayado",
-    "say": "Con este ojo veo cada oveja del valle. ¿Quién va a pillarme por sorpresa?"
+    "say": "Te miro de frente, como a mis ovejas. Solo parpadeo cuando sopla el viento del desierto."
   },
   "B_ANGUILA": {
     "n": "Anguila de tormenta",
+    "apodo": "La Cosquillas",
     "look": "Anguila azul con rayas que chisporrotean, flotando a tu altura",
-    "say": "¡Bzzt! Mientras no me toque nada que venga de la tierra, sigo cargadita."
+    "say": "Floto a la altura de tu nariz y quien me toca da un brinco. Lo que me apaga es pisar el suelo."
   },
   "B_MEDUSA": {
     "n": "Medusa flotante",
+    "apodo": "La Sombrilla",
     "look": "Medusa de gelatina violeta que flota por encima de ti",
-    "say": "Floto, floto… Soy blandita y fresquita, pero no tanto como para quedarme tiesa."
+    "say": "Paseo sobre tu sombrero, blanda como un flan. Me pone tiesa dormir al raso en enero."
   },
   "B_TOPO": {
     "n": "Topo autómata",
+    "apodo": "El Minero",
     "look": "Topo de latón con taladro y engranajes, que asoma de un montón de tierra",
-    "say": "Cavo, cavo, nunca paro. Mis engranajes, siempre limpios… de momento."
+    "say": "Cavo bajo tus pies con dientes que giran. La tierra seca no me atasca; la otra, sí."
   },
   "V_MURC_BRASAS": {
     "n": "Murciélago de brasas",
+    "apodo": "El Duende del Tejado",
     "look": "Murciélago con alas de ascuas que vuela soltando chispas",
-    "say": "¡Desde aquí arriba lo quemo todo! Ojalá no llueva esta noche."
+    "say": "Duermo cabeza abajo en las chimeneas. Cuando el cielo se encapota, busco tejado."
   },
   "V_CUBITO": {
     "n": "Piedrecita helada",
+    "apodo": "La Prima Gruñona",
     "look": "Piedrecita cubierta de hielo y escarcha, con cara de pocos amigos, en el suelo",
-    "say": "Grrr. Aquí abajo, fresquito, nadie me molesta."
+    "say": "Parezco piedra, pero en agosto acabo en charco. Y del suelo no me levanto."
   },
   "B_OJO": {
     "n": "Ojo volador",
+    "apodo": "El Mirón",
     "look": "Un ojo enorme con alas de murciélago que te vigila desde arriba",
-    "say": "Te veo. Te veo. Nunca parpadeo, nunca."
+    "say": "Te vigilo desde arriba sin parpadear. Por eso nunca sobrevuelo la playa en día de viento."
   },
   "V_ESC_CRISTAL": {
     "n": "Escarabajo de cristal",
+    "apodo": "El Relumbrón",
     "look": "Escarabajo con el caparazón lleno de cristales violeta, que corretea por el suelo",
-    "say": "Mira qué transparente soy. Lo que no soporto es que me empañen."
+    "say": "Correteo entre tus botas. Se ve a través de mí… salvo después de una ducha caliente."
   },
   "V_LIMO": {
     "n": "Limo de la ciénaga",
+    "apodo": "El Escurridizo",
     "look": "Gelatina turbia del pantano, con ramitas y barro dentro",
-    "say": "Blop. Me escurro por el suelo y me cuelo por cualquier rendija."
+    "say": "Blop. Repto y me cuelo por cualquier rendija, salvo las noches en que la ciénaga cruje."
   },
   "B_GIGANTE": {
     "n": "Gigante de piedra",
+    "apodo": "El Coloso",
     "look": "Gigante de bloques de piedra con la cabeza entre las nubes. Jefe del Hado del Amor",
-    "say": "¿Quién anda ahí abajo? A mí no me rasca nada… salvo lo que arde en las entrañas de la tierra."
+    "say": "¿Quién anda ahí abajo? Mi cara está en las nubes, y solo me ablanda la sopa roja de la montaña."
   },
   "V_CAZO_COBRE": {
     "n": "Cazo de cobre",
+    "apodo": "El Abuelo de la Cocina",
     "look": "Cazo de cobre con patitas y verdín en las juntas",
-    "say": "Qué bien brillo, ¿eh? Cuando hay tormenta, me escondo debajo de la mesa."
+    "say": "Aquí me tienes, a tu altura, con mi verdín de abuelo. Cuando restalla el cielo, corro a esconderme."
   },
   "C26": {
     "n": "Ascua vigía",
+    "apodo": "El Vigía",
     "look": "Una ascua grande con ojos, quieta al fondo, a lo lejos",
-    "say": "Yo me quedo aquí al fondo, bien lejos de ti. No sé lanzar nada… pero ¿para qué iba a acercarme?",
-    "tip": "Novedad: el anillo de tipos, por fuera. Elige altura, elemento y tipo: al tocar el tipo, el hechizo sale. Disparo: para los que se quedan lejos y no te atacan desde allí."
+    "say": "Te miro a los ojos desde lejos y no te tiro nada. Mi genio no aguanta un chaparrón.",
+    "tip": "Novedad: el anillo de tipos, por fuera. Elige altura, elemento y tipo: al tocar el tipo, el hechizo sale. El tipo depende de cómo se porta cada villano."
   },
   "C27": {
     "n": "Enjambre de luciérnagas de chispa",
+    "apodo": "La Pandilla",
     "look": "Una nube de bichitos que chisporrotean en azul y vuelan todos juntos",
-    "say": "¡Bzzt! ¡Bzzt! Ninguna va sola: si te metes con una, te metes con todas.",
-    "tip": "Explosión: para los que son muchos y van juntos."
+    "say": "Ninguna vuela sola, ni ha tocado nunca el suelo: quien lo toca se queda a oscuras."
   },
   "C28": {
     "n": "Cañoncito de hierro",
+    "apodo": "El Bocazas",
     "look": "Un cañón de hierro con patas cortas, de pie frente a ti, cargado hasta la boca",
-    "say": "¡Pum! ¡Pum! Tengo balas de sobra para ti. Lo único que me da miedo son las tormentas.",
-    "tip": "Escudo: para los que te lanzan proyectiles. Se los devuelves."
+    "say": "Escupo más de lo que hablo. Cuando el cielo ruge, me tiemblan los remaches."
   },
   "C29": {
     "n": "Caracol de escarcha",
+    "apodo": "El de la casa a cuestas",
     "look": "Caracol de hielo con una concha gruesa y helada, pegado al suelo",
-    "say": "Me meto en mi concha y aquí no entra nadie. Yo voy por el suelo, despacito.",
-    "tip": "Golpe: rompe caparazones, conchas y costras."
+    "say": "Despacito por el suelo, sin prisa. Al calor de la lumbre, hasta yo correría… cuesta abajo."
   },
   "C30": {
     "n": "Sapo de roca",
+    "apodo": "Don Perfecto",
     "look": "Un sapo de piedra muy hinchado, de pie, que no para de presumir",
-    "say": "¡Croac! ¡Mírame bien! ¿Has visto alguna vez una roca tan redonda, tan grande y tan perfecta?",
-    "tip": "Mutación: para los que presumen de su tamaño o de su forma. Lo transforma."
+    "say": "¡Croac! Mírame: redondo, enorme, perfecto. Yo solo me derrito por los volcanes."
   },
   "B_TORTUGA": {
     "n": "Tortuga de brasas",
+    "apodo": "La Abuela Acorazada",
     "look": "Tortuga con una concha de roca negra agrietada de brasas, a ras de suelo",
-    "say": "Me arrastro despacito y calentita. Mi caparazón no lo atraviesa nadie.",
+    "say": "Parezco roca, pero dentro guardo rescoldos. Nada me apaga el humor como un día de lluvia.",
     "tip": "Desde aquí, el tramo «Combinar»: cuentan las tres piezas."
   },
   "B_NUBE": {
     "n": "Nube de tormenta",
+    "apodo": "La Repartidora",
     "look": "Nube negra con ojos de relámpago que lanza rayos desde arriba",
-    "say": "¡Toma, y toma, y toma! ¿Te gustan mis rayos? Tengo muchos más."
+    "say": "¡Toma, y toma, y toma! Desde arriba reparto de sobra. Que nadie me ponga los pies en el suelo."
   },
   "B_TORRE": {
     "n": "Hechicero de humo en su torre",
+    "apodo": "El Ermitaño de la Torre",
     "look": "Un hechicero de humo asomado a lo alto de una torre lejana",
-    "say": "Desde aquí no me alcanzas. Y yo de hechizos a distancia no sé nada, así que aquí me quedo."
+    "say": "Yo no lanzo nada: estudio. Y cierro bien las ventanas, que con una corriente me disperso."
   },
   "V_AVISPAS": {
     "n": "Enjambre de avispas mecánicas",
+    "apodo": "La Colmena",
     "look": "Avispas de latón con engranajes, volando en grupo",
-    "say": "¡Bzzz! ¡Somos legión! Y nuestros engranajes giran como la seda."
+    "say": "¡Bzzz! Volamos en formación y giramos como la seda. Por encima de la pocilga, ni locas."
   },
   "B_CANGREJO": {
     "n": "Cangrejo de roca",
+    "apodo": "El Pellizcos",
     "look": "Cangrejo con caparazón de piedra y percebes, pegado al suelo",
-    "say": "Clac, clac. Acércate, que mi caparazón no lo rompe ni el mar."
+    "say": "Clac, clac. Mil mareas y ni una grieta en mi coraza. Acércate, que te pellizco los tobillos."
   },
   "B_MIMO": {
     "n": "Mimo de espejos",
+    "apodo": "El Imitador",
     "look": "Mimo hecho de trozos de espejo, posando sin parar",
-    "say": "Mírame bien: soy la figura más perfecta que has visto. Puedo ser cualquiera… incluso tú."
+    "say": "Mírate en mí: soy la figura más perfecta del mundo. Ah, y no me eches el aliento."
   },
   "V_SAPO_GEL": {
     "n": "Rey sapo baboso",
+    "apodo": "Su Majestad",
     "look": "Sapo con corona, chorreando baba verde, muy hinchado",
-    "say": "¡Croac! ¡Soy el más grande y el más bonito del pantano! Y esta baba tan fresquita me sienta de maravilla."
+    "say": "¡Croac! Admira mi papada real, la más hermosa del reino. Lástima que el invierno me deje tieso."
   },
   "V_CANON_HIELO": {
     "n": "Cañoncito de hielo",
+    "apodo": "El Artillero",
     "look": "Cañón con patas cubierto de escarcha, que dispara bolas de nieve",
-    "say": "¡Pum! ¡Bolazo de nieve! Tengo munición para todo el invierno."
+    "say": "¡Pum! Escupo frío y nunca se me acaba… salvo si me arriman a la estufa."
   },
   "V_VIGIA_GEL": {
     "n": "Gota vigía",
+    "apodo": "El Centinela",
     "look": "Gota de gelatina verde quieta al fondo, sobre una loma",
-    "say": "Yo te miro desde aquí, que de lejos se tiembla más tranquilo."
+    "say": "Desde mi loma te veo de frente. No te tiro nada: de lejos se tiembla más tranquilo."
   },
   "V_CARACOL_HOJ": {
     "n": "Caracol de hojalata",
+    "apodo": "El Casero",
     "look": "Caracol con una concha de hojalata remachada, pegado al suelo",
-    "say": "Dentro de mi concha no me alcanza nadie. Bueno… salvo los días de tormenta."
+    "say": "Aquí dentro no entra nadie… salvo el chasquido del cielo, que se cuela por mi tejado."
   },
   "V_MOSCAS": {
     "n": "Enjambre de moscas de hollín",
+    "apodo": "La Muchedumbre",
     "look": "Nube de moscas de hollín que vuelan todas juntas",
-    "say": "Bzzz… Somos muchas y vamos juntas. Ni se te ocurra abrir la ventana."
+    "say": "Bzzz… Donde va una, van mil, y todas tiznando. Nos espanta cualquier abanico."
   },
   "V_CICLOPE_HONDA": {
     "n": "Cíclope hondero",
+    "apodo": "El de la Puntería",
     "look": "Pastor de un solo ojo que gira una honda cargada de piedras",
-    "say": "¡Fiu, fiu! Con este ojo no fallo ni una pedrada."
+    "say": "¡Fiu, fiu! Con este ojo no fallo ni una pedrada… mientras no se levante la calima."
   },
   "V_SAPO_BRASAS": {
     "n": "Sapo de brasas",
+    "apodo": "El Coqueto",
     "look": "Sapo de carbón con grietas de fuego y el buche al rojo",
-    "say": "¡Croac! ¡Mira qué buche tan grande y tan rojo! Soy el sapo más bonito del volcán."
+    "say": "¡Croac! ¿Has visto buche más colorado? Un buen chapuzón y se me bajarían los humos."
   },
   "V_SETAS": {
     "n": "Corro de setas",
+    "apodo": "La Familia",
     "look": "Tres setas que asoman juntas del suelo",
-    "say": "Donde sale una, salimos todas. Somos familia."
+    "say": "Donde asoma una, asomamos todas. En esta familia nadie sale la noche de San Juan."
   },
   "V_VIGIA_PIEDRA": {
     "n": "Piedra vigía",
+    "apodo": "El Viejo Vigía",
     "look": "Una roca con ojos, quieta al fondo sobre una loma",
-    "say": "Llevo mil años aquí, mirando de lejos. No pienso moverme ni para tirarte nada."
+    "say": "Mil años aquí, lejos y de frente. No me muevo ni para tirarte nada: soy de ideas fijas."
   },
   "V_MURC_HOJALATA": {
     "n": "Murciélago de hojalata",
+    "apodo": "El Tuercas",
     "look": "Murciélago de hojalata que te tira tuercas desde arriba",
-    "say": "¡Clinc, clinc! ¡Toma tuerca! Y otra, y otra."
+    "say": "¡Clinc! Te llueven tuercas desde arriba. Solo el cielo podría fulminarme."
   },
   "V_TROPA": {
     "n": "Tropa de soldaditos de cuerda",
+    "apodo": "El Pelotón",
     "look": "Tres soldaditos de cuerda marchando juntos",
-    "say": "¡Un, dos! ¡Un, dos! Ninguno se queda atrás. Tic, tac."
+    "say": "¡Un, dos! Tic, tac. Ninguno se queda atrás… salvo en las trincheras encharcadas."
   },
   "V_ANGUILA_R": {
     "n": "Anguila relámpago",
+    "apodo": "La Estirada",
     "look": "Anguila de luz azul y blanca, estirada y presumida",
-    "say": "¿Has visto alguna vez una anguila tan larga y tan brillante? ¡Bzzt! Soy perfecta."
+    "say": "Ponte a mi altura, si puedes: ¿anguila más larga y fina? Jamás me rebajo a tocar el suelo."
   },
   "V_ESC_HIELO": {
     "n": "Escarabajo de escarcha",
+    "apodo": "El Blindadito",
     "look": "Escarabajo con el caparazón cubierto de escarcha, que corretea por el suelo",
-    "say": "Mi caparazón es duro y frío como el invierno."
+    "say": "Correteo entre tus botas, con la espalda bien dura. No me arrimes al brasero, que me ablando."
   },
   "V_CANON_CRISTAL": {
     "n": "Cañoncito de cristal",
+    "apodo": "El Escupidor",
     "look": "Cañón al que le brotan cristales violeta, que dispara esquirlas",
-    "say": "¡Pum! ¡Esquirlas para ti! Y mira qué cristales tan limpios me salen."
+    "say": "¡Pum! ¡Pum! Escupo de lo más fino. Solo me nubla la vista una olla hirviendo."
   },
   "V_OJO_PRESUMIDO": {
     "n": "Ojo presumido",
+    "apodo": "El Galán",
     "look": "Ojo volador con pestañas largas que no para de presumir",
-    "say": "¿Has visto pestañas más bonitas? Mírame bien, que yo te miro sin pestañear."
+    "say": "Mírame bien, aquí arriba: ¿has visto pestañas más largas? Las dunas me hacen llorar."
   },
   "V_TOPOS": {
     "n": "Topos autómatas",
+    "apodo": "La Cuadrilla",
     "look": "Tres topos de latón que salen juntos de la tierra",
-    "say": "¡Cavamos en equipo! Clanc, clanc, los engranajes siempre a punto."
+    "say": "¡Clanc, clanc! Cavamos en equipo y no paramos… hasta que riegan el huerto."
   },
   "B_HIDRA": {
     "n": "Hidra de cristal",
+    "apodo": "La de las Cuatro Cabezas",
     "look": "Hidra gigante de cristal con cuatro cabezas. Jefe del Hada Helada",
-    "say": "¡Córtame una cabeza y saldrán dos! Somos muchas, y todas igual de transparentes."
+    "say": "Somos cuatro cabezas y todas te miran desde arriba. A ninguna le gusta la sauna."
   },
   "V_BANDIDO_ARENA": {
     "n": "Bandido de arena",
+    "apodo": "El Forastero",
     "look": "Bandido con poncho y cuerpo de arena que te tira puñados de polvo",
-    "say": "¡Arena a los ojos! El polvo del desierto no lo para nadie… salvo un buen chaparrón."
+    "say": "¡Toma, a los ojos! Tengo puñados de sobra. Solo me para un cielo que cae a cántaros."
   },
   "V_MEDUSA_CH": {
     "n": "Medusa de chispas",
+    "apodo": "La Lejana",
     "look": "Medusa de electricidad que flota lejos, por encima de ti",
-    "say": "Floto aquí arriba, lejos y tranquilita. Yo no sé tirar rayos… solo los llevo puestos."
+    "say": "Floto lejos y en lo alto, sin tirarte nada. Si toco el suelo, me quedo descargada."
   }
 }

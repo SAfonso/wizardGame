@@ -97,28 +97,33 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 
 - Fondo de la escena y bola de barro siguen a la resolución antigua: rediseñarlos a 2x (el fondo lo dibuja el código del juego: pedir a jugabilidad que lo conecte).
 - Interfaz: rueda de hechizos, botones y carteles con el mismo estilo (maquetas en `assets/ui/`).
+- Dibujar al raptor, Grisaldo el Apagaluces (aspecto en `datos/historia.json`: capa gris remendada, seis farolillos colgando del cayado), para la intro y la última fase (pide: cuentacuentos).
 - Variantes de familia (`V_*`): rehacerlas a 2x a partir de su dibujo base, con matiz y detalles encima (ver `docs/estilo.md`).
 
 ## Historias
 
 | Tarea | Estado |
 |-------|--------|
-| **Acertijos** (Sergio, 10-dic): reescribir las frases de los 55 villanos como escalera de dificultad (solo el 1 obvio) y darle a cada uno un **apodo** que no delate, que es lo que se ve hasta vencerlo | en curso |
-| Consejos (`tip`) solo de mecánica: avisan de lo nuevo, nunca de qué tipo o elemento va con qué | en curso |
-| **Historia** (Sergio, 10-dic): un enemigo rapta a las hadas. Intro, fin del tutorial, explicación del menú, nombres y rótulos de las fases, textos al liberar cada hada → `datos/historia.json` | en curso |
-| Escribir los 10 primeros cuentos y leyendas del libro, más los que trae cada hada → `datos/cuentos.json` (el libro del menú los enseña) | pendiente |
-| Grimorio: nombres propios de los hechizos destacados y una línea por elemento → `datos/grimorio.json` (el grimorio del menú los enseña) | pendiente |
+| **Acertijos** (Sergio, 10-dic): reescribir las frases de los 55 villanos como escalera de dificultad (solo el 1 obvio) y darle a cada uno un **apodo** que no delate, que es lo que se ve hasta vencerlo | en revisión de Sergio |
+| Consejos (`tip`) solo de mecánica: avisan de lo nuevo, nunca de qué tipo o elemento va con qué (quitados los de C27–C30; el de C26 ya no dice qué es el disparo) | en revisión de Sergio |
+| **Historia** (Sergio, 10-dic): un enemigo rapta a las hadas. Intro, fin del tutorial, explicación del menú, nombres y rótulos de las fases, textos al liberar cada hada → `datos/historia.json` (raptor: Grisaldo el Apagaluces) | en revisión de Sergio |
+| Escribir los 10 primeros cuentos y leyendas del libro, más los que trae cada hada → `datos/cuentos.json` (el libro del menú los enseña). Hechos 18: 10 de El Hada de los Elementos (materiales, alturas, mezclas), 5 de El Hado del Amor (uno por tipo) y 3 de El Hada Helada (mentirosos y lengua partida) | en revisión de Sergio |
+| Grimorio: nombres propios de los hechizos destacados y una línea por elemento → `datos/grimorio.json` (el grimorio del menú los enseña). Las 26 líneas de elemento y 20 hechizos con nombre (los 2 del diseño y 18 que son solución entre el 26 y el 53) | en revisión de Sergio |
+| Cuentos de El Hado de los Sabores (hada 3, en el 105) y siguientes, cuando estén las reglas de los villanos 56–105 | pendiente |
+| Consejo (`tip`) del villano 1 que explique cómo se juega (mirar, leer y pulsar «Preparar ataque»): el juego ya no pone uno por defecto (pide: jugabilidad) | pendiente |
+| Campo opcional `art` (el, la, los, las) en `villanos_textos.json` para «¡Era el Murciélago de brasas!»; mientras falte, el juego lo deduce del nombre (pide: jugabilidad) | pendiente |
 | **Propuesta:** reacciones al fallar propias de cada villano (ahora son genéricas) | propuesta |
 
 ## Jugabilidad
 
 | Tarea | Estado |
 |-------|--------|
-| **Acertijos** (Sergio, 10-dic): quitar de la pantalla la línea de descripción; mientras luchas se ve el apodo y el nombre real se descubre al vencer | en curso |
-| **Primera vez** (Sergio, 10-dic): sin partida guardada, empieza directamente con la historia y el tutorial (villanos 1–10). El modo desarrollador sigue como está para pruebas | en curso |
-| **Fin del tutorial:** animación de éxito, el hada liberada y una explicación guiada del menú (grimorio y libro de cuentos) | en curso |
-| **Menú principal** con mapa, grimorio, libro de cuentos y bestiario; la partida se guarda en la última hada | en curso |
-| **Mapa de fases:** cada punto es un tramo entre hadas; al empezar una fase sale su rótulo con el nombre (bosque, páramo…) | en curso |
+| **Acertijos** (Sergio, 10-dic): quitar de la pantalla la línea de descripción; mientras luchas se ve el apodo y el nombre real se descubre al vencer («¡Era el…!»). El consejo solo enseña `tip` | en revisión de Sergio |
+| **Primera vez** (Sergio, 10-dic): sin partida guardada, empieza directamente con la historia (viñetas de la intro) y el rótulo de la fase 1. El modo desarrollador sigue como está, salta al combate y tiene «Borrar partida» | en revisión de Sergio |
+| **Fin del tutorial:** al vencer al 10, fuegos, chispas y el mago saltando; El Hada de los Elementos «¡Liberada!» con su texto; fin_tutorial y explicación guiada de los cuatro botones del menú; termina en el mapa | en revisión de Sergio |
+| **Menú principal** (Continuar → mapa, Grimorio, Libro de cuentos, Bestiario); la partida se guarda en el hada (localStorage, con respaldo en memoria); bestiario, hechizos y mezclas se apuntan al momento | en revisión de Sergio |
+| **Mapa de fases:** siete puntos, terminadas marcadas, la actual destacada, del 56 en adelante «Próximamente»; rótulo animado al empezar; al liberar el hada, vuelta al mapa; si pierdes, al inicio de la fase. Mapa provisional dibujado en el canvas hasta que esté `assets/ui/MAPA.png` | en revisión de Sergio |
+| Conectar el mago de frente (`MAGO_FRENTE`) y el mapa dibujado (`MAPA.png` + `mapa.json`): ya se usan solos si existen; revisar cómo quedan cuando el artista los entregue | pendiente |
 | Efectos que no admiten tamaño (chispas de impacto, salpicaduras, carga del bastón) se ven pequeños a 2x: ajustarlos uno a uno | pendiente |
 | Orden al azar por tramo, como dice el diseño (cada tramo es una bolsa); el modo desarrollador mantiene el orden fijo | pendiente |
 | **Propuesta:** que cada villano contraataque a su manera (ahora todos lanzan el mismo proyectil morado) | propuesta |

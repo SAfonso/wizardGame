@@ -1,0 +1,39 @@
+{
+  "raptor": {
+    "nombre": "Grisaldo el Apagaluces",
+    "aspecto": "Hechicero alto y flaco, de capa gris remendada y barba como ceniza. De su cayado cuelgan seis farolillos apagados; en cada uno, un hada presa."
+  },
+  "intro": [
+    "Seis hadas cuidaban la magia del valle, y cada noche el cielo brillaba con sus seis luces.",
+    "Una noche sin luna llegó Grisaldo el Apagaluces y las encerró, una a una, en sus farolillos.",
+    "Sin ellas, el valle se llenó de criaturas revoltosas, cada una con su capricho y su punto flaco.",
+    "Un joven mago cogió su bastón y su sombrero. «Voy a por ellas», dijo. Y salió de la aldea."
+  ],
+  "fin_tutorial": {
+    "titulo": "¡El Hada de los Elementos es libre!",
+    "texto": "La aldea respira tranquila y la primera luz vuelve al cielo. Quedan cinco farolillos."
+  },
+  "menu": {
+    "mapa": "El mapa: cada punto es un tramo del viaje hasta la guarida de Grisaldo.",
+    "grimorio": "El grimorio: aquí se apuntan los hechizos que descubres. Las siluetas son los que te faltan.",
+    "libro": "El libro de cuentos: viene bien leer antiguos cuentos y leyendas de vez en cuando para descubrir nuevas formas.",
+    "bestiario": "El bestiario: cada villano que vences, con su nombre verdadero."
+  },
+  "fases": [
+    {"num": 1, "nombre": "Villacandil", "lema": "Toda aventura empieza en la puerta de casa.", "terreno": "aldea", "desde": 1, "hasta": 10, "hada": 0},
+    {"num": 2, "nombre": "El Bosque Murmurante", "lema": "Escucha bien: aquí hasta las hojas tienen algo que contar.", "terreno": "bosque", "desde": 11, "hasta": 25, "hada": 1},
+    {"num": 3, "nombre": "El Páramo sin Abrigo", "lema": "Sin un árbol donde esconderse, cada cual se porta a su manera.", "terreno": "páramo", "desde": 26, "hasta": 55, "hada": 2},
+    {"num": 4, "nombre": "La Ciénaga de las Lenguas", "lema": "Aquí hay lenguas que mienten. Fíate de tus ojos.", "terreno": "ciénaga", "desde": 56, "hasta": 105, "hada": 3},
+    {"num": 5, "nombre": "Los Picos del Silencio Blanco", "lema": "Cuanto más subes, más fino el aire y más fino el acertijo.", "terreno": "montaña helada", "desde": 106, "hasta": 165, "hada": 4},
+    {"num": 6, "nombre": "Las Dunas del Espejismo", "lema": "Lo que ves tiembla con el calor; lo que sabes, no.", "terreno": "desierto", "desde": 166, "hasta": 225, "hada": 5},
+    {"num": 7, "nombre": "La Torre de los Farolillos", "lema": "Las seis luces vuelven a brillar. Ahora, a por el Apagaluces.", "terreno": "guarida del raptor", "desde": 226, "hasta": 250, "hada": null}
+  ],
+  "hadas": [
+    {"nombre": "El Hada de los Elementos", "liberada": "«¡Por fin respiro! Fuego, agua, tierra y aire vuelven a mí. Desde hoy, si caes, volverás a mi lado.»"},
+    {"nombre": "El Hado del Amor", "liberada": "«Ahí dentro solo podía querer salir. Gracias, mago: ahora puedo volver a querer todo lo demás.»"},
+    {"nombre": "El Hada Helada", "liberada": "«¡Qué calor hacía en ese farolillo! Lo que viene es más difícil: piensa en frío.»"},
+    {"nombre": "El Hado de los Sabores", "liberada": "«¡Qué soso era ese encierro! Tu victoria me sabe a gloria. Seguimos.»"},
+    {"nombre": "El Hado Oscuro", "liberada": "«Dicen que soy la sombra del grupo, pero hasta una sombra necesita luz. Gracias por devolvérmela.»"},
+    {"nombre": "El Hada Mantium", "liberada": "«Ya volvemos a ser seis. Grisaldo se ha quedado a oscuras en su torre: vamos a hacerle una visita.»"}
+  ]
+}

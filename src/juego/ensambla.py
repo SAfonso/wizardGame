@@ -22,7 +22,21 @@ d, hd = {}, []
 for k, f in fuentes.items():
     if rutas.sprite_hd(k).exists(): d[k] = b64(rutas.sprite_hd(k)); hd.append(k)
     else: d[k] = b64(rutas.sprite_1x(f))
+# opcionales: si aún no existen, el juego usa lo provisional (el mago de espaldas, el mapa dibujado en el canvas)
+if rutas.sprite_hd("MAGO_FRENTE").exists(): d["MAGO_FRENTE"] = b64(rutas.sprite_hd("MAGO_FRENTE")); hd.append("MAGO_FRENTE")
+UI = rutas.RAIZ / "assets" / "ui"
+if (UI / "MAPA.png").exists(): d["MAPA"] = b64(UI / "MAPA.png"); hd.append("MAPA")   # 320x288: a doble resolución
+
+def opcional(f):            # los JSON del cuentacuentos y del artista: null si faltan o están a medias
+    try: return json.loads(f.read_text())
+    except (OSError, ValueError) as e:
+        if f.exists(): print(f"aviso: {f.name} no se puede leer ({e}); se usan los textos provisionales")
+        return None
+extra = {"__HISTORIA__": opcional(rutas.DATOS / "historia.json"), "__CUENTOS__": opcional(rutas.DATOS / "cuentos.json"),
+         "__GRIMORIO__": opcional(rutas.DATOS / "grimorio.json"), "__MAPA__": opcional(UI / "mapa.json")}
+for k, x in extra.items(): s = s.replace(k, json.dumps(x, ensure_ascii=False))
 rutas.BUILD.mkdir(exist_ok=True)
 (rutas.BUILD / "index.html").write_text(s.replace("__IMGS__", json.dumps(d)).replace("__HDK__", json.dumps(hd)))
 shutil.copy(rutas.FX_JS, rutas.BUILD / "pfx.js")
-print(f"build/index.html montado; a doble resolución: {len(hd)} de {len(fuentes)} sprites")
+print(f"build/index.html montado; a doble resolución: {len(hd)} de {len(d)} imágenes")
+print("datos opcionales:", ", ".join(f"{k.strip('_').lower()} {'sí' if x is not None else 'no (provisional)'}" for k, x in extra.items()))

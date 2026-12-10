@@ -39,11 +39,56 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .cine button{margin-top:8px;padding:8px 18px;border:3px solid var(--line);background:var(--gold);color:var(--line);font-weight:600;min-height:44px}
 .verHadas{padding:0 16px 18px;font-size:13px;color:var(--dim);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .verHadas button{padding:6px 10px;border:2px solid var(--line);background:var(--panel);font-size:13px;min-height:36px}
+.top .mini{padding:4px 10px;border:2px solid var(--line);background:var(--panel);font:12px/1 Silkscreen,monospace;color:var(--ink);min-height:32px}
+.case:not([data-modo=combate]):not([data-modo=celebra]) .soloCombate{visibility:hidden}
+/* rótulo de fase: «Fase N», el nombre y el lema, unos 2,5 s */
+.rotulo{position:absolute;inset:0;display:none;place-content:center;text-align:center;gap:2px;pointer-events:none;background:linear-gradient(transparent 22%,rgba(7,6,13,.75) 34% 66%,transparent 78%)}
+.rotulo.on{display:grid;animation:rotFuera .35s ease-in 2.15s forwards}
+.rotulo p{margin:0}
+.rotulo .r1{font:13px Silkscreen,monospace;color:var(--gold);letter-spacing:.2em;animation:rotCae .45s cubic-bezier(.3,1.6,.6,1) both}
+.rotulo .rRaya{height:4px;background:var(--gold);border:1px solid var(--line);margin:6px auto;width:0;animation:rotRaya .5s ease-out .3s forwards}
+.rotulo .r2{font-size:30px;font-weight:600;line-height:1.05;text-shadow:3px 3px 0 var(--line);padding:0 12px;animation:rotCrece .5s cubic-bezier(.3,1.5,.6,1) .45s both}
+.rotulo .r3{font-size:15px;color:var(--dim);padding:6px 20px 0;animation:rotAparece .6s ease-out .95s both}
+@keyframes rotCae{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:none}}
+@keyframes rotRaya{to{width:60%}}
+@keyframes rotCrece{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+@keyframes rotAparece{from{opacity:0}to{opacity:1}}
+@keyframes rotFuera{to{opacity:0}}
+/* pantallas fuera del combate: historia, menú, mapa, grimorio, libro y bestiario */
+.panel{padding:14px 16px 18px;display:grid;gap:10px;align-content:start;min-height:260px}
+#combate{display:flex;flex-direction:column}
+.panel[hidden],#combate[hidden]{display:none}
+.panel h2{margin:0;font-size:22px;font-weight:600;line-height:1.1}
+.panel h3{margin:6px 0 0;font:13px Silkscreen,monospace;color:var(--gold);font-weight:400}
+.panel .texto{background:var(--panel);border:3px solid var(--line);padding:12px 14px;font-size:17px;margin:0}
+.panel .texto p{margin:0 0 .6em}.panel .texto p:last-child{margin:0}
+.panel .nota{font-size:14px;color:var(--dim);margin:0}
+.pBtns{display:grid;gap:10px}
+.pBtns button,.opc{padding:12px 14px;font-size:18px;font-weight:600;background:var(--panel);color:var(--ink);border:4px solid var(--line);box-shadow:0 4px 0 var(--line);min-height:52px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pBtns button.prin{background:var(--gold);color:var(--line);justify-content:center;text-align:center}
+.pBtns button small,.opc small{font:11px Silkscreen,monospace;opacity:.8;font-weight:400}
+.pBtns button[disabled]{opacity:.45;cursor:default}
+.pBtns button:active:not([disabled]){transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+.puntitos{display:flex;gap:6px;justify-content:center}.puntitos i{width:8px;height:8px;background:#3a3458;border:2px solid var(--line)}.puntitos i.on{background:var(--gold)}
+/* explicación guiada del menú: un botón resaltado y su frase debajo */
+.guia .pBtns button{opacity:.35}
+.guia .pBtns button.foco{opacity:1;outline:4px solid var(--gold);outline-offset:3px;animation:late 1s ease-in-out infinite}
+@keyframes late{50%{outline-color:#fff6c4}}
+.globo{background:var(--line);color:var(--ink);border:3px solid var(--gold);padding:10px 12px;font-size:16px;margin:0;position:relative}
+.globo::before{content:"";position:absolute;left:24px;top:-11px;border:8px solid transparent;border-bottom-color:var(--gold);border-top:0}
+.lista{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.lista li{background:var(--panel);border:3px solid var(--line);padding:8px 10px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center}
+.lista li b{font-weight:600}.lista li span{font-size:14px;color:var(--dim);grid-column:2}
+.lista li.no{opacity:.55}
+.lista .muestra{width:22px;height:22px;border:3px solid var(--line);grid-row:span 2}
+.lista img{image-rendering:pixelated;grid-row:span 3;max-width:96px;max-height:96px}
 </style>
-<div class="case">
-  <div class="top"><span>Villano <b id="nVill">1</b></span><span>Puntos <b id="score">0</b></span><span>Récord <b id="best">0</b></span></div>
+<div class="case" id="caja" data-modo="combate">
+  <div class="top"><span class="soloCombate">Villano <b id="nVill">1</b></span><span>Puntos <b id="score">0</b></span><span>Récord <b id="best">0</b></span><button class="mini soloCombate" id="menuBtn" hidden>Menú</button></div>
   <div class="screen"><canvas id="cv" width="320" height="288"></canvas><div class="banner" id="banner"></div>
-    <div class="cine" id="cine"><p class="cine1">¡Nueva hada!</p><p class="cine2" id="cineNombre"></p><p class="cine3" id="cineTexto"></p><button id="cineBtn">Continuar</button></div></div>
+    <div class="rotulo" id="rotulo" aria-live="polite"><p class="r1" id="rotNum"></p><div class="rRaya"></div><p class="r2" id="rotNombre"></p><p class="r3" id="rotLema"></p></div>
+    <div class="cine" id="cine"><p class="cine1" id="cineEtq">¡Liberada!</p><p class="cine2" id="cineNombre"></p><p class="cine3" id="cineTexto"></p><button id="cineBtn">Continuar</button></div></div>
+  <div class="panel" id="panel" hidden><div id="pCab"></div><div class="pBtns" id="pBtns"></div></div>
 
 <style>
 .dlg{padding:14px 16px 6px;display:grid;gap:8px}
@@ -51,7 +96,6 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .name h1{font-size:22px;line-height:1.05;margin:0;font-weight:600}
 .tries{display:flex;gap:6px}.tries i{width:12px;height:12px;background:var(--gold);border:2px solid var(--line)}.tries i.off{background:#3a3458}
 .say{background:var(--panel);border:3px solid var(--line);padding:12px 14px;font-size:17px;min-height:4.4em}
-.look{font-size:14px;color:var(--dim);margin:0}
 .msg{min-height:2.9em;font-size:15px;color:var(--gold);margin:0}
 .tip{font-size:14px;color:#9bdcff;margin:0}
 .go{margin:6px 16px 18px;padding:14px;font-size:19px;font-weight:600;background:var(--gold);color:var(--line);border:4px solid var(--line);box-shadow:0 5px 0 var(--line);min-height:56px}
@@ -59,17 +103,18 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .go[disabled]{opacity:.4;cursor:default}
 .legend{padding:0 16px 18px;font-size:12px;color:var(--dim)}
 </style>
+  <div id="combate">
   <div class="dlg">
     <div class="name"><h1 id="vName">…</h1><div class="tries" id="tries" aria-label="intentos"></div></div>
-    <p class="look" id="vLook"></p>
     <div class="say" id="vSay"></div>
     <p class="tip" id="tip"></p>
     <p class="msg" id="msg" aria-live="polite"></p>
   </div>
   <button class="go" id="goBtn">Preparar ataque</button>
+  </div>
   <div class="verHadas">Ver al hada desbloqueada: <button data-h="0">El Hada de los Elementos</button><button data-h="1">El Hado del Amor</button><button data-h="2">El Hada Helada</button><button data-h="3">El Hado de los Sabores</button><button data-h="4">El Hado Oscuro</button><button data-h="5">El Hada Mantium</button></div>
-  <div class="verHadas">Modo desarrollador: empezar en <select id="devSel" style="font:inherit;padding:6px;border:2px solid var(--line);background:var(--panel);color:inherit;max-width:60vw"></select><button id="devGo">Empezar aquí</button></div>
-  <p class="legend">Prototipo: del villano 1 al 55, hasta el Hada Helada, en orden fijo (en el juego, fuera del tutorial y la lección de tipos, salen al azar). Pensar es libre; al abrir la rueda corre el haz de luz. Efectos de <a href="https://github.com/patch-gg/pixelfx" style="color:inherit">pixelfx</a> (licencia MIT), que adapta los de Sprite Fusion.</p>
+  <div class="verHadas">Modo desarrollador: empezar en <select id="devSel" style="font:inherit;padding:6px;border:2px solid var(--line);background:var(--panel);color:inherit;max-width:60vw"></select><button id="devGo">Empezar aquí</button><button id="devBorra">Borrar partida (como la primera vez)</button></div>
+  <p class="legend">Prototipo: del villano 1 al 55, hasta el Hada Helada (fases 1 a 3), en orden fijo (en el juego, fuera del tutorial y la lección de tipos, salen al azar). Pensar es libre; al abrir la rueda corre el haz de luz. Efectos de <a href="https://github.com/patch-gg/pixelfx" style="color:inherit">pixelfx</a> (licencia MIT), que adapta los de Sprite Fusion.</p>
 </div>
 
 <style>
@@ -109,6 +154,58 @@ const PTS = {perfecta:100,alternativa:40,epica:300,primera:50};
 const HADA_EN = {10: 0, 25: 1};   // índice del villano → hada que se desbloquea justo antes: tras el villano 10 y tras el 25. El Hada Helada, tras el 55
 const TIPOS = ["Disparo","Explosión","Escudo","Golpe","Mutación"];
 const COLT = {Disparo:"#4a5aa0",Explosión:"#a04050",Escudo:"#3a7a90",Golpe:"#8a6038",Mutación:"#4f8a4a"};
+const BASE = ["Fuego","Agua","Tierra","Aire"];
+const ELEMENTOS = [...new Set(BASE.concat(Object.values(RECIPES)))];   // los 26 del grimorio
+
+// ---------- historia, cuentos y grimorio (del cuentacuentos; los incrusta ensambla.py si existen)
+const HISTORIA_DATOS = __HISTORIA__, CUENTOS_DATOS = __CUENTOS__, GRIMORIO_DATOS = __GRIMORIO__, MAPA_DATOS = __MAPA__;
+// PROVISIONAL: textos de relleno para probar el flujo mientras no existan datos/historia.json, cuentos.json y grimorio.json.
+// No son la historia: en cuanto el cuentacuentos escriba esos archivos, mandan ellos (campo a campo).
+const HISTORIA_PROV = {
+  intro: ["(provisional) Una noche, alguien se llevó a las hadas del reino.", "(provisional) Solo queda un mago con su bastón y muchas ganas de aprender.", "(provisional) Para rescatarlas tendrá que vencer a cada villano descubriendo su debilidad."],
+  fin_tutorial: {titulo: "(provisional) ¡Ya sabes luchar!", texto: "(provisional) Has liberado a la primera hada. Te guardará la partida y te traerá cuentos."},
+  menu: {mapa: "(provisional) El mapa: elige la fase que quieres jugar.", grimorio: "(provisional) El grimorio: los elementos que conoces y los hechizos con nombre.",
+         libro: "(provisional) El libro de cuentos: cada hada que liberas te trae uno.", bestiario: "(provisional) El bestiario: los villanos que has vencido, con su nombre de verdad."},
+  fases: [
+    {num:1, nombre:"La aldea", lema:"(provisional) Donde empieza todo", terreno:"aldea", desde:1, hasta:10, hada:0},
+    {num:2, nombre:"El bosque", lema:"(provisional) Entre hojas y raíces", terreno:"bosque", desde:11, hasta:25, hada:1},
+    {num:3, nombre:"El páramo", lema:"(provisional) Donde sopla el viento", terreno:"paramo", desde:26, hasta:55, hada:2},
+    {num:4, nombre:"La ciénaga", lema:"(provisional) Barro hasta las rodillas", terreno:"cienaga", desde:56, hasta:105, hada:3},
+    {num:5, nombre:"La montaña helada", lema:"(provisional) Arriba, donde todo cruje", terreno:"montana", desde:106, hasta:165, hada:4},
+    {num:6, nombre:"El desierto", lema:"(provisional) Arena y espejismos", terreno:"desierto", desde:166, hasta:225, hada:5},
+    {num:7, nombre:"La guarida", lema:"(provisional) Donde esperan las hadas", terreno:"guarida", desde:226, hasta:250, hada:null}],
+  hadas: [],
+};
+const HIST = {...HISTORIA_PROV, ...(HISTORIA_DATOS || {})};
+const CUENTOS = Array.isArray(CUENTOS_DATOS) ? CUENTOS_DATOS : [   // PROVISIONAL
+  {id:"prov-1", titulo:"(provisional) El cuento del hada", hada:0, texto:"(provisional) Aquí irá el primer cuento que trae El Hada de los Elementos."}];
+const GRIM = {elementos: {}, nombres: [], ...(GRIMORIO_DATOS || {})};
+
+// ---------- la partida: hadas liberadas, fase a la que has llegado, elementos, hechizos acertados y bestiario
+// Se guarda en localStorage; si el navegador no deja, se queda en memoria mientras la pestaña siga abierta.
+const CLAVE = "mago-partida";
+let memoria = null;
+const partidaNueva = () => ({hadas: [], fase: 0, known: BASE.slice(), hechizos: [], bestiario: [], puntos: 0, guiaVista: false});
+function cargaPartida(){
+  try { const t = localStorage.getItem(CLAVE); if (t) return {...partidaNueva(), ...JSON.parse(t)}; } catch(e){}
+  return memoria ? JSON.parse(memoria) : null;
+}
+function guardaPartida(){ memoria = JSON.stringify(part); try { localStorage.setItem(CLAVE, memoria); } catch(e){} }
+function borraPartida(){ memoria = null; try { localStorage.removeItem(CLAVE); } catch(e){} }
+let part = cargaPartida() || partidaNueva();
+const numDe = i => V[i].num || i + 1;                        // número del villano en la partida
+const faseDe = i => Math.max(0, HIST.fases.findIndex(f => numDe(i) >= f.desde && numDe(i) <= f.hasta));
+const jugable = f => HIST.fases[f] && HIST.fases[f].desde <= V.length;   // las que pasan del 55, «Próximamente»
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+const parrafos = t => String(t ?? "").split(/\n+/).map(x => `<p>${esc(x)}</p>`).join("");
+// «¡Era el Murciélago de brasas!»: artículo del nombre real. Si el texto trae «art», manda; si no, se deduce (PROVISIONAL).
+function articulo(vi){
+  if (vi.art) return vi.art;
+  const w = vi.n.split(" ")[0], raro = {Ascua: "el", "Raíz": "la", Nube: "la", "Espantapájaros": "el"};
+  if (raro[w]) return raro[w];
+  if (/[oe]s$/.test(w)) return "los"; if (/as$/.test(w)) return "las";
+  return /a$/.test(w) ? "la" : "el";
+}
 
 const $ = id => document.getElementById(id);
 const cv = $("cv"), cx = cv.getContext("2d"); cx.imageSmoothingEnabled = false;
@@ -131,6 +228,7 @@ function plat(g,cx,cy,rx,ry){ // plataforma ovalada, como en los combates de los
 function draw(){
   const g = cx; g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false; g.clearRect(0,0,160,144);
   if (cine) return drawCine(g);
+  if (modo !== "combate" && modo !== "celebra") return drawPantalla(g);
   ["#07060d","#0c0a18","#131026","#1b1734"].forEach((c,k)=>{g.fillStyle=c; g.fillRect(0,k*16,160,16)});
   g.fillStyle="#3a3458"; STARS.forEach(([x,y])=>g.fillRect(x,y,1,1));
   g.fillStyle="#e8e4f8"; g.fillRect(22,12,9,9); g.fillStyle="#bcb8cc"; g.fillRect(28,12,3,9); g.fillRect(22,19,9,2);
@@ -155,6 +253,7 @@ function draw(){
   if (imgs.MAGO?.complete){
     if (an.estela > 0){ g.globalAlpha = 0.3; dib(g, tinte(imgs.MAGO, "#9bdcff"), 12 + Math.round(an.ex || 0), 82 + Math.round(an.ey || 0)); g.globalAlpha = 1; }   // estela de la esquiva o del golpe
     dib(g, an.mFlash > 0 ? tinte(imgs.MAGO, "#ff5a50") : imgs.MAGO, 12 + Math.round(an.mdx), 82 + Math.round(an.mdy));   // de espaldas y cortado por abajo
+    if (an.mOro > 0){ g.globalAlpha = Math.min(0.25, an.mOro); dib(g, tinte(imgs.MAGO, "#ffd84a"), 12 + Math.round(an.mdx), 82 + Math.round(an.mdy)); g.globalAlpha = 1; }   // brillo dorado al celebrar
   }
 }
 const tintes = new Map();
@@ -182,7 +281,7 @@ function vBox(){
 
 // ---------- efectos (pixelfx, MIT; adapta los efectos de Sprite Fusion)
 const F = PFX, frame = F.createFrame(320, 288), ESC = 2;
-const an = {bola:null, rastro:[], vdx:0, vdy:0, mdx:0, mdy:0, vFlash:0, mFlash:0, shake:0, amp:0, estela:0, hunde:false, esc:1};
+const an = {bola:null, rastro:[], vdx:0, vdy:0, mdx:0, mdy:0, vFlash:0, mFlash:0, mOro:0, shake:0, amp:0, estela:0, hunde:false, esc:1};
 let VIVOS = [], tPrev = performance.now();
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function lanza(nombre, o, vida){                       // pone un efecto en escena; vida = segundos antes de apagarlo
@@ -217,7 +316,7 @@ function bucle(now){
     if (e.vida != null && e.edad > e.vida) e.fx.stop();
   }
   VIVOS = VIVOS.filter(e => !e.roto && !e.fx.done());
-  for (const k of ["vFlash","mFlash","shake","estela"]) an[k] = Math.max(0, an[k] - dt);
+  for (const k of ["vFlash","mFlash","mOro","shake","estela"]) an[k] = Math.max(0, an[k] - dt);
   draw();
   if (VIVOS.length){
     const id = cx.getImageData(0, 0, 320, 288), fondo = new Uint32Array(id.data.buffer.slice(0));
@@ -626,20 +725,27 @@ async function desbloqueaHada(n){
   }
   if (H.extra === "chispas") for (const [x, y, w] of [[62, 50, 0], [98, 44, 250], [70, 72, 500]]) setTimeout(() => lanza("hitSpark", {x, y, palette: H.pal}, 0.5), w);
   await wait(800);
+  $("cineEtq").textContent = H.nombre.startsWith("El Hado") ? "¡Liberado!" : "¡Liberada!";
   $("cineNombre").textContent = H.nombre;
-  $("cineTexto").textContent = "Guarda tu partida aquí y trae un cuento nuevo para tu libro.";
+  $("cineTexto").textContent = HIST.hadas?.[n]?.liberada || "(provisional) Te guardará la partida y te traerá un cuento nuevo para tu libro.";
   $("cine").classList.add("on");
   await new Promise(r => { $("cineBtn").onclick = r; });
   sol.fx.stop(); $("cine").classList.remove("on"); cine = null; VIVOS = [];
   ocupado = false; $("goBtn").disabled = false;
 }
-document.querySelectorAll(".verHadas button").forEach(b => b.onclick = async () => { if (ocupado) return; await desbloqueaHada(+b.dataset.h); draw(); });
+document.querySelectorAll(".verHadas button[data-h]").forEach(b => b.onclick = async () => { if (ocupado) return; await desbloqueaHada(+b.dataset.h); draw(); });
 window.__hada = n => desbloqueaHada(n);
 $("devSel").innerHTML = V.map((x, k) => `<option value="${k}">${x.num || k + 1} · ${x.n}</option>`).join("");
-$("devGo").onclick = () => { if (ocupado) return; closeWheel(); const k = +$("devSel").value;
-  const base = ["Fuego","Agua","Tierra","Aire"], mezclas = ["Vapor","Lava","Rayo","Barro","Hielo","Arena"];
-  st = {i:k, tries:0, score:0, ckI:k, ckScore:0, known: k >= 3 ? base.concat(mezclas) : base.slice(), over:false, gone:false};
-  show(); scrollTo({top:0, behavior:"smooth"}); };
+// Modo desarrollador: directo al combate, sin historia, en orden fijo y sin tocar la partida guardada
+function modoDev(k){
+  flujo++; closeWheel(); $("rotulo").classList.remove("on");
+  const mezclas = ["Vapor","Lava","Rayo","Barro","Hielo","Arena"];
+  st = {i:k, tries:0, score:0, ckI:k, ckScore:0, known: k >= 3 ? BASE.concat(mezclas) : BASE.slice(), over:false, gone:false, dev:true, fase:faseDe(k)};
+  pon("combate"); show();
+}
+$("devGo").onclick = () => { if (ocupado) return; modoDev(+$("devSel").value); scrollTo({top:0, behavior:"smooth"}); };
+$("devBorra").onclick = () => { if (ocupado) return; closeWheel(); borraPartida(); part = partidaNueva(); best = 0; try { localStorage.removeItem("mago-proto-best"); } catch(e){}
+  $("best").textContent = 0; primeraVez(); scrollTo({top:0, behavior:"smooth"}); };
 
 // ---------- interfaz
 function setTries(){ $("tries").innerHTML = [0,1,2].map(k=>`<i class="${k<st.tries?'off':''}"></i>`).join("") }
@@ -647,8 +753,9 @@ function banner(t){ const b=$("banner"); b.textContent=t; b.classList.toggle("on
 function show(){
   const vi = v(); st.gone=false; an.esc = 1; an.mut = null;
   $("nVill").textContent = vi.num || st.i+1; $("score").textContent = st.score; $("best").textContent = best;
-  $("vName").textContent = vi.n; $("vLook").textContent = vi.look; $("vSay").textContent = "«" + vi.say + "»";
-  $("tip").textContent = vi.tip || (st.i===0 ? "Mira al villano y lee lo que dice. Cuando sepas su debilidad, pulsa Preparar ataque." : "");
+  $("vName").textContent = vi.apodo || vi.n; $("vSay").textContent = "«" + vi.say + "»";   // el nombre real se descubre al vencerlo
+  $("tip").textContent = vi.tip || "";
+  $("menuBtn").hidden = !!st.dev || !part.hadas.length;
   $("msg").textContent = ""; setTries(); banner(""); draw();
   $("goBtn").textContent = "Preparar ataque"; $("goBtn").disabled = false; $("goBtn").onclick = openWheel;
 }
@@ -724,6 +831,7 @@ $("wheel").addEventListener("pointerdown", e=>{
     const key = [sel.el, el].sort().join("+"), mix = RECIPES[key];
     if (mix){
       if (!st.known.includes(mix)){ st.known.push(mix); $("msg").textContent = "¡Has descubierto " + mix + "!"; }
+      if (!st.dev && !part.known.includes(mix)){ part.known.push(mix); guardaPartida(); }
       sel.el = mix;
     } else sel.el = el;
   } else sel.el = el;
@@ -747,7 +855,14 @@ async function cast(){
     let pts = PTS[kind] + (st.tries===0 ? PTS.primera : 0);
     st.score += pts;
     banner(kind==="epica" ? "¡VICTORIA ÉPICA!" : kind==="perfecta" ? "¡Solución perfecta!" : "Vencido");
-    $("msg").textContent = `${spell}: +${pts} puntos` + (kind==="alternativa" ? ". Funciona, pero había una solución mejor." : kind==="epica" ? ". Has encontrado la combinación secreta." : ".")
+    $("vName").textContent = vi.n;
+    if (!st.dev){                                       // bestiario y hechizos acertados: se guardan al momento
+      if (!part.bestiario.includes(vi.id)) part.bestiario.push(vi.id);
+      const h = [hasDir() ? sel.dir : "", el, tipo || ""].join("|"); if (!part.hechizos.includes(h)) part.hechizos.push(h);
+      guardaPartida();
+    }
+    const art = articulo(vi);
+    $("msg").textContent = `¡${art.endsWith("s") ? "Eran" : "Era"} ${art} ${vi.n}! ${spell}: +${pts} puntos` + (kind==="alternativa" ? ". Funciona, pero había una solución mejor." : kind==="epica" ? ". Has encontrado la combinación secreta." : ".")
       + (st.tries===0 ? " Extra por acertar a la primera." : "");
     $("score").textContent = st.score; ocupado = false; $("goBtn").disabled = false; next();
     return;
@@ -779,7 +894,7 @@ async function fail(text){
     $("msg").textContent = text + " Su tercer ataque te alcanza.";
     st.over = true; saveBest();
     const fromHada = st.ckI > 0;
-    $("goBtn").textContent = fromHada ? "Volver al hada" : "Empezar de nuevo";
+    $("goBtn").textContent = !st.dev ? "Volver al inicio de la fase" : fromHada ? "Volver al hada" : "Empezar de nuevo";
     $("goBtn").onclick = ()=>{ st.i = st.ckI; st.score = st.ckScore; st.tries = 0; st.over = false; show(); };
     return;
   }
@@ -790,10 +905,24 @@ async function fail(text){
 window.__remate = (i, el) => { st.i = i; st.tries = 0; show(); animaVictoria(el); };
 window.__fallo = (el) => { sel = {dir: "Medio", el, tipo: hasTipo() ? "Disparo" : null}; cast(); };
 window.__probarSol = () => { const x = v(); window.__prueba(st.i, x.el, x.dir === "—" ? "Medio" : x.dir, x.tipo); };
-window.__prueba = (i, el, dir, tipo) => { st.i = i; st.tries = 0; show(); if (!st.known.includes(el)) st.known.push(el); sel = {dir, el, tipo: tipo || null}; cast(); };
+window.__resuelve = () => { const x = v(); if (ocupado) return;   // la solución, sin salir de la partida (como si hubieras descubierto la mezcla)
+  if (!st.known.includes(x.el)) st.known.push(x.el); if (!st.dev && !part.known.includes(x.el)){ part.known.push(x.el); guardaPartida(); }
+  sel = {dir: x.dir === "—" ? "Medio" : x.dir, el: x.el, tipo: x.tipo || null}; cast(); };
+window.__prueba = (i, el, dir, tipo) => { if (!st.dev) modoDev(i); st.i = i; st.tries = 0; show(); if (!st.known.includes(el)) st.known.push(el); sel = {dir, el, tipo: tipo || null}; cast(); };
 function saveBest(){ if (st.score > best){ best = st.score; try{localStorage.setItem("mago-proto-best", best)}catch(e){} } $("best").textContent = best; }
 function next(){
   const b = $("goBtn");
+  if (!st.dev){                                         // la partida: al acabar la fase, su hada; si no, el siguiente villano
+    const F_ = HIST.fases[st.fase];
+    if (numDe(st.i) >= F_.hasta || st.i === V.length - 1){
+      b.textContent = "…"; b.disabled = true; ocupado = true;
+      const tk = flujo; setTimeout(() => { if (tk === flujo) finFase(st.fase); }, 1400);
+      return;
+    }
+    b.textContent = "Siguiente villano";
+    b.onclick = () => { st.i++; st.tries = 0; show(); };
+    return;
+  }
   if (st.i === V.length-1){
     saveBest(); b.textContent = "Ver el Hada Helada";
     b.onclick = async ()=>{ await desbloqueaHada(2); draw(); fin(); };
@@ -802,7 +931,7 @@ function next(){
   function fin(){
     b.textContent = "Jugar otra vez";
     $("tip").textContent = "¡Has llegado al Hada Helada! Aquí seguiría el tramo «Combinar» hasta el villano 75.";
-    b.onclick = ()=>{ st = {i:0,tries:0,score:0,ckI:0,ckScore:0,known:["Fuego","Agua","Tierra","Aire"],over:false,gone:false}; show(); };
+    b.onclick = ()=> modoDev(0);
     return;
   }
   b.textContent = "Siguiente villano";
@@ -811,11 +940,239 @@ function next(){
     const h = HADA_EN[st.i];
     if (h !== undefined){ st.ckI = st.i; st.ckScore = st.score; await desbloqueaHada(h); }
     show();
-    if (h === 0) $("tip").textContent = "Primera hada: si pierdes a partir de aquí, vuelves a este punto.";
-    if (h === 1) $("tip").textContent = "Segunda hada: si pierdes, vuelves aquí. " + (v().tip || "");
   };
 }
-show();
+
+// ---------- pantallas fuera del combate
+let modo = "combate", flujo = 0;                        // flujo: cada pantalla nueva corta lo que quedara esperando de la anterior
+function pon(m){
+  modo = m; $("caja").dataset.modo = m;
+  $("combate").hidden = !(m === "combate" || m === "celebra");
+  $("panel").hidden = m === "combate" || m === "celebra";
+  if (m === "rotulo"){ $("pCab").innerHTML = ""; $("pBtns").innerHTML = ""; }
+  $("panel").classList.remove("guia"); banner("");
+  if (m !== "combate" && m !== "celebra") $("score").textContent = part.puntos;
+  $("best").textContent = best;
+  if (m !== "combate" && m !== "celebra") VIVOS = [];
+  draw();
+}
+// pinta el panel de abajo y espera a que se pulse uno de sus botones; devuelve su valor
+function panel(cabecera, botones){
+  $("pCab").innerHTML = cabecera;
+  $("pBtns").innerHTML = botones.map((x, k) => `<button data-k="${k}" class="${x.cls || ""}" ${x.dis ? "disabled" : ""} ${x.id ? `id="${x.id}"` : ""}>${x.t}</button>`).join("");
+  return new Promise(r => $("pBtns").querySelectorAll("button").forEach(b => b.onclick = () => r(botones[+b.dataset.k].v)));
+}
+const puntitos = (k, n) => `<div class="puntitos" aria-hidden="true">${Array.from({length: n}, (_, j) => `<i class="${j <= k ? "on" : ""}"></i>`).join("")}</div>`;
+
+function arranca(){                                     // con partida, el menú; sin ella, la historia y el tutorial
+  const p = cargaPartida();
+  if (p && p.hadas.length){ part = p; menu(); } else { part = p || partidaNueva(); primeraVez(); }
+}
+async function primeraVez(){
+  const tk = ++flujo; st.dev = false; pon("historia");
+  const vs = HIST.intro || [];
+  for (let k = 0; k < vs.length; k++){
+    await panel(`<div class="texto"><p>${esc(vs[k])}</p></div>${puntitos(k, vs.length)}`, [{t: k < vs.length - 1 ? "Siguiente" : "Empezar", v: 1, cls: "prin"}]);
+    if (tk !== flujo) return;
+  }
+  empiezaFase(0);
+}
+async function rotulo(F_){                              // «Fase N», nombre y lema, unos 2,5 s
+  pon("rotulo"); rotuloFase = F_;
+  $("rotNum").textContent = "Fase " + F_.num; $("rotNombre").textContent = F_.nombre; $("rotLema").textContent = F_.lema || "";
+  const r = $("rotulo"); r.classList.remove("on"); void r.offsetWidth; r.classList.add("on");
+  const pal = rampa("#ffd84a");
+  for (const [x, w] of [[22, 450], [138, 650]]) setTimeout(() => modo === "rotulo" && lanza("collectBurst", {x, y: 102, palette: pal}, 1.3), w);
+  for (const [x, y, w] of [[18, 40, 700], [142, 48, 900], [26, 100, 1150], [136, 96, 1350]]) setTimeout(() => modo === "rotulo" && lanza("hitSpark", {x, y, palette: pal, flip: x > 80}, 0.5), w);
+  await wait(2500); r.classList.remove("on");
+}
+let rotuloFase = null;
+async function empiezaFase(f){
+  const tk = ++flujo, F_ = HIST.fases[f];
+  await rotulo(F_); if (tk !== flujo) return;
+  const i = F_.desde - 1;
+  st = {i, tries:0, score:part.puntos, ckI:i, ckScore:part.puntos, known:part.known.slice(), over:false, gone:false, dev:false, fase:f};
+  pon("combate"); show();
+}
+async function finFase(f){                              // has vencido al último de la fase: su hada y vuelta al mapa
+  const tk = ++flujo, F_ = HIST.fases[f], h = F_.hada;
+  ocupado = true; $("goBtn").disabled = true;
+  if (h != null && !part.hadas.includes(h)) part.hadas.push(h);
+  part.fase = Math.max(part.fase, f + 1); part.puntos = Math.max(part.puntos, st.score); saveBest();
+  guardaPartida();                                      // la partida se guarda en el hada
+  if (f === 0) await celebra();
+  if (tk !== flujo) return;
+  ocupado = false;
+  if (h != null) await desbloqueaHada(h);
+  if (tk !== flujo) return;
+  if (f === 0 && !part.guiaVista) return finTutorial();
+  mapa();
+}
+async function celebra(){                               // fin del tutorial: fuegos, chispas, estrellas y el mago dando saltos
+  pon("celebra"); banner("¡Tutorial superado!"); $("goBtn").textContent = "…";
+  const cols = ["#ffd84a", "#f2701f", "#36a2e0", "#c684ff", "#5ac8b8", "#ff86e6"];
+  lanza("confetti", {x: 80, y: 140}, 3.4);
+  const fuego = async (k) => {                          // un cohete sube del suelo y revienta en el cielo
+    const x = 60 + ((k * 37) % 90), y = 18 + ((k * 23) % 30), pal = rampa(cols[k % cols.length]);
+    const c = lanza("fireball", {x, y: 120, angle: -Math.PI / 2, radius: 2, palette: pal}, null);
+    mueve(c, {x, y: 120}, {x, y}, 0.45); await wait(450); c.fx.stop();
+    lanza("sunburst", {x, y, palette: pal, light: 0.5}, 0.3);
+    lanza("collectBurst", {x, y: y + 30, palette: pal}, 1.3);
+    for (const [dx, dy] of [[-14, -6], [12, -10], [-8, 12], [16, 8]]) lanza("hitSpark", {x: x + dx, y: y + dy, palette: pal, flip: dx > 0}, 0.5);
+    an.shake = 0.1; an.amp = 1;
+  };
+  const salta = async () => {                           // el mago salta de alegría con el bastón brillando
+    for (let k = 0; k < 3; k++){
+      lanza("spellCharge", {x: BASTON.x - 4, y: BASTON.y + 8, palette: rampa("#ffd84a")}, 0.5);
+      an.mOro = 0.35; await anima({mdy: -12}, 0.2); await anima({mdy: 0}, 0.18); await wait(220);
+    }
+  };
+  salta();
+  for (let k = 0; k < 6; k++){ fuego(k); await wait(420); }
+  lanza("collectBurst", {x: 38, y: 112, palette: rampa("#ffd84a")}, 1.3);
+  await wait(1700); banner("");
+}
+async function finTutorial(){                           // el texto del final del tutorial y la explicación guiada del menú
+  const tk = ++flujo, T = HIST.fin_tutorial || {};
+  pon("historia");
+  await panel(`<h2>${esc(T.titulo)}</h2><div class="texto">${parrafos(T.texto)}</div>`, [{t: "Continuar", v: 1, cls: "prin"}]);
+  if (tk !== flujo) return;
+  pon("menu"); $("panel").classList.add("guia");
+  const pasos = ["mapa", "grimorio", "libro", "bestiario"];
+  for (let k = 0; k < pasos.length; k++){
+    pintaMenu(pasos[k], HIST.menu?.[pasos[k]] || "", k === pasos.length - 1 ? "Ir al mapa" : "Siguiente");
+    await new Promise(r => $("guiaSig").onclick = r);
+    if (tk !== flujo) return;
+  }
+  part.guiaVista = true; guardaPartida();
+  mapa();
+}
+const MENU = [["mapa", "Continuar", "al mapa"], ["grimorio", "Grimorio", ""], ["libro", "Libro de cuentos", ""], ["bestiario", "Bestiario", ""]];
+function pintaMenu(foco, frase, sig){                   // el menú principal; con «foco», la explicación guiada de un botón
+  $("pCab").innerHTML = `<h2>Menú</h2><p class="nota">Hadas liberadas: ${part.hadas.length} de ${HADAS.length}</p>`;
+  $("pBtns").innerHTML = MENU.map(([k, t, sub]) => `<button data-m="${k}" class="${k === "mapa" ? "prin" : ""} ${k === foco ? "foco" : ""}">${t}${sub ? ` <small>${sub}</small>` : ""}</button>`
+    + (k === foco ? `<p class="globo">${esc(frase)}</p><button class="prin" id="guiaSig" style="opacity:1">${sig}</button>` : "")).join("");
+  if (!foco) $("pBtns").querySelectorAll("[data-m]").forEach(b => b.onclick = () => ({mapa, grimorio, libro, bestiario})[b.dataset.m]());
+  else $("pBtns").querySelectorAll("[data-m]").forEach(b => b.disabled = true);
+}
+function menu(){
+  flujo++; closeWheel(); ocupado = false;
+  if (!part.guiaVista && part.hadas.length) return finTutorial();
+  pon("menu"); pintaMenu(null);
+}
+$("menuBtn").onclick = () => { if (!ocupado) menu(); };
+
+// el mapa: un punto por fase; las terminadas marcadas, la actual destacada y las que pasan del 55, «Próximamente»
+const PUNTOS_PROV = [[24, 124], [58, 104], [98, 118], [132, 92], [118, 58], [74, 46], [32, 24]];
+const puntosMapa = () => imgs.MAPA && MAPA_DATOS?.puntos?.length ? MAPA_DATOS.puntos.map(p => [p.x / 2, p.y / 2]) : PUNTOS_PROV;
+const estadoFase = f => f < part.fase ? "hecha" : !jugable(f) ? "pronto" : f === part.fase ? "actual" : "cerrada";
+function mapa(){
+  flujo++; closeWheel(); ocupado = false; pon("mapa");
+  const nota = {hecha: "terminada", actual: "¡aquí!", pronto: "próximamente", cerrada: "bloqueada"};
+  panel(`<h2>Mapa</h2><p class="nota">Elige una fase. Cada una termina en un hada.</p>`,
+    HIST.fases.map((F_, f) => { const e = estadoFase(f);
+      return {t: `${F_.num} · ${esc(F_.nombre)} <small>${nota[e]}</small>`, v: f, dis: e === "pronto" || e === "cerrada", cls: e === "actual" ? "prin" : "", id: "fase" + f}; })
+    .concat([{t: "Volver al menú", v: "menu"}])).then(r => r === "menu" ? menu() : empiezaFase(r));
+}
+cv.addEventListener("click", e => {                     // también se elige tocando el punto en el mapa
+  if (modo !== "mapa") return;
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 160, y = (e.clientY - r.top) / r.height * 144;
+  puntosMapa().forEach(([px, py], f) => { if (Math.hypot(px - x, py - y) < 9){ const b = $("fase" + f); if (b && !b.disabled) b.click(); } });
+});
+
+function grimorio(){
+  flujo++; pon("grimorio");
+  const lanzado = n => part.hechizos.some(h => { const [d, el, t] = h.split("|"); return el === n.el && (!n.alt || d === n.alt) && (!n.tipo || t === n.tipo); });
+  const els = ELEMENTOS.map(el => part.known.includes(el)
+    ? `<li><i class="muestra" style="background:${COL[el]}"></i><b>${esc(el)}</b><span>${esc(GRIM.elementos[el] || "")}</span></li>`
+    : `<li class="no"><i class="muestra" style="background:#17121f"></i><b>???</b><span>Aún no lo has descubierto.</span></li>`).join("");
+  const nom = (GRIM.nombres || []).map(n => lanzado(n)
+    ? `<li><i class="muestra" style="background:${COL[n.el] || "#c684ff"}"></i><b>${esc(n.nombre)}</b><span>${esc([n.alt, n.el, n.tipo].filter(Boolean).join(" · "))}${n.texto ? ". " + esc(n.texto) : ""}</span></li>`
+    : `<li class="no"><i class="muestra" style="background:#17121f"></i><b>???</b><span>Un hechizo que aún no has lanzado.</span></li>`).join("");
+  panel(`<h2>Grimorio</h2><h3>Elementos: ${part.known.length} de ${ELEMENTOS.length}</h3><ul class="lista">${els}</ul>`
+    + `<h3>Hechizos con nombre</h3>${nom ? `<ul class="lista">${nom}</ul>` : `<p class="nota">Aún no hay hechizos con nombre.</p>`}`,
+    [{t: "Volver al menú", v: 1}]).then(menu);
+}
+async function libro(){
+  const tk = ++flujo; pon("libro");
+  while (tk === flujo){
+    const cs = CUENTOS.filter(c => part.hadas.includes(c.hada));
+    const r = await panel(`<h2>Libro de cuentos</h2>` + (cs.length ? `<p class="nota">Cada hada que liberas te trae cuentos nuevos.</p>` : `<p class="nota">Aún no tienes cuentos: libera hadas para que te los traigan.</p>`),
+      cs.map(c => ({t: `${esc(c.titulo)} <small>${esc(HADAS[c.hada]?.nombre || "")}</small>`, v: c})).concat([{t: "Volver al menú", v: null}]));
+    if (tk !== flujo) return;
+    if (!r) return menu();
+    await panel(`<h2>${esc(r.titulo)}</h2><div class="texto">${parrafos(r.texto)}</div>`, [{t: "Volver al libro", v: 1, cls: "prin"}]);
+  }
+}
+function bestiario(){
+  flujo++; pon("bestiario");
+  const vs = V.filter(x => part.bestiario.includes(x.id));
+  const li = vs.map(x => { const im = imgs[x.id], z = im.hd ? 1 : 2;
+    return `<li><img src="${IMG[x.id]}" alt="" style="width:${Math.round(im.naturalWidth * z * 0.6)}px"><b>${esc(x.n)}</b><span>Mientras luchabas: «${esc(x.apodo || x.n)}»</span><span>${esc(x.look)}</span></li>`; }).join("");
+  panel(`<h2>Bestiario</h2><h3>Vencidos: ${vs.length} de ${V.length}</h3>` + (li ? `<ul class="lista">${li}</ul>` : `<p class="nota">Aún no has vencido a ningún villano.</p>`),
+    [{t: "Volver al menú", v: 1}]).then(menu);
+}
+
+// lo que se ve arriba fuera del combate
+const terreno = F_ => String(F_?.terreno || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(" ")[0];   // «montaña helada» → montana
+const TERRENO = {aldea: "#3a3060", bosque: "#1f4030", paramo: "#5a4a32", cienaga: "#2a3a2a", montana: "#5a6a90", desierto: "#8a7040", guarida: "#3a1828"};
+function drawNoche(g, cerro){
+  const t = performance.now() / 1000;
+  ["#07060d","#0c0a18","#110e22","#161230","#1b1638","#201a40"].forEach((c,k) => { g.fillStyle = c; g.fillRect(0, k * 24, 160, 24); });
+  for (const [x, y, f] of ESTRELLAS){ g.fillStyle = Math.sin(t * 2 + f) > 0.7 ? "#e8e4f8" : "#3a3458"; g.fillRect(x, y, 1, 1); }
+  g.fillStyle = "#e8e4f8"; g.fillRect(124, 14, 9, 9); g.fillStyle = "#bcb8cc"; g.fillRect(130, 14, 3, 9); g.fillRect(124, 21, 9, 2);
+  g.fillStyle = cerro || "#2f2956"; for (let x = 0; x < 160; x++){ const h = 22 + Math.round(6 * Math.sin(x / 17) + 3 * Math.sin(x / 7)); g.fillRect(x, 144 - h - 18, 1, h + 18); }
+  g.fillStyle = "#17121f"; g.fillRect(0, 126, 160, 18);
+}
+function drawPantalla(g){
+  if (modo === "mapa") return drawMapa(g);
+  if (modo === "rotulo") return drawNoche(g, TERRENO[terreno(rotuloFase)] || "#2f2956");
+  drawNoche(g);
+  const m = imgs.MAGO_FRENTE?.complete ? imgs.MAGO_FRENTE : imgs.MAGO;   // de frente si el artista ya lo ha hecho; si no, de espaldas mirando el cielo
+  if (m?.complete){ const w = m.width / den(m), h = m.height / den(m), sube = Math.round(Math.sin(performance.now() / 600));
+    dib(g, m, Math.round(80 - w / 2), Math.round(m === imgs.MAGO ? 144 - h * 0.8 : 130 - h) + sube); }
+}
+let mapaFondo = null;
+function fondoMapa(){                                   // PROVISIONAL: regiones por terreno alrededor de cada punto, hasta que esté assets/ui/MAPA.png
+  if (mapaFondo) return mapaFondo;
+  const c = document.createElement("canvas"); c.width = 160; c.height = 144; const g = c.getContext("2d"), P = PUNTOS_PROV;
+  for (let y = 0; y < 144; y++) for (let x = 0; x < 160; x++){
+    let a = 1e9, b = 1e9, k = 0; P.forEach(([px, py], j) => { const d = (px - x) ** 2 + (py - y) ** 2; if (d < a){ b = a; a = d; k = j; } else if (d < b) b = d; });
+    const borde = Math.sqrt(b) - Math.sqrt(a) < 2.5, ter = TERRENO[terreno(HIST.fases[k])] || "#2f2956";
+    g.fillStyle = borde && (x + y) % 2 ? "#17121f" : ter; g.fillRect(x, y, 1, 1);
+  }
+  const deco = {
+    aldea: (x, y) => { for (const [dx, dy] of [[-16, -12], [4, -16], [12, 8]]){ g.fillStyle = "#6a5a8a"; g.fillRect(x + dx, y + dy, 7, 5); g.fillStyle = "#17121f";   // casitas con tejado
+      for (let k = 0; k < 3; k++) g.fillRect(x + dx + 2 - k, y + dy - 3 + k, 3 + 2 * k, 1); g.fillStyle = "#ffd84a"; g.fillRect(x + dx + 2, y + dy + 2, 2, 2); } },
+    bosque: (x, y) => { for (const [dx, dy] of [[-14, -6], [-6, -12], [10, -8], [14, 4], [-12, 8]]){ g.fillStyle = "#0f2418"; g.fillRect(x + dx - 3, y + dy, 7, 3); g.fillRect(x + dx - 2, y + dy - 3, 5, 3); g.fillRect(x + dx - 1, y + dy - 6, 3, 3); } },
+    paramo: (x, y) => { g.fillStyle = "#7a6a4a"; for (const [dx, dy] of [[-12, -6], [10, -10], [6, 8], [-8, 10]]) g.fillRect(x + dx, y + dy, 3, 1); },
+    cienaga: (x, y) => { g.fillStyle = "#1c2c3a"; for (const [dx, dy] of [[-12, -4], [8, -8], [4, 8]]) g.fillRect(x + dx, y + dy, 8, 3); },
+    montana: (x, y) => { for (const [dx, dy] of [[-12, 0], [6, -4], [14, 6]]) for (let k = 0; k < 8; k++){ g.fillStyle = k < 3 ? "#e8f4ff" : "#3a4a6a"; g.fillRect(x + dx - k, y + dy - 8 + k, 2 * k + 1, 1); } },
+    desierto: (x, y) => { g.fillStyle = "#b89a5a"; for (const [dx, dy] of [[-12, -6], [8, 6], [10, -10]]){ g.fillRect(x + dx, y + dy, 9, 1); g.fillRect(x + dx + 2, y + dy - 1, 5, 1); } },
+    guarida: (x, y) => { g.fillStyle = "#17121f"; g.fillRect(x + 6, y - 16, 7, 16); g.fillRect(x + 5, y - 18, 2, 2); g.fillRect(x + 9, y - 18, 2, 2); g.fillRect(x + 12, y - 18, 2, 2); g.fillStyle = "#ff5a50"; g.fillRect(x + 9, y - 12, 1, 2); },
+  };
+  P.forEach(([x, y], k) => deco[terreno(HIST.fases[k])]?.(x, y));
+  return (mapaFondo = c);
+}
+function drawMapa(g){
+  const t = performance.now() / 1000, P = puntosMapa();
+  if (imgs.MAPA?.complete) dib(g, imgs.MAPA, 0, 0); else g.drawImage(fondoMapa(), 0, 0);
+  for (let k = 0; k + 1 < P.length; k++){               // el camino, a puntos
+    const [x0, y0] = P[k], [x1, y1] = P[k + 1], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4);
+    g.fillStyle = k + 1 <= part.fase ? "#ffd84a" : "#8a84a8";
+    for (let j = 1; j < n; j++) g.fillRect(Math.round(x0 + (x1 - x0) * j / n), Math.round(y0 + (y1 - y0) * j / n), 2, 2);
+  }
+  P.forEach(([x, y], f) => {
+    x = Math.round(x); y = Math.round(y); const e = estadoFase(f);
+    if (e === "actual"){ const r = 6 + Math.round(Math.sin(t * 5)); g.fillStyle = "#fff6c4"; g.fillRect(x - r, y - 1, 2 * r + 1, 3); g.fillRect(x - 1, y - r, 3, 2 * r + 1); }
+    g.fillStyle = "#17121f"; g.fillRect(x - 4, y - 4, 9, 9);
+    g.fillStyle = e === "hecha" ? "#ffd84a" : e === "actual" ? "#ffd84a" : e === "cerrada" ? "#6c6684" : "#3a3458"; g.fillRect(x - 3, y - 3, 7, 7);
+    if (e === "hecha"){ g.fillStyle = "#17121f"; g.fillRect(x - 2, y, 1, 1); g.fillRect(x - 1, y + 1, 1, 1); g.fillRect(x, y, 1, 1); g.fillRect(x + 1, y - 1, 1, 1); g.fillRect(x + 2, y - 2, 1, 1); }   // marca de hecha
+    else if (e === "pronto"){ g.fillStyle = "#8a84a8"; g.fillRect(x - 1, y - 2, 3, 1); g.fillRect(x - 2, y - 1, 1, 2); g.fillRect(x + 2, y - 1, 1, 2); g.fillRect(x - 2, y + 1, 5, 2); }   // candado
+    else if (e === "actual"){ g.fillStyle = "#17121f"; g.fillRect(x - 1, y - 1, 3, 3); }
+  });
+}
+arranca();
 }
 </script>
 </body>
