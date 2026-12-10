@@ -21,12 +21,13 @@ def _lum(c):
     return c[..., 0] * 0.3 + c[..., 1] * 0.55 + c[..., 2] * 0.15
 
 
-def matiz(C, sombra, luz, f_s=0.55, f_l=0.45):
+def matiz(C, sombra, luz, f_s=0.55, f_l=0.45, excluye=None):
     """Cambia el matiz de las sombras y los reflejos del hierro (solo de lo gris: óxido, lente y mecha no se tocan).
     La luminosidad se conserva, así que sigue siendo el mismo hierro con otra luz."""
     c = C.rgb.astype(float); L = _lum(c) / 255
     sat = (c.max(-1) - c.min(-1)) / (c.max(-1) + 1)
     gris = (C.dueno >= 0) & (C.dueno < 10 ** 6) & (sat < 0.32)
+    if excluye is not None: gris &= ~excluye
     for col, w in ((sombra, np.clip((0.5 - L) / 0.4, 0, 1) * f_s), (luz, np.clip((L - 0.55) / 0.35, 0, 1) * f_l)):
         t = np.array(rgb(col), float); tl = _lum(t[None])[0] / 255
         dest = np.clip(t[None, None] * (L / max(tl, 1e-3))[..., None], 0, 255)
@@ -87,38 +88,92 @@ def manto_nieve(C, x0, x1, top, rnd, alto=(1.6, 4.2), bajo=(1.2, 2.6), goteo=0.3
 
 
 def carambano(C, x, y, largo, ancho, rnd):
-    """Carámbano: nace ancho pegado al hierro y se afila al colgar, algo torcido. Es hielo translúcido: deja ver
-    un poco lo que tiene detrás, lleva luz a la izquierda, núcleo azul, un hilo de brillo y la punta clara."""
+    """Forma y luz de un carámbano: nace ancho y se afila al colgar, algo torcido, con luz a la izquierda y
+    núcleo azul. Devuelve (máscara, intensidad, detalles) sin pintarlo: lo pinta su costra, en una sola pieza."""
     tor = rnd.uniform(-0.9, 0.9)
-    pts = curva([(x - ancho * 1.45, y - 2), (x - ancho * 0.8, y + largo * 0.22), (x - ancho * 0.3 + tor * 0.4, y + largo * 0.7),
+    pts = curva([(x - ancho * 1.45, y - 3), (x - ancho * 0.8, y + largo * 0.22), (x - ancho * 0.3 + tor * 0.4, y + largo * 0.7),
                  (x + tor, y + largo), (x + ancho * 0.35 + tor * 0.4, y + largo * 0.66), (x + ancho * 0.85, y + largo * 0.2),
-                 (x + ancho * 1.4, y - 2)], 6)
+                 (x + ancho * 1.4, y - 3)], 6)
     m = C.poly(pts)
-    if not m.any(): return m
     t = np.clip((C.xx - x - tor * np.clip((C.yy - y) / largo, 0, 1)) / (ancho + 0.6), -1, 1)
     I = C._I(t, np.zeros_like(t) + 0.1, np.sqrt(1 - t * t * 0.9), spec=0.7, brillo=8)
     I = np.clip(I * (0.7 + 0.3 * np.clip((C.yy - y) / largo, 0, 1)) + 0.08, 0, 1)
-    col = C.color(I, HIELO, dither=0.2).astype(float)
+
+    def detalles(solo):
+        C.trazo([(x - ancho * 0.5, y + 1), (x - ancho * 0.25 + tor * 0.4, y + largo * 0.55)], HIELO[0], solo=solo)
+        C.px([(x + tor, y + largo - 1)], "#ffffff")
+    return m, I, detalles
+
+
+def costra(C, xa, xb, fondo, carams, rnd, gordo=lambda x: 0.0):
+    """Costra de hielo pegada bajo el canto del barril, de la que cuelgan los carámbanos: sigue la curva del hierro,
+    con los dos bordes ondulados, se afila en los extremos y engorda donde gordo(x) lo pide (bajo los aros).
+    Costra y carámbanos son una sola pieza de hielo translúcido, sin junta entre ellos."""
+    f1, f2, p1, p2 = rnd.uniform(0.45, 0.7), rnd.uniform(1.0, 1.5), rnd.uniform(0, 6), rnd.uniform(0, 6)
+    bultos = [(rnd.uniform(xa + 2, xb - 2), rnd.uniform(1.2, 2.2), rnd.uniform(1.4, 2.4)) for _ in range(2)]
+    ruido = lambda x: (0.45 + 0.3 * math.sin(x * f1 + p1) + 0.25 * math.sin(x * f2 + p2)
+                       + sum(h * math.exp(-((x - xc) / an) ** 2) for xc, h, an in bultos))
+    xs = np.arange(xa, xb + 0.01, 1.5)
+    sup, inf = [], []
+    for x in xs:
+        afila = math.sin(math.pi * (x - xa) / (xb - xa)) ** 0.7
+        y = fondo(x)
+        sup.append((x, y - (0.3 + 1.6 * ruido(x + 2.5) + 2.2 * gordo(x)) * afila))
+        inf.append((x, y + (0.3 + 1.1 * ruido(x) + 1.6 * gordo(x)) * afila))
+    mc =C.poly(curva(sup + inf[::-1], 3))
+    # la costra mira hacia abajo: recibe poca luz directa, algo de rebote de la nieve en su labio y un brillo arriba
+    hondo = np.clip((C.yy - np.interp(C.xx, xs, [p[1] for p in sup])) / 3.5, 0, 1)
+    I = 0.16 + 0.55 * C.I_borde(mc, R=2.0, spec=0.6) + 0.1 * hondo
+    m = mc.copy(); det = []
+    for x, L in carams:
+        yb = float(np.interp(x, xs, [p[1] for p in inf]))
+        ancho = 1.0 + min(1.3, L * 0.1) + rnd.uniform(-0.15, 0.15)
+        mk, Ik, dk = carambano(C, x, yb - 1.2, L + rnd.uniform(-0.6, 0.6), ancho, rnd)
+        nuevo = mk & ~mc
+        I[nuevo] = Ik[nuevo]; m |= mk; det.append(dk)
+    col = C.color(np.clip(I, 0, 1), HIELO, dither=0.25).astype(float)
     detras = (C.dueno >= 0)[..., None]
-    col = np.where(detras, col * 0.7 + C.rgb.astype(float) * 0.3, col)          # translúcido sobre el hierro y las patas
+    col = np.where(detras, col * 0.72 + C.rgb.astype(float) * 0.28, col)       # translúcido: deja ver el hierro y las patas
     C.pieza(m, col.astype(np.uint8), perfil=HIELO[7])
-    C.trazo([(x - ancho * 0.5, y), (x - ancho * 0.25 + tor * 0.4, y + largo * 0.55)], HIELO[0], solo=m)
-    if largo > 6: C.px([(x - ancho * 0.4, y + 1)], "#ffffff")
-    C.px([(x + tor, y + largo - 1)], "#ffffff")
+    for dk in det: dk(m)
+    # brillo frío en el canto alto de la costra, donde toca el hierro, solo a ratos
+    for x, y in sup[1:-1]:
+        if rnd.random() < 0.35: C.trazo([(x, y + 1)] * 2, HIELO[1], solo=m)
     return m
 
 
-def escarcha(C, x, y, ang, L, rnd, solo, nivel=2, f=0.7):
-    """Escarcha en helecho que crece sola: un tallo que se tuerce un poco a cada paso y suelta ramas a deshora,
-    a un lado o al otro, cada vez más cortas y más tenues."""
-    if L < 1.5: return
-    px_, py_ = x, y
-    for k in range(int(L)):
-        ang += rnd.uniform(-0.28, 0.28)
-        px_, py_ = px_ + math.cos(ang), py_ + math.sin(ang)
-        punto(C, px_, py_, "#eaf8ff" if nivel == 2 else "#cfe8f8", solo, f * (1 - 0.5 * k / L))
-        if nivel > 0 and k >= 1 and rnd.random() < 0.42:
-            escarcha(C, px_, py_, ang + rnd.choice((-1, 1)) * rnd.uniform(0.6, 1.15), (L - k) * rnd.uniform(0.35, 0.65), rnd, solo, nivel - 1, f * 0.75)
+def helecho(C, x, y, ang, L, rnd, solo, ramas=2, f=0.9):
+    """Helecho de escarcha grande: un tallo que se curva y suelta ramas alternas, cada una con sus ramitas.
+    Lleva relieve: cada trazo blanco tiene debajo a la derecha su sombra azul, así la escarcha se levanta del hierro."""
+    trazos = []
+
+    def crece(x, y, ang, L, nivel, f):
+        lado = rnd.choice((-1, 1)); k = 0; paso_rama = rnd.uniform(1.6, 2.4)
+        sig = paso_rama
+        curv = rnd.uniform(-0.08, 0.08)
+        while k < L:
+            ang += curv + rnd.uniform(-0.1, 0.1)
+            x, y = x + math.cos(ang), y + math.sin(ang); k += 1
+            trazos.append((x, y, nivel, f * (1 - 0.45 * k / L)))
+            if nivel > 0 and k >= sig and k < L - 1:
+                crece(x, y, ang + lado * rnd.uniform(0.75, 1.05), (L - k) * rnd.uniform(0.45, 0.6), nivel - 1, f * 0.8)
+                lado = -lado; sig += paso_rama * rnd.uniform(0.8, 1.25)
+    crece(x, y, ang, L, ramas, f)
+    for x, y, nivel, ff in trazos:                                             # primero las sombras, luego la escarcha
+        punto(C, x + 1, y + 1, "#1a2c58", solo & ~escarcha_hecha(C), ff * 0.55)
+    for x, y, nivel, ff in trazos:
+        punto(C, x, y, "#f2faff" if nivel == ramas else "#cfe6f8", solo, ff)
+        marca(C, x, y)
+
+
+def escarcha_hecha(C):
+    if not hasattr(C, "_escarcha"): C._escarcha = np.zeros((C.h, C.w), bool)
+    return C._escarcha
+
+
+def marca(C, x, y):
+    x, y = int(round(x)), int(round(y))
+    if 0 <= x < C.w and 0 <= y < C.h: escarcha_hecha(C)[y, x] = True
 
 
 def punto(C, x, y, color, solo, f=0.6):
@@ -138,6 +193,36 @@ def bola_nieve(C, x, y, r, rnd, solo=None):
         if 0 <= px < C.w and 0 <= py < C.h and m[py, px]: C.rgb[py, px] = rgb(rnd.choice([NIEVE[4], NIEVE[5], NIEVE[1]]))
     C.trazo([(x + r * 0.1, y + r * 0.2), (x + r * 0.45, y + r * 0.5)], NIEVE[6], solo=m)
     C.px([(x - r * 0.45, y - r * 0.5)], "#ffffff")
+
+
+HFRIO = tonos(["#f4f9ff", "#d2deee", "#a6b8d2", "#7c90b2", "#5c6e94", "#445276", "#2e3a5a", "#1c2440", "#10152a"], 12)
+
+
+def hierro_frio(C, cy, r_x):
+    """Repinta el barril (tubo y culata) del C28 con una rampa continua de cilindro en hierro frío: canto alto
+    que gira hacia atrás, banda de brillo en el tercio alto, bajada suave hasta la panza y un rebote azul abajo.
+    Conserva el óxido y el hollín de la boca. Devuelve la máscara del barril."""
+    it = max(range(len(C.piezas)), key=lambda i: C.piezas[i][0].sum())
+    cuerpo = C.dueno == it
+    c = C.rgb.astype(float); sat = (c.max(-1) - c.min(-1)) / (c.max(-1) + 1)
+    oxido = cuerpo & (sat >= 0.25)
+    gx = np.clip((C.xx - 106) / 14, 0, 0.995)
+    r = np.where(C.xx > 106, 27 * np.sqrt(1 - gx ** 2), 21 + 6 * np.clip((C.xx - 20) / 90, 0, 1))
+    t = np.clip((C.yy - cy) / r, -1, 1)
+    s = lambda a, b: (lambda z: z * z * (3 - 2 * z))(np.clip((t - a) / (b - a), 0, 1))
+    I = 0.64 + 0.29 * s(-1, -0.55) - 0.76 * s(-0.55, 0.88) + 0.12 * s(0.8, 1.0)
+    I = I + 0.1 * np.exp(-((t + 0.5) / 0.1) ** 2)
+    esf = np.sqrt(np.clip(1 - np.clip((C.xx - 103) / 18, 0, 1) ** 2, 0, 1))  # la culata se redondea hacia la derecha
+    I = I * (0.45 + 0.55 * esf)
+    col = C.color(np.clip(I, 0, 1), HFRIO, dither=0.45)
+    keep = C.rgb.copy()
+    C.rgb[cuerpo] = col[cuerpo]
+    C.rgb[oxido] = keep[oxido]
+    holl = cuerpo & (C.xx < 34)                                                # el hollín de la boca, como en el C28
+    C.oscurece(holl & ((C.xx + C.yy) % 2 == 0), 0.82); C.oscurece(holl & (C.xx < 27), 0.85)
+    for x0, y0, x1, y1 in [(46, 44, 54, 42), (72, 47, 80, 46), (50, 66, 55, 69)]:
+        C.trazo([(x0, y0), (x1, y1)], HFRIO[1] if y0 < 50 else HFRIO[4], solo=cuerpo)
+    return cuerpo
 
 
 def canon_hielo():
@@ -166,47 +251,56 @@ def canon_hielo():
             if xb <= x <= xb + 6: t.append(cy + r_x(xb) + 2.2)
         return max(t) if t else cy
     tubo = m0 & (C.yy < np.array([abajo(x + 0.5) for x in range(C.w)])[None] + 0.5) & (C.yy > 26)
-    # matiz: sombras azul hondo, reflejos blanco frío; el óxido y la lente siguen siendo los suyos
-    matiz(C, "#1c3266", "#eaf6ff", 0.6, 0.55)
+    # el barril en hierro frío: una sola rampa de cilindro, del brillo del tercio alto a la sombra de la panza
+    cuerpo = hierro_frio(C, cy, r_x)
+    # matiz del resto (aros, patas, boca, cuenca): sombras azul hondo, reflejos blanco frío
+    matiz(C, "#1c3266", "#eaf6ff", 0.6, 0.55, excluye=cuerpo)
     # luz rebotada de la nieve: la panza del tubo y de las patas recibe un azul claro
     panza = np.zeros_like(m0)
     for k in range(1, 4): panza |= m0 & ~np.roll(m0, -k, 0)
-    C.tinte(panza & (C.yy > 70), "#8ec4ec", 0.3)
-    # escarcha: un velo de motas que sube desde la panza y se pierde hacia arriba, más cerrado en las juntas
-    fondo = np.array([abajo(x + 0.5) for x in range(C.w)])[None]
-    alt = fondo - C.yy
-    ruido = np.random.default_rng(38).random(alt.shape)
-    C.tinte(tubo & (ruido < 0.5 * np.exp(-alt / 3.5)), "#d4ecfa", 0.45)
-    for xb in ARO:
-        for xj in (xb - 0.5, xb + 6.5):
-            junta = tubo & (np.abs(C.xx - xj) < 1.4) & (C.yy > cy - 10)
-            C.tinte(junta & (ruido < 0.25 + 0.3 * np.clip((C.yy - cy + 10) / 30, 0, 1)), "#d4ecfa", 0.5)
-    cuenca = C.elipse(98, 50, 9, 8.4) & ~C.elipse(98, 50.5, 7.4, 7)
-    C.tinte(cuenca & (C.yy > 49), "#d4ecfa", 0.35)
-    # helechos de escarcha: muchos y apretados abajo, que trepan; en las juntas crecen de lado
+    C.tinte(panza & (C.yy > 70), "#8ec4ec", 0.22)
+    # escarcha: un velo mate que sube desde la panza con el límite de arriba ondulado (trepa más por las juntas)
+    # y se va oscureciendo hacia abajo con la sombra del cilindro
     ojo = C.elipse(98, 50, 11, 10)
+    xs = np.arange(C.w) + 0.5
+    lim = cy + 5 + 2.0 * np.sin(xs * 0.21 + 1.3) + 1.2 * np.sin(xs * 0.57 + 0.4)
+    lim -= sum(7 * np.exp(-((xs - xb - 3) / 6) ** 2) for xb in ARO)
+    lim += ndimage.gaussian_filter1d(np.random.default_rng(38).normal(0, 1.6, C.w), 1.2)
+    d = C.yy - lim[None] + (BAYER_[C.yy.astype(int) % 4, C.xx.astype(int) % 4] - 0.5) * 2.2
+    velo = tubo & ~ojo & (d > 0)
+    w = np.clip(d / 15, 0, 1)
+    c0, c1 = np.array(rgb("#b4cae6"), float), np.array(rgb("#1e3264"), float)
+    fc = c0[None, None] * (1 - w[..., None]) + c1[None, None] * w[..., None]
+    a = (0.2 + 0.25 * w)[velo][:, None]
+    C.rgb[velo] = (C.rgb[velo] * (1 - a) + fc[velo] * a).astype(np.uint8)
+    cuenca = C.elipse(98, 50, 9, 8.4) & ~C.elipse(98, 50.5, 7.4, 7)
+    C.tinte(cuenca & (C.yy > 51), "#d4ecfa", 0.3)
+    # helechos de escarcha: pocos y grandes, en el borde de abajo, en las juntas de los aros y alrededor de los
+    # remaches de abajo; entre ellos se ve el hierro
     sitio = tubo & ~ojo
-    x = 23.0
-    while x < 117:
-        yb = abajo(x) - 1.5
-        escarcha(C, x, yb, -math.pi / 2 + rnd.uniform(-0.7, 0.7), rnd.uniform(5, 13), rnd, sitio, f=0.85)
-        x += rnd.uniform(3.5, 6.5)
+    for x, L in ((25, 12), (50, 13), (77, 14), (86.5, 9), (105, 12), (113, 8)):
+        helecho(C, x, abajo(x) - 1.5, -math.pi / 2 + rnd.uniform(-0.35, 0.35), L, rnd, sitio)
     for xb in ARO:
-        for xj, lado in ((xb - 1, math.pi), (xb + 7, 0.0)):
-            for _ in range(3):
-                y0 = rnd.uniform(cy - 2, abajo(xj) - 3)
-                escarcha(C, xj, y0, lado + (-0.5 if lado == 0 else 0.5) * rnd.uniform(0.2, 1.0), rnd.uniform(4, 8), rnd, sitio, nivel=1, f=0.75)
+        for xj, lado in ((xb - 1.2, -1), (xb + 7.2, 1)):
+            helecho(C, xj, abajo(xj) - 3, -math.pi / 2 + lado * rnd.uniform(0.35, 0.6), rnd.uniform(8, 11), rnd, sitio, ramas=1)
+        r = r_x(xb) + 2.2; ry = cy + r * 0.55
+        for a in (-0.4, math.pi + 0.4, math.pi / 2 + rnd.uniform(-0.3, 0.3)):
+            helecho(C, xb + 3 + math.cos(a) * 2.6, ry + math.sin(a) * 2.6, a, 4.5, rnd, sitio, ramas=1, f=0.75)
     # la munición: bolas de nieve en la pila y una en la boca, en lugar de balas de hierro
     inte = C.elipse(19, cy, 6, 19)
     bola_nieve(C, 19, cy + 5, 4.8, rnd, solo=inte)
     C.trazo([(23, cy + 6), (22, cy + 13), (20, cy + 17)], "#5a84b4")          # rebote frío en el borde del ánima
     for x, y in BALAS: bola_nieve(C, x, y, 4.8, rnd)
-    # carámbanos: nacen del canto curvo de abajo, entre las patas; más largos bajo los aros y bajo la boca
-    for x, L in [(15, 4), (18.5, 8), (22.5, 5), (39, 11), (41.5, 6), (44.3, 3), (46.8, 6), (48.9, 3),
-                 (64.6, 13), (67.4, 8), (70.5, 4), (73.5, 6), (76.4, 3), (91.8, 12), (94.6, 7), (96.9, 3.5),
-                 (112.4, 7), (114.8, 5), (116.9, 3)]:
-        ancho = 1.0 + min(1.3, L * 0.1) + rnd.uniform(-0.15, 0.15)
-        carambano(C, x, abajo(x) - 0.8, L + rnd.uniform(-0.6, 0.6), ancho, rnd)
+    # carámbanos: cuelgan de una costra de hielo que sigue el canto curvo de abajo y engorda bajo los aros;
+    # más largos bajo los aros y bajo la boca
+    fondo = lambda x: sum(abajo(x + o) * w for o, w in ((-2, 0.15), (-1, 0.2), (0, 0.3), (1, 0.2), (2, 0.15))) - 0.6
+    bajo_aro = lambda x: sum(math.exp(-((x - xb - 3) / 3.5) ** 2) for xb in ARO)
+    for xa, xb_, carams in [(12, 25.5, [(15, 4), (18.5, 8), (22.5, 5)]),
+                            (33, 51, [(37.5, 9), (39.8, 11), (42.4, 6), (45, 3), (47.5, 6), (49.3, 3)]),
+                            (60, 79, [(64.6, 13), (67.4, 8), (70.5, 4), (73.5, 6), (76.4, 3)]),
+                            (87.5, 99.5, [(91.8, 12), (94.6, 7), (96.9, 3.5)]),
+                            (109, 119, [(112.4, 7), (114.8, 5), (116.9, 3)])]:
+        costra(C, xa, xb_, fondo, carams, rnd, gordo=bajo_aro)
     # nieve posada en lo alto: se amontona sobre los aros, adelgaza donde el hierro cae en curva (cúpula y
     # borde de la boca) y deja una sombra azul debajo de su reborde
     montones = lambda x: sum(2.6 * math.exp(-((x - xb - 3) / 4.5) ** 2) for xb in ARO)
@@ -294,61 +388,102 @@ def mezcla(C, zona, color, f):
     C.rgb[zona] = (C.rgb[zona] * (1 - f) + np.array(rgb(color), float) * f).astype(np.uint8)
 
 
-def boquete(C, x, y, ang, W, rnd, sobre):
-    """Agujero abierto en el hierro por donde sale el cristal: grietas que se abren desde él, el hueco oscuro
-    y el resplandor violeta que rebota en el metal de alrededor (solo aquí, cerca del cristal)."""
-    u, v = local(C, x, y, ang)
-    for _ in range(4):                                                         # grietas: surco oscuro y canto de luz abajo
-        a = ang + math.pi + rnd.uniform(-1.4, 1.4); L = rnd.uniform(4, 7) * W / 3
-        p0 = (x + math.cos(a) * W * 0.6, y + math.sin(a) * W * 0.6)
-        pts = [p0]
-        for k in range(1, 4):
-            pts.append((p0[0] + math.cos(a) * L * k / 3 + rnd.uniform(-0.9, 0.9), p0[1] + math.sin(a) * L * k / 3 + rnd.uniform(-0.9, 0.9)))
-        C.trazo(pts, "#0e0e18", solo=sobre)
-        C.trazo([(px + 1, py + 1) for px, py in pts[:3]], "#8a8ea2", solo=sobre)
-    d = np.sqrt(u ** 2 + (v * 0.8) ** 2); R = W * 2.6
-    zona = sobre & (d < R)
-    if zona.any(): mezcla(C, zona, "#a46ae8", (1 - np.clip(d / R, 0, 1)) ** 1.6 * 0.42)
-    H = W * 0.32 + 0.8
-    hueco = ((u / H) ** 2 + (v / W) ** 2 <= 1)
-    C.pieza(hueco, np.zeros((C.h, C.w, 3), np.uint8) + np.array(rgb("#120a1c"), np.uint8))
-    return H
+def reflejo_violeta(C, zona, x, y, R, f=0.6):
+    """Luz del cristal sobre el hierro pegado a él: los brillos se vuelven lila claro y la luz rebotada de las
+    sombras, violeta hondo. Solo cerca del racimo; cae rápido con la distancia."""
+    d = np.hypot(C.xx - x, C.yy - y)
+    peso = np.clip(1 - d / R, 0, 1) ** 1.3 * f
+    z = zona & (peso > 0.03)
+    if not z.any(): return
+    L = _lum(C.rgb.astype(float)) / 255
+    claro = z & (L > 0.5); hondo = z & (L <= 0.5)
+    mezcla(C, claro, "#c49aff", peso * np.clip((L - 0.35) * 1.8, 0.4, 1))
+    mezcla(C, hondo, "#5c2c9c", peso * 0.8)
 
 
-def labio(C, x, y, ang, W, H, rnd):
-    """El hierro levantado alrededor del agujero: un reborde roto por delante con dientes doblados hacia fuera
-    que tapan la base del cristal (y le dejan su sombra de contacto)."""
-    u, v = local(C, x, y, ang)
-    ca, sa = math.cos(ang), math.sin(ang)
-    P = lambda uu, vv: (x + ca * uu - sa * vv, y + sa * uu + ca * vv)
-    aro = ((u / (H + 2.4)) ** 2 + (v / (W + 2.2)) ** 2 <= 1) & ~((u / (H - 0.3)) ** 2 + (v / (W - 0.5)) ** 2 <= 1) & (u < 0.6)
-    t = np.clip(-u / (H + 2.4), 0, 1)                                          # el canto de arriba coge la luz, el de abajo cae en sombra
-    Ia = C._I(np.clip(v / (W + 2.2), -1, 1) * 0.5, -0.7 + 1.4 * t, np.full(aro.shape, 0.7), spec=0.6, brillo=10)
-    C.pieza(aro, C.color(Ia, HIERRO, dither=0.2), perfil=HIERRO[6])
-    n = 3 if W < 3.5 else 4
-    for k in range(n):
-        vk = -W * 0.9 + 1.8 * W * (k + 0.5) / n + rnd.uniform(-0.5, 0.5)
-        ub = -H * math.sqrt(max(0, 1 - (vk / W) ** 2)) - 0.6
-        alto = rnd.uniform(3.4, 5.0) * (1 - 0.25 * abs(vk) / W)
-        lado = 1 if vk > 0 else -1
-        b0, b1, tip = P(ub, vk - 2.4), P(ub, vk + 2.4), P(ub + alto, vk + lado * rnd.uniform(0.8, 1.8))
-        diente = C.poly(curva([b0, P(ub + alto * 0.5, vk - 1.2 + lado * 0.4), tip, P(ub + alto * 0.5, vk + 1.2 + lado * 0.4), b1], 4))
-        # chapa doblada en canal: una mitad mira a la luz, la otra a la sombra
-        base = ((b0[0] + b1[0]) / 2, (b0[1] + b1[1]) / 2)
-        I = C.I_cil(base, tip, 2.0, spec=0.6, brillo=10)
-        C.pieza(diente, C.color(np.clip(I * 1.1 + 0.05, 0, 1), HIERRO, dither=0.15), perfil=HIERRO[6])
-        C.px([tip], HIERRO[0] if lado < 0 else HIERRO[2])
-    mezcla(C, (aro | (C.dueno == len(C.piezas) - 1)) & (u > -H - 0.5), "#b080f0", 0.25)   # reflejo del cristal en el filo
+def lengueta(C, P, s, base0, base1, alto, rnd):
+    """Lengüeta de hierro levantada en el borde del agujero, doblada hacia fuera: canto claro arriba a la
+    izquierda, sombra en el filo de abajo; al ser pieza aparte deja su sombra de contacto en el barril."""
+    tip = (base1[0] + alto, base1[1] + s * rnd.uniform(1.0, 1.8))
+    mid0 = ((base0[0] + tip[0]) / 2 + 0.6, (base0[1] + tip[1]) / 2 - s * 0.5)
+    mid1 = ((base1[0] + tip[0]) / 2 - 0.3, (base1[1] + tip[1]) / 2 + s * 0.6)
+    pts = [P(*base0), P(*mid0), P(*tip), P(*mid1), P(*base1)]
+    m = C.poly(curva(pts, 5))
+    if not m.any(): return m
+    a, b = P(*((base0[0] + base1[0]) / 2, (base0[1] + base1[1]) / 2)), P(*tip)
+    I = C.I_cil(a, b, 2.6, spec=0.4, brillo=10)
+    I = np.clip(0.22 + I * 0.42, 0, 1)                                         # se ve la cara de dentro de la chapa, más oscura
+    C.pieza(m, C.color(I, HIERRO, dither=0.15), perfil=HIERRO[7])
+    luz = m & ~np.roll(m, 1, 0)                                                # canto roto de arriba: coge la luz
+    C.rgb[luz] = rgb(HIERRO[1])
+    C.rgb[luz & ~np.roll(m, 1, 1)] = rgb(HIERRO[0])
+    return m
 
 
 def racimo(C, x, y, ang, tam, sobre, rnd):
-    """Varios prismas que brotan de un agujero del hierro, abiertos en abanico; el metal roto tapa su base."""
-    W = 4.2 * tam + 0.6
-    H = boquete(C, x, y, ang, W, rnd, sobre)
-    for da, fl, fw in [(-0.6, 0.55, 0.75), (0.62, 0.62, 0.8), (0.3, 0.8, 0.85), (-0.18, 1.0, 1.0)][: 3 if tam < 0.75 else 4]:
-        bx, by = x + math.cos(ang + math.pi / 2) * da * 3.2 * tam, y + math.sin(ang + math.pi / 2) * da * 3.2 * tam
-        prisma(C, bx - math.cos(ang) * 1.5, by - math.sin(ang) * 1.5, ang + da * 0.8, 16 * tam * fl + 1.5, 3.2 * tam * fw)
-    labio(C, x, y, ang, W, H, rnd)
+    """Varios prismas que brotan de un agujero roto en el hierro. El contorno del barril se hunde en el
+    agujero, el canto delantero tapa la base de los cristales y a los lados asoman lengüetas levantadas."""
+    Wp = 3.9 * tam + 1.6                                                        # medio ancho del boquete
+    u, v = local(C, x, y, ang)
+    ca, sa = math.cos(ang), math.sin(ang)
+    P = lambda uu, vv: (x + ca * uu - sa * vv, y + sa * uu + ca * vv)
+    hund = lambda vv: -1.6 + 4.2 * (vv / Wp) ** 2                               # línea del canto roto (u), en U
+    corte = -1.6 + 4.2 * (v / Wp) ** 2
+    n0 = len(C.piezas)
+    # grietas que se abren desde el agujero por el hierro
+    for k in range(3):
+        a = ang + math.pi + rnd.choice((-1, 1)) * rnd.uniform(0.6, 1.3)
+        p0 = P(-0.5, (-1 if k % 2 else 1) * Wp * 0.8)
+        L = rnd.uniform(3.5, 5.5) * (0.6 + 0.4 * tam)
+        pts = [p0] + [(p0[0] + math.cos(a) * L * j / 3 + rnd.uniform(-0.7, 0.7), p0[1] + math.sin(a) * L * j / 3 + rnd.uniform(-0.7, 0.7)) for j in (1, 2, 3)]
+        C.trazo(pts, "#14121e", solo=sobre)
+        C.trazo([(px + 1, py + 1) for px, py in pts[:3]], "#9a9eb2", solo=sobre)
+    guarda, guarda_d = C.rgb.copy(), C.dueno.copy()
+    quita = sobre & (np.abs(v) < Wp) & (u > corte)
+    C.dueno[quita] = -1                                                         # el contorno se hunde en el boquete
+    hueco = (np.abs(v) < Wp * 0.92) & (u > corte - 1.4) & (u < corte + 1.6) & (u < 1.5)
+    C.pieza(hueco, np.zeros((C.h, C.w, 3), np.uint8) + np.array(rgb("#140a20"), np.uint8))
+    for da, fl, fw in [(-0.55, 0.6, 0.78), (0.6, 0.66, 0.8), (0.28, 0.82, 0.86), (-0.16, 1.0, 1.0)][: 3 if tam < 0.75 else 4]:
+        bx, by = P(-1.2, da * 2.6 * tam)
+        prisma(C, bx, by, ang + da * 0.75, 16 * tam * fl + 2.5, 3.2 * tam * fw)
+    # canto delantero del agujero: el hierro de delante vuelve a tapar la base de los cristales
+    canto = sobre & ~quita & (np.abs(v) < Wp + 0.5) & (u > corte - 2.6)
+    C.rgb[canto] = guarda[canto]; C.dueno[canto] = guarda_d[canto]
+    filo = canto & (np.abs(v) < Wp) & (u > corte - 1.1)                        # el filo roto coge la luz
+    C.rgb[filo] = rgb(HIERRO[1])
+    C.rgb[filo & (v > Wp * 0.4)] = rgb(HIERRO[2])
+    # lengüetas levantadas a los dos lados
+    n1 = len(C.piezas)
+    for s in (-1, 1):
+        vv0, vv1 = s * Wp * 0.4, s * (Wp + 2.2)
+        lengueta(C, P, s, (hund(vv0) - 1.4, vv0), (hund(Wp) - 1.0, vv1), rnd.uniform(4.2, 5.2) + tam * 1.5, rnd)
+    zona = ((C.dueno >= 0) & (C.dueno < n0)) | ((C.dueno >= n1) & (C.dueno < 10 ** 6))
+    reflejo_violeta(C, zona, *P(0.5, 0), R=Wp * 1.9 + 3, f=0.85)
+
+
+def brote_rodilla(C, x, y, ang, rnd):
+    """Cristales que revientan la placa de la rodilla: una grieta en la chapa con su labio, dos o tres prismas
+    con cara de luz a la izquierda y de sombra a la derecha, y el violeta que rebota en la rodilla."""
+    ca, sa = math.cos(ang), math.sin(ang)
+    P = lambda uu, vv: (x + ca * uu - sa * vv, y + sa * uu + ca * vv)
+    u, v = local(C, x, y, ang)
+    pierna = (C.dueno >= 0) & (C.dueno < 10 ** 6); n0 = len(C.piezas)
+    grieta = ((u / 1.3) ** 2 + (v / 3.4) ** 2 <= 1)
+    C.pieza(grieta & pierna, np.zeros((C.h, C.w, 3), np.uint8) + np.array(rgb("#140a20"), np.uint8))
+    for s in (-1, 1):                                                           # la grieta sigue por la chapa
+        C.trazo([P(-0.3, s * 3.2), P(-1.2, s * 4.6), P(-1.0, s * 5.8)], "#14121e", solo=pierna)
+    for da, dv, L, w in ((-0.45, -3.0, 7.0, 2.2), (0.5, 2.9, 7.5, 2.4), (0.0, 0.0, 11.0, 3.0)):   # de atrás adelante
+        bx, by = P(-0.8, dv)
+        prisma(C, bx, by, ang + da, L, w)
+    # labio de la chapa levantado por delante: tapa la base de los prismas
+    lab = C.poly(curva([P(-0.4, -3.8), P(0.9, -1.8), P(1.3, 0.4), P(0.7, 3.4), P(-1.1, 3.9), P(-1.9, 0)], 5))
+    I = C._I(np.full(lab.shape, -sa * 0.3 + ca * 0.5), np.full(lab.shape, ca * 0.3 + sa * 0.5), np.full(lab.shape, 0.8), spec=0.5)
+    I = np.clip(I * (0.75 + 0.35 * np.clip(u / 1.5 + 0.5, 0, 1)), 0, 1)
+    C.pieza(lab, C.color(I, HIERRO, dither=0.15), perfil=HIERRO[6])
+    luz = lab & (u > 0.2) & (v < 1.5)
+    C.rgb[luz] = rgb(HIERRO[1])
+    zona = ((C.dueno >= 0) & (C.dueno < n0)) | (C.dueno == len(C.piezas) - 1)
+    reflejo_violeta(C, zona, *P(1.5, 0), R=8, f=0.85)
 
 
 def trozo(C, pts, apex, rnd):
@@ -398,7 +533,7 @@ def canon_cristal():
     # el hierro sigue siendo el del C28, con sus sombras gris azuladas; el violeta solo aparece donde hay cristal
     for x, ang, tam in [(50, -1.68, 1.15), (79, -1.42, 0.9), (113, -0.85, 0.85), (23, -2.2, 0.7)]:
         racimo(C, x, top0[x] + 2.5, ang, tam, m0, rnd)
-    racimo(C, 28, 89, -2.35, 0.8, m0, rnd)                                      # brote en la rodilla delantera
+    brote_rodilla(C, 29, 90, -1.85, rnd)                                     # brote en la rodilla delantera
     # la boca: resplandor violeta dentro del ánima y una esquirla cargada que brilla en lo oscuro
     inte = C.elipse(19, cy, 6, 19)
     d = np.sqrt(((C.xx - 18) / 6) ** 2 + ((C.yy - cy - 6) / 12) ** 2)
