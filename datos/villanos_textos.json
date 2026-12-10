@@ -116,7 +116,7 @@
   "J01": {
     "n": "Señora de la Niebla",
     "apodo": "La Dama Gris",
-    "look": "Dama gigante de niebla con corona de humo. Primer jefe",
+    "look": "Dama gigante de niebla con corona de humo. Jefe de La Arboleda del Rocío",
     "say": "Aquí nadie se orienta, pequeño mago. Mi corona solo teme lo que hace girar los molinos.",
     "nota": "Lleva siglos buscando un espejo en el que verse. Todos se le empañan.",
     "fallos": {
@@ -161,7 +161,7 @@
     "look": "Polilla con alas de páginas arrancadas de un libro, revoloteando por encima de ti",
     "say": "Allá arriba repaso mis páginas. Solo hay uno que las pasa sin dedos, y le tengo pánico.",
     "nota": "Se ha comido medio diccionario. Por eso solo conoce las palabras de la A a la M.",
-    "tip": "Desde aquí, el tramo «Aprender»: en el juego salen al azar; en el prototipo van en orden."
+    "tip": "¿Se te atraganta una zona? Puedes volver al mapa y probar otra, aunque esta empezará de nuevo."
   },
   "B_SETA": {
     "n": "Seta del bosque",
@@ -243,7 +243,7 @@
   "B_GIGANTE": {
     "n": "Gigante de piedra",
     "apodo": "El Coloso",
-    "look": "Gigante de bloques de piedra con la cabeza entre las nubes. Jefe del Hado del Amor",
+    "look": "Gigante de bloques de piedra con la cabeza entre las nubes. Jefe de El Valle de la Ceniza",
     "say": "¿Quién anda por ahí abajo? Mi cabeza vive entre nubes y nada la raya… salvo lo que lloran los volcanes.",
     "nota": "Es tan alto que se entera del tiempo que va a hacer dos días antes que nadie."
   },
@@ -300,7 +300,7 @@
     "look": "Tortuga con una concha de roca negra agrietada de brasas, a ras de suelo",
     "say": "Me arrastro sin prisa, con la estufa encendida por dentro. Cien años y nadie me ha apagado.",
     "nota": "Lleva un siglo en el mismo montón de ceniza. Dice que está de paso.",
-    "tip": "Desde aquí, el tramo «Combinar»: cuentan las tres piezas."
+    "tip": "Jefe de zona: suelta más cachitos que nadie y, cuando cae, se abre una jaula."
   },
   "B_NUBE": {
     "n": "Nube de tormenta",
@@ -452,7 +452,7 @@
   "B_HIDRA": {
     "n": "Hidra de cristal",
     "apodo": "La de las mil caras",
-    "look": "Hidra gigante de cristal con cuatro cabezas. Jefe del Hada Helada",
+    "look": "Hidra gigante de cristal con cuatro cabezas. Jefe de Las Cumbres del Espejo",
     "say": "¿Cortarme una cabeza? Saldrían dos. Mejor ni lo intentes: todas te miran desde muy arriba.",
     "nota": "Sus cuatro cabezas nunca se ponen de acuerdo. La de la izquierda votó rendirse."
   },

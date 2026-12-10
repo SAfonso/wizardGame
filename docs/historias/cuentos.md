@@ -276,7 +276,7 @@ Desde entonces, en el pueblo le escuchaban con atención… y le miraban la boca
 
 ### c21. La torre de las mil cosas brillantes
 
-Dicen que, más allá de las ruinas, detrás de una niebla que nunca se levanta, hay una torre gris sin ventanas.
+Dicen que, más allá de las cumbres y de la ciénaga, detrás de una niebla que nunca se levanta, hay una torre gris sin ventanas.
 
 Dentro, de suelo a techo, hay estanterías con botones, llaves, dedales, cucharillas, canicas y cascabeles. Todo brilla, y todo está muy quieto.
 

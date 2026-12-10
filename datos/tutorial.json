@@ -48,7 +48,7 @@
     }
   ],
   "fases": [
-    {"n": 1, "villanos": "1-10", "lugar": "la pradera al atardecer", "nombre": "El Prado de los Elementos"},
+    {"n": 1, "villanos": "fase 1 de las oleadas: T01, T02, T03, T08, B_ANGUILA", "lugar": "la pradera al atardecer", "nombre": "El Prado de los Elementos"},
     {"n": 2, "villanos": "11-25", "lugar": "el bosque viejo al anochecer", "nombre": "El Bosque de los Suspiros"},
     {"n": 3, "villanos": "26-55", "lugar": "el paso helado de noche", "nombre": "El Paso de la Escarcha"},
     {"n": 4, "villanos": "56-105", "lugar": "las ruinas encantadas a medianoche, con luna roja", "nombre": "Las Ruinas de la Luna Roja"}

@@ -15,48 +15,155 @@
     "¡Crac! Los barrotes saltan por los aires y El Hada de los Elementos sale volando, libre por fin."
   ],
   "menu_guia": [
-    {"boton": "jugar", "texto": "Jugar: seguimos el camino. Cada criatura que venzas nos acerca a la próxima jaula."},
-    {"boton": "mapa", "texto": "El mapa: aquí ves dónde estamos y cuánto falta. Cada hada que liberes hará avanzar el camino."},
+    {"boton": "jugar", "texto": "Jugar: primero cruzamos el prado. Después, el camino se abre y tú eliges por dónde seguir."},
+    {"boton": "mapa", "texto": "El mapa: aquí eliges adónde ir. Cada camino acaba en una jaula, y al cruzarlo se abren otros nuevos."},
     {"boton": "grimorio", "texto": "El grimorio es tu libro de hechizos. Cada hechizo que lances se queda escrito aquí con su nombre, y los que aún no conoces esperan en sombra. Ábrelo para recordar tus mezclas y ver cuántos te faltan."},
     {"boton": "libro", "texto": "Y este es el libro de cuentos, el más importante. Las criaturas no te dirán qué les hace daño, pero estos cuentos viejos sí, si los lees con atención. Léelos antes de seguir: cada hada que liberes traerá cuentos nuevos."},
     {"boton": "bestiario", "texto": "El bestiario: aquí se queda cada criatura que vences, con su nombre de verdad y un poco de su historia."},
     {"boton": "tutorial", "texto": "Y si un día quieres repasar lo básico, aquí puedes volver a practicar conmigo en la plaza."}
   ],
+  "zonas": {
+    "prado": {"nombre": "El Prado de los Elementos"},
+    "valle": {"nombre": "El Valle de la Ceniza"},
+    "verde": {"nombre": "La Arboleda del Rocío"},
+    "paso": {"nombre": "El Paso de la Escarcha"},
+    "cumbres": {"nombre": "Las Cumbres del Espejo"},
+    "taller": {"nombre": "El Taller del Tictac"},
+    "cienaga": {"nombre": "La Ciénaga del Trueno"}
+  },
   "hadas": [
     {"id": "ELEMENTOS", "libera": "tutorial", "texto": [
       "¡Libre! Gracias, joven mago. Cerrojo nos ha encerrado a las seis hadas, cada una en su jaula, camino de su Torre Gris.",
       "Sin nosotras, la magia se revuelve y las criaturas se vuelven gruñonas. ¡Hay que liberar a las demás!",
       "Toma, el libro de cuentos: diez cuentos viejos, y cada uno esconde cómo se vence a alguna criatura."
     ]},
-    {"id": "AMOR", "libera": 10, "texto": [
+    {"id": "AMOR", "libera": "primera zona (El Valle de la Ceniza o La Arboleda del Rocío)", "texto": [
       "¡Libre otra vez! Gracias, mago. Ese Cerrojo me tenía en una jaula con forma de corazón, el muy cursi.",
       "¿Sabes qué me contó? Que nos guarda para que su torre no esté nunca a oscuras… ni tan sola.",
       "Te traigo dos cuentos para tu libro. Uno es sobre él."
-    ]},
-    {"id": "HELADA", "libera": 25, "texto": [
+    ], "zonas": {
+      "valle": [
+        "¡Libre otra vez! Gracias, mago. Ese Cerrojo me colgó entre la ceniza, en una jaula con forma de corazón. ¡Qué cursi!",
+        "Aquí todo humea y refunfuña. Pero hasta la ceniza guarda un poco de calor, ¿sabes? Como Cerrojo, aunque no lo parezca.",
+        "Me contó que nos guarda para que su torre no esté nunca a oscuras… ni tan sola.",
+        "Te traigo dos cuentos para tu libro. Uno es sobre él."
+      ],
+      "verde": [
+        "¡Libre otra vez! Gracias, mago. Ese Cerrojo me colgó de una rama, en una jaula con forma de corazón. ¡Qué cursi!",
+        "Con tanto rocío, cada mañana parecía que la arboleda entera lloraba. Yo también, un poquito.",
+        "¿Sabes qué me contó Cerrojo? Que nos guarda para que su torre no esté nunca a oscuras… ni tan sola.",
+        "Te traigo dos cuentos para tu libro. Uno es sobre él."
+      ]
+    }},
+    {"id": "HELADA", "libera": "segunda zona (la otra de las dos primeras)", "texto": [
       "¡Brrr, qué gusto volver a moverme! Gracias, mago. Llevo tanto tiempo quieta que se me habían dormido las alas.",
-      "Pasado el bosque empieza el paso helado, mi casa. Allí las criaturas no solo son de algo: también hacen algo.",
+      "Por fin se abre el paso helado, mi casa. Allí las criaturas no solo son de algo: también hacen algo.",
       "Te traigo cuentos nuevos. Léelos antes de seguir: los vas a necesitar."
-    ]},
-    {"id": "SABORES", "libera": 55, "texto": [
+    ], "zonas": {
+      "valle": [
+        "¡Uf, qué calor! Gracias, mago. Un día más entre tanta ceniza y me derrito hasta las alas.",
+        "Por fin se abre El Paso de la Escarcha, mi casa. Allí las criaturas no solo son de algo: también hacen algo.",
+        "Te traigo cuentos nuevos. Léelos antes de subir: los vas a necesitar."
+      ],
+      "verde": [
+        "¡Brrr, qué gusto volver a moverme! Gracias, mago. Llevo tanto tiempo quieta entre estas ramas que me ha salido musgo en las botas.",
+        "Por fin se abre El Paso de la Escarcha, mi casa. Allí las criaturas no solo son de algo: también hacen algo.",
+        "Te traigo cuentos nuevos. Léelos antes de subir: los vas a necesitar."
+      ]
+    }},
+    {"id": "SABORES", "libera": "tercera zona (la primera tras El Paso de la Escarcha)", "texto": [
       "¡Por fin! Gracias, mago. ¿Sabes lo aburrido que es estar en una jaula sin probar ni una galleta?",
       "Cerrojo ya sabe que vienes. Dicen que ha enseñado a algunas criaturas a mentir… pero a los mentirosos se les nota en la boca.",
       "Te traigo cuentos nuevos para tu libro. ¡Hay uno sobre lenguas muy raras!"
-    ]},
-    {"id": "SOMBRAS", "libera": 105, "texto": [
+    ], "zonas": {
+      "cumbres": [
+        "¡Por fin! Gracias, mago. Aquí arriba todo es cristal y hielo: ¡ni una miga que llevarse a la boca!",
+        "Cerrojo ya sabe que vienes. Dicen que ha enseñado a algunas criaturas a mentir… pero a los mentirosos se les nota en la boca.",
+        "Te traigo cuentos nuevos para tu libro. ¡Hay uno sobre lenguas muy raras!"
+      ],
+      "taller": [
+        "¡Por fin! Gracias, mago. En este taller todo sabe a tuerca y a aceite de engrasar. ¡Puaj!",
+        "Cerrojo ya sabe que vienes. Dicen que ha enseñado a algunas criaturas a mentir… pero a los mentirosos se les nota en la boca.",
+        "Te traigo cuentos nuevos para tu libro. ¡Hay uno sobre lenguas muy raras!"
+      ],
+      "cienaga": [
+        "¡Por fin! Gracias, mago. ¿Sabes a qué sabe una ciénaga? A charco con truenos. No te lo recomiendo.",
+        "Cerrojo ya sabe que vienes. Dicen que ha enseñado a algunas criaturas a mentir… pero a los mentirosos se les nota en la boca.",
+        "Te traigo cuentos nuevos para tu libro. ¡Hay uno sobre lenguas muy raras!"
+      ]
+    }},
+    {"id": "SOMBRAS", "libera": "cuarta zona", "texto": [
       "Gracias, mago. No te asustes de mi capa: lo oscuro no es lo malo, y yo cuido de que todos duerman tranquilos.",
-      "Bajo la luna roja, Cerrojo me encerró con su magia más negra. Su torre ya no está lejos: detrás de la niebla.",
+      "Cerrojo me encerró con su magia más negra. Su torre ya no está lejos: detrás de la niebla.",
       "Te dejo cuentos nuevos en el libro. Léelos con la luz encendida."
-    ]},
-    {"id": "MANTIUM", "libera": 165, "texto": [
+    ], "zonas": {
+      "cumbres": [
+        "Gracias, mago. No te asustes de mi capa: lo oscuro no es lo malo. Aquí arriba, entre tanto brillo, una sombra se agradece.",
+        "Cerrojo me encerró con su magia más negra. Su torre ya no está lejos: detrás de la niebla.",
+        "Te dejo cuentos nuevos en el libro. Léelos con la luz encendida."
+      ],
+      "taller": [
+        "Gracias, mago. No te asustes de mi capa. En este taller, con tanto tictac, nadie pegaba ojo, y yo cuido de que todos duerman.",
+        "Cerrojo me encerró con su magia más negra. Su torre ya no está lejos: detrás de la niebla.",
+        "Te dejo cuentos nuevos en el libro. Léelos con la luz encendida."
+      ],
+      "cienaga": [
+        "Gracias, mago. No te asustes de mi capa. Con tanto trueno, en la ciénaga nadie pegaba ojo, y yo cuido de que todos duerman.",
+        "Cerrojo me encerró con su magia más negra. Su torre ya no está lejos: detrás de la niebla.",
+        "Te dejo cuentos nuevos en el libro. Léelos con la luz encendida."
+      ]
+    }},
+    {"id": "MANTIUM", "libera": "quinta zona (la última)", "texto": [
       "¡Clinc! ¡Libre! Gracias, mago. Cerrojo me tenía entre sus llaves y sus cucharillas, como un cachivache más.",
       "Ya solo queda él, solo en su Torre Gris, rodeado de cosas que brillan y de nadie que le hable.",
       "Te traigo los últimos cuentos. Quizá alguno te diga qué hacer con un brujo que solo quería compañía."
-    ]}
+    ], "zonas": {
+      "cumbres": [
+        "¡Clinc! ¡Libre! Gracias, mago. Cerrojo me colgó entre sus cristales, como un adorno más.",
+        "Ya solo queda él, solo en su Torre Gris, rodeado de cosas que brillan y de nadie que le hable.",
+        "Te traigo los últimos cuentos. Quizá alguno te diga qué hacer con un brujo que solo quería compañía."
+      ],
+      "taller": [
+        "¡Clinc! ¡Libre! Gracias, mago. Entre tantas tuercas, Cerrojo me tenía como un cachivache más.",
+        "Ya solo queda él, solo en su Torre Gris, rodeado de cosas que brillan y de nadie que le hable.",
+        "Te traigo los últimos cuentos. Quizá alguno te diga qué hacer con un brujo que solo quería compañía."
+      ],
+      "cienaga": [
+        "¡Clinc! ¡Libre! Gracias, mago. Un día más en esta ciénaga y me oxido entera.",
+        "Ya solo queda él, solo en su Torre Gris, rodeado de cosas que brillan y de nadie que le hable.",
+        "Te traigo los últimos cuentos. Quizá alguno te diga qué hacer con un brujo que solo quería compañía."
+      ]
+    }}
   ],
+  "oleadas": {
+    "almacen_regalo": [
+      "Y toma, para empezar: {n} cachitos de Fuego, de Agua, de Tierra y de Aire. Los llevas en tus barritas, junto al botón.",
+      "Cada hechizo gasta un cachito, aciertes o falles. Así que piensa antes de lanzar."
+    ],
+    "consejo_almacen": "¡Mira, cachitos! Cada criatura vencida suelta un poco de aquello de lo que está hecha, y vuela a tus barritas.",
+    "consejo_mezclas": "Las mezclas también tienen barrita. Si la suya está vacía, gastan un cachito de cada ingrediente. ¡Y descubrir una nueva tiene premio!",
+    "zonas_abren": [
+      "¡Prado cruzado! Desde aquí el camino se abre en dos, y tú eliges por dónde seguir.",
+      "En El Valle de la Ceniza abunda lo que arde, cruje o reluce; en La Arboleda del Rocío, lo que crece, tiembla o se esfuma. Al final de cada uno, una jaula.",
+      "¿Te faltan cachitos de algo? Búscalos donde abunda: cada criatura suelta lo que lleva dentro.",
+      "Y Fuego, Agua, Tierra y Aire vuelven solos a tus barritas… pero muy, muy despacito."
+    ],
+    "anillo2": [
+      "¡El paso es tuyo! Más allá se abren tres caminos: Las Cumbres del Espejo, El Taller del Tictac y La Ciénaga del Trueno.",
+      "Allí las criaturas son de algo y también hacen algo. Que no se te olviden los cuentos de El Hada Helada."
+    ],
+    "socorro": "¡Uy, así no te alcanza para nadie! Toma, te relleno Fuego, Agua, Tierra y Aire. Que no se entere Cerrojo.",
+    "sin": "No te quedan cachitos de {el}",
+    "falta": "Te faltan cachitos para {el}",
+    "repaso": "Esta zona ya es libre. Puedes volver cuando quieras, pero sus criaturas sueltan menos cachitos.",
+    "abandona": "Si dejas esta pelea a medias, la zona vuelve a empezar. Tus barritas se quedan como están.",
+    "bloqueada_anillo1": "Se abre al cruzar El Prado de los Elementos.",
+    "bloqueada_paso": "Tapado por la escarcha: se abre al liberar a las hadas del Valle y de la Arboleda.",
+    "bloqueada_anillo2": "Se abre al cruzar El Paso de la Escarcha."
+  },
   "mapa": {
     "titulo": "El camino de las hadas",
-    "paradas": ["la plaza", "la pradera", "el bosque viejo", "el paso helado", "las ruinas", "¿?", "la Torre Gris"]
+    "paradas": ["la plaza", "El Prado de los Elementos", "El Valle de la Ceniza", "La Arboleda del Rocío", "El Paso de la Escarcha", "Las Cumbres del Espejo", "El Taller del Tictac", "La Ciénaga del Trueno", "la Torre Gris"]
   },
   "pantallas": {
     "grimorio": {"titulo": "Grimorio", "intro": "Tus hechizos. Cada uno que lanzas queda escrito aquí; los que aún no conoces esperan en sombra."},
