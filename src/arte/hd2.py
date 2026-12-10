@@ -573,6 +573,26 @@ def ciclope(agarre=None):
     return C
 
 
+class CompLuz(Comp):
+    """Comp con una capa que se pinta después de la tinta: rayos, lluvia, chispas o hilos de humo sueltos.
+    No son piezas, así que no llevan contorno. Solo caen sobre el fondo y, si se pide, también sobre la tinta
+    (para que un rayo nazca de la silueta sin una raya negra en medio)."""
+    def __init__(self, w, h):
+        super().__init__(w, h); self.luces = []
+
+    def luz(self, pts, color, tinta=False):
+        for x, y in pts: self.luces.append((int(round(x)), int(round(y)), color, tinta))
+
+    def final(self, sombras=True):
+        img = super().final(sombras)
+        es_tinta = (img[..., 3] == 255) & np.all(img[..., :3] == np.array(INK, np.uint8), axis=2)
+        libre = img[..., 3] == 0
+        for x, y, col, t in self.luces:
+            if 0 <= x < self.w and 0 <= y < self.h and (libre[y, x] or (t and es_tinta[y, x])):
+                img[y, x, :3] = rgb(col); img[y, x, 3] = 255
+        return img
+
+
 HD2 = {"C28": canon, "B_TORTUGA": tortuga, "B_CICLOPE": ciclope}
 
 if __name__ == "__main__":
