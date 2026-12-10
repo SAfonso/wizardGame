@@ -1,0 +1,4 @@
+FALLOS (menores)
+1. Costado derecho del torso, entre el bloque del pecho y el brazo derecho (a la altura de la segunda fila de piedras) — un arco de color marrón rojizo de 2-3 px que no pertenece a ninguna piedra; se lee como una correa o una mancha — sombra de contacto gris azulada del tono de la roca, o musgo/tierra si se quiere un toque de color, pero que se entienda qué es.
+2. Puño izquierdo — los dedos siguen en rejilla: cuatro bloques casi iguales separados por líneas oscuras rectas, y solo los dos primeros nudillos tienen luz — dedos de tamaños distintos con las uniones curvas y los cuatro nudillos con su canto claro arriba a la izquierda, como ya tiene el puño derecho.
+Resueltos de la vuelta 2: los brazos son bloques redondeados que sobresalen del contorno con perfil irregular; los nudillos del puño derecho tienen volumen y brillo; las piedras del pecho tienen arista clara, cara en sombra y poros en grupos; los ojos tienen pupila, brillo y cuenca en sombra.

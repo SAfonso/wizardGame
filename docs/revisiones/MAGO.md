@@ -1,0 +1,4 @@
+FALLOS (menores)
+1. Melena bajo el ala — los mechones son ahora carámbanos: todos afilados, paralelos y casi del mismo ancho, colgando de una línea recta; y como la capa sale directamente del ala sin hombros, la figura se lee como una campana con flecos — mechones que se abran sobre unos hombros redondeados (como en el sprite antiguo), con puntas romas y alguno curvado o montado sobre otro.
+2. Mano del bastón — mejor que antes, pero a la izquierda del dorso queda una mancha marrón oscura que no es ni puño ni manga, y los dedos son tres rayas oscuras sobre un bulto — muñeca saliendo de la manga gris con sombra de contacto, y nudillos redondeados con brillo arriba a la izquierda.
+3. Remiendo de la capa — sigue siendo un rectángulo de lados rectos; solo lleva una banda de sombra dentro — bordes que se doblen con los pliegues de debajo, uno de los lados algo deshilachado.

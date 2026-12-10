@@ -1,0 +1,4 @@
+FALLOS (menores)
+1. Coronilla, entre las pestañas superiores — siguen las placas rosa claro de lados rectos (facetas planas) y no se ven las arrugas horizontales del ojo base — casquete carnoso redondeado con las arrugas del base y la sombra de cada pestaña cayendo sobre él.
+2. Pestaña superior central — su punta sobresale 2-3 px por encima de la silueta de la cabeza, y las pestañas superiores son cuñas casi rectas de un morado plano — que no rebase el casquete (o que se curve hacia atrás), y cada pestaña con un leve arco y su rampa de luz a la izquierda y sombra a la derecha.
+(Resuelto de la vuelta 2: pestañas superiores nacen del canto del párpado, pestañas inferiores cortas y abiertas hacia fuera, alas heredadas del base ya corregidas. Bien: lágrima con brillo, destellos, material base conservado.)

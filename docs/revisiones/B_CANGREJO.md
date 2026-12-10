@@ -1,0 +1,4 @@
+FALLOS (menores: a tamaño de juego se lee el cangrejo de piedra; lo más visible son las patas)
+1. Patas de cada lado — ya tienen rodilla, pero las cuatro tibias bajan verticales, paralelas, del mismo largo y con la misma separación, como un peine — abrir el abanico: las de delante inclinadas hacia fuera, las de atrás más cortas y echadas hacia atrás, y las uñas a distintas alturas.
+2. Superficie del caparazón — siguen las marcas oscuras sueltas, ahora en forma de cruz o «+» de 3 px, repartidas por todo (ruido) — poros redondos de varios tamaños, con labio claro arriba a la izquierda y fondo oscuro.
+3. Color del caparazón — beige tan claro que casi es blanco, se lee como hueso o yeso más que como roca (la versión antigua era gris pardo) — bajar el valor hacia gris pardo y dejar las aristas claras solo en los cantos.

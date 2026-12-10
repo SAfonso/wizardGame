@@ -1,0 +1,4 @@
+FALLOS (menores)
+1. Placa delantera de la cúpula (la grande, entre la cabeza y el engranaje) — los remaches son crucecitas oscuras de 3 px sueltas por la placa, que se leen como arañazos o asteriscos, y la junta izquierda con la cabeza sigue sin remaches; las placas de la derecha llevan remaches esféricos claros — fila de remaches esféricos en la junta, con punto de luz arriba a la izquierda y sombra abajo a la derecha, igual que en las otras placas.
+2. Misma placa — sigue siendo la más clara y plana de la cúpula; la abolladura casi no se ve — un tono menos de luz en el centro y la abolladura con su sombra abajo a la derecha y canto claro arriba a la izquierda.
+Resueltos de la vuelta 2: la placa ya tiene color de latón y no crema lavado; la boca tiene labio superior con grosor y la comisura baja; la tierra tiene terrones solapados sin contorno cerrado, grumos y piedrecitas repartidos.

@@ -1,0 +1,3 @@
+FALLOS (menores; vuelta 3: lo pedido en la vuelta 2 está resuelto: la unión con el charco es curva, el interior deja ver el suelo, la frente no tiene damero, el lado en sombra ya no tiene luz de borde y el charco se cierra con un borde curvo)
+1. Costados del cuerpo, izquierdo y derecho — dos paredes verticales rectas de casi 20 px, de modo que el gel parece una hogaza o una caja de esquinas redondeadas — costados que se abomben hacia fuera y se derramen hacia el charco, más anchos abajo que a la altura de los ojos.
+2. Esquinas inferiores donde el cuerpo toca el charco — el contorno gira en ángulo recto al llegar al suelo — curva de derrame que se funda con el charco sin esquina.

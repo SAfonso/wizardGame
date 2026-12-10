@@ -1,0 +1,4 @@
+FALLOS (menores: a tamaño de juego se lee bien como enjambre de hollín; quedan detalles de acabado)
+1. Estelas de humo (la que cruza por debajo de la mosca central y la de la derecha) — tiras horizontales de gris medio casi uniforme, más claras que las propias moscas y con el borde superior recto — volutas curvas, oscuras (gris hollín) y densas junto al abdomen, que se aclaren y se deshagan en tramado al alejarse.
+2. Lomo — sigue siendo la cápsula lila de la base con brillos lila claros; el hollín solo está en los grumos del abdomen — sombras del lomo viradas a negro hollín y la luz apagada, con algún tiznón mate encima, manteniendo el pronoto naranja.
+3. Alas de las moscas secundarias — solo el ala de la mosca central tiene nervios; las demás son paletas grises opacas de tono plano — nervios desde la raíz, canto claro y tiznones oscuros en el borde, como pedía la vuelta anterior.
