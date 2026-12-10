@@ -35,23 +35,31 @@ def luz_piedra(C, m, glob, rnd, R=2.6, facetas=3, inclin=0.3, spec=0.12):
     return C._I(nx, ny, nz, spec=spec)
 
 
-def cantos(C, m, col, tono=None, luz=1, sombra=8):
-    """Aristas de la piedra: los dos píxeles del canto de arriba a la izquierda, claros; el de abajo a la derecha, oscuro."""
+def cantos(C, m, col, tono=None, luz=1, sombra=8, cara=0):
+    """Aristas de la piedra. El píxel de fuera lo pisa el perfil oscuro al juntar piezas, así que la arista clara de arriba
+    a la izquierda va en los dos píxeles de justo dentro; abajo a la derecha, el canto oscuro y, si cara > 0, una cara
+    en sombra de ese ancho (la piedra tallada tiene canto, no es una almohada)."""
     fuera = lambda dy, dx: ~np.roll(np.roll(m, dy, 0), dx, 1)
-    tl1 = m & fuera(1, 1); tl2 = m & fuera(2, 2) & ~tl1
+    tl1 = m & fuera(1, 1); tl2 = m & fuera(2, 2) & ~tl1; tl3 = m & fuera(3, 3) & ~tl1 & ~tl2
     br = m & fuera(-1, -1) & ~tl1
-    for msk, k in ((tl2, luz + 2), (tl1, luz), (br, sombra)):
+    col = col.astype(float)
+    if cara:
+        for w, fac in ((cara, 0.84), (max(1, cara - 2), 0.74)):
+            band = m & fuera(-w, -w) & ~tl1 & ~tl2
+            col[band] *= fac
+    t = np.array(rgb(tono), float) if tono else None
+    for msk, k in ((tl3, luz + 2), (tl2, luz), (tl1, luz), (br, sombra)):
         c = np.array(rgb(PIEDRA[k]), float)
-        if tono: c = c * 0.82 + np.array(rgb(tono), float) * 0.18
-        col[msk] = c.astype(np.uint8)
-    return col
+        if t is not None: c = c * 0.82 + t * 0.18
+        col[msk] = c
+    return col.astype(np.uint8)
 
 
 # canteras: cada bloque toma un poco de una piedra distinta (ocre, gris frío, verdosa, rojiza)
 CANTERAS = ["#a88c60", "#7e8288", "#7c8a68", "#9a7866", "#8a8070", "#a8a088"]
 
 
-def bloque(C, cx, cy, w, h, rnd, ang=0.0, f=1.0, glob=None, tono=None, redondo=0.45, facetas=3, R=2.6):
+def bloque(C, cx, cy, w, h, rnd, ang=0.0, f=1.0, glob=None, tono=None, redondo=0.45, facetas=3, R=2.6, cara=4, inclin=0.42):
     """Un bloque de piedra tallado y gastado: esquinas romas y desconchadas, cantos algo irregulares,
     canto biselado con arista clara y cara en facetas planas."""
     pts = []
@@ -65,12 +73,12 @@ def bloque(C, cx, cy, w, h, rnd, ang=0.0, f=1.0, glob=None, tono=None, redondo=0
     if rnd.random() < 0.6:                                                   # una esquina desconchada
         q = pts[rnd.choice([0, 2, 4, 6])]
         m &= ~C.elipse(q[0], q[1], min(w, h) * 0.18, min(w, h) * 0.14, rot=rnd.uniform(0, 3))
-    I = luz_piedra(C, m, glob or (cx - w * 0.1, cy - h * 0.1, w * 0.9, h * 0.9), rnd, R=R, facetas=facetas)
+    I = luz_piedra(C, m, glob or (cx - w * 0.1, cy - h * 0.1, w * 0.9, h * 0.9), rnd, R=R, facetas=facetas, inclin=inclin)
     tono = tono or rnd.choice(CANTERAS)
     f = f * rnd.uniform(0.9, 1.0)
     col = C.color(np.clip(I * f, 0, 1), PIEDRA, dither=0.3)
     col = np.clip(col * 0.8 + np.array(rgb(tono)) * 0.2, 0, 255).astype(np.uint8)
-    col = cantos(C, m, col, tono, luz=1 if f > 0.9 else 3, sombra=9)
+    col = cantos(C, m, col, tono, luz=1 if f > 0.9 else 3, sombra=9, cara=cara if min(w, h) > 14 else 0)
     C.pieza(m, col, perfil=PIEDRA[11])
     return m
 
@@ -106,7 +114,7 @@ def poros(C, m, n, rnd, dist=6):
         if len(hechos) >= n: break
         k = rnd.randrange(len(xs)); x0, y0 = int(xs[k]), int(ys[k])
         if any(abs(x0 - a) + abs(y0 - b) < dist * 2 for a, b in hechos): continue
-        for j in range(rnd.randint(2, 4)):                                   # un grupo de hoyos
+        for j in range(rnd.randint(3, 6)):                                   # un grupo de hoyos
             x, y = x0 + rnd.randint(-3, 3), y0 + rnd.randint(-2, 2)
             forma = rnd.choice(formas if j == 0 else formas[:2] + formas[4:])
             pix = [(x + dx, y + dy) for dx, dy in forma]
@@ -117,7 +125,7 @@ def poros(C, m, n, rnd, dist=6):
             for px, py in lab - set(pix):
                 if m[py, px]: C.rgb[py, px] = np.clip(C.rgb[py, px].astype(float) * 1.22 + 14, 0, 255).astype(np.uint8)
             for i, (px, py) in enumerate(pix):
-                C.rgb[py, px] = (base * (0.42 if i == 0 else 0.56)).astype(np.uint8)
+                C.rgb[py, px] = (base * (0.42 if i == 0 else 0.6)).astype(np.uint8)
 
 
 def grieta(C, pts, m, ancho=1.0):
@@ -179,15 +187,24 @@ def gigante():
             m = C.elipse(px_ + dx * -d, dy, r * 1.3, r)
             C.pieza(m, C.color(C.I_esfera(px_ - dx * d - 0.6, dy - 0.6, r * 1.3, r, spec=0.2) * f, PIEDRA, dither=0.1), perfil=PIEDRA[11])
 
-    # ---- brazos: brazo, codo y antebrazo de piedra, que nacen tapados por los hombros
+    # ---- brazos: cantos rodados de tamaños distintos, ensartados de hombro a muñeca; sobresalen del contorno
+    #      cada uno a su manera, el codo es una piedra que asoma hacia fuera y atrás, y entre ellos se ve el núcleo.
+    #      Se pintan de abajo arriba: cada piedra de arriba monta sobre la de abajo y le echa su sombra.
     for d, f in ((-1, 1.0), (1, 0.84)):
         X = lambda x: 72 + d * (x - 72)
-        G = (X(18) - 6, 92, 20, 60)
-        nucleo = C.capsula((X(26), 64), (X(18), 120), 11)
-        C.pieza(nucleo, C.color(C.I_cil((X(26), 64), (X(18), 120), 11) * 0.45, PIEDRA), perfil=PIEDRA[11])
-        bloque(C, X(24), 82, 22, 27, rnd, ang=d * 0.12, f=f, glob=G)
-        bloque(C, X(18.5), 102.5, 19, 10, rnd, ang=d * 0.1, f=f, glob=G, redondo=0.35)
-        bloque(C, X(18), 116, 26, 22, rnd, ang=d * 0.05, f=f, glob=G, tono="#8a8070")
+        nucleo = C.capsula((X(26), 66), (X(20), 124), 9)
+        C.pieza(nucleo, C.color(C.I_cil((X(26), 66), (X(20), 124), 9) * 0.42, JUNTA), perfil=PIEDRA[11])
+        r2 = random.Random(70 + d)
+        #        x      y    rx    ry   giro  redondez  tono
+        for (x, y, rx, ry, a, rd, t) in [(21.5, 124.5, 9.5, 5.6, 0.06, 0.6, "#8a8070"),           # muñeca
+                                         (13.2, 117.0, 4.6, 6.2, 0.25, 0.7, None),               # lasca de fuera del antebrazo
+                                         (21.0, 112.5, 11.0, 8.6, -0.12, 0.5, None),              # antebrazo
+                                         (15.5, 101.5, 7.4, 6.0, 0.5, 0.8, "#8a8070"),            # codo, hacia fuera
+                                         (24.0, 99.5, 6.0, 5.0, -0.3, 0.6, None),                # piedra de dentro del codo
+                                         (20.5, 89.5, 10.0, 8.4, -0.22, 0.55, None),              # bíceps
+                                         (14.5, 81.0, 5.2, 6.4, 0.2, 0.7, None),                 # lasca de fuera del hombro
+                                         (25.0, 76.0, 11.0, 11.5, 0.15, 0.45, "#8a8070")]:        # el brazo, bajo el hombro
+            canto(C, X(x), y, rx, ry, r2, f=f * (1.0 if rx > 6 else 0.94), tono=t, ang=d * a, facetas=3, redondez=rd)
 
     # ---- el torso: un núcleo oscuro (que se ve en las juntas) y encima los bloques, trabados como un muro
     tor = C.poly(curva([(30, 60), (52, 50), (92, 50), (114, 60), (120, 96), (110, 122), (72, 126), (34, 122), (24, 96)], 8))
@@ -204,27 +221,45 @@ def gigante():
     # ---- la piedra del cuello, entre los hombros, donde se encaja la cabeza
     bloque(C, 72, 57, 30, 13, rnd, glob=(66, 54, 30, 16), redondo=0.4)
 
-    # ---- puños de roca, colgando con los nudillos hacia delante: el dorso de la mano, debajo las segundas falanges
-    #      dobladas hacia atrás, encima de ellas la fila de nudillos (cantos redondos de tamaños distintos) y el pulgar
-    #      que cruza por el lado de dentro
+    # ---- puños de roca, colgando con los nudillos hacia delante: primero los dedos doblados (más oscuros, debajo),
+    #      encima el dorso de la mano, luego la fila de nudillos (esferas de tamaños distintos, cada una con su brillo)
+    #      y el pulgar que cruza por el lado de dentro
     for d, f in ((-1, 1.0), (1, 0.84)):
         X = lambda x: 72 + d * (x - 72)
         dentro = 1 if X(19) < 72 else -1
         cx = X(19)
-        bloque(C, cx, 130, 25, 15, rnd, ang=d * 0.05, f=f, redondo=0.6, glob=(cx - 6, 126, 18, 14), R=3.2)
-        dedos_ = [(-8.6, 0.0, 3.6, 3.8), (-3.4, 1.4, 4.2, 4.3), (2.2, 1.6, 4.4, 4.5), (7.4, 0.6, 3.9, 4.1)]   # meñique → índice
-        for dx, dy, rx, ry in dedos_:                                                       # segundas falanges, dobladas atrás
-            canto(C, cx + dx * dentro + dentro * 0.8, 145.5 + dy, rx * 0.8, ry * 0.7, rnd, f=f * 0.68, facetas=1)
-        for dx, dy, rx, ry in dedos_:                                                       # nudillos, en arco
-            canto(C, cx + dx * dentro, 140 + dy, rx, ry, rnd, f=f * 1.03, facetas=1, redondez=0.85)
-        # el pulgar: sale del dorso por dentro, baja y se dobla por delante de la falange del índice
-        pa, pm, pb = (cx + dentro * 12, 129), (cx + dentro * 12.5, 137), (cx + dentro * 9, 144)
+        r2 = random.Random(90 + d)
+        #        dx    dy   r    largo   (del meñique, fuera, al índice, dentro): en arco, los de en medio más bajos
+        nud = [(-8.8, 1.6, 3.2, 2.0), (-3.6, 0.2, 4.4, 3.2), (2.2, 0.6, 4.7, 2.8), (7.8, 2.0, 3.6, 2.2)]
+        for dx, dy, r, L in nud:                                                            # yemas de los dedos doblados
+            p0 = (cx + dx * dentro, 141 + dy); p1 = (cx + dx * dentro + dentro * 0.8, 141.5 + dy + L)
+            dm = C.capsula(p0, p1, r * 0.8, r * 0.66)
+            I = C.I_cil(p0, p1, r * 0.8, spec=0.25) * 0.7 + C.I_esfera(p1[0] - 1, p1[1] - 1, r, r) * 0.3
+            col = C.color(np.clip(I * f * 0.8, 0, 1), PIEDRA, dither=0.15)
+            C.pieza(dm, col, perfil=PIEDRA[11])
+        canto(C, cx, 130.5, 12.5, 7.6, r2, f=f, ang=d * 0.05, tono="#8a8070", facetas=3, redondez=0.55)   # el dorso
+        for k in (0, 3, 1, 2):                                                             # nudillos: esferas de piedra; los
+            dx, dy, r, L = nud[k]                                                          # gordos de en medio, delante
+            x, y = cx + dx * dentro, 137.4 + dy
+            pts = [(x + math.cos(t) * r * (1 + r2.uniform(-0.07, 0.05)), y + math.sin(t) * r * 0.98 * (1 + r2.uniform(-0.07, 0.05)))
+                   for t in np.linspace(0, 2 * math.pi, 8, endpoint=False) + r2.uniform(0, 1)]
+            m = C.poly(curva(pts, 6))
+            I = C.I_esfera(x - r * 0.25, y - r * 0.3, r * 1.1, r * 1.0, spec=0.45, brillo=9)
+            col = C.color(np.clip((I - 0.12) * 1.25 * f, 0, 1), PIEDRA, dither=0.12)
+            col = np.clip(col * 0.84 + np.array(rgb("#8a8070")) * 0.16, 0, 255).astype(np.uint8)
+            C.pieza(m, col, perfil=PIEDRA[11])
+            hx, hy = x - r * 0.4, y - r * 0.42                                                  # el brillo del nudillo
+            C.px([(hx, hy)], PIEDRA[1] if f > 0.9 else PIEDRA[2])
+            if r > 3.5: C.px([(hx + 1, hy), (hx, hy + 1)], PIEDRA[3])
+        # el pulgar: sale del dorso por dentro, baja y se dobla por delante del índice
+        pa, pm, pb = (cx + dentro * 12, 129), (cx + dentro * 12.8, 136.5), (cx + dentro * 9.6, 143)
         for (p0, p1, r0, r1) in ((pa, pm, 4.4, 4.0), (pm, pb, 4.0, 3.5)):
             pul = C.capsula(p0, p1, r0, r1)
-            I = C.I_cil(p0, p1, r0, spec=0.25) * 0.6 + luz_piedra(C, pul, (p0[0] - 2, p0[1] + 3, 8, 8), rnd, R=2, facetas=1) * 0.45
+            I = C.I_cil(p0, p1, r0, spec=0.3) * 0.65 + luz_piedra(C, pul, (p0[0] - 2, p0[1] + 3, 8, 8), r2, R=2, facetas=1) * 0.4
             col = C.color(np.clip(I * f, 0, 1), PIEDRA, dither=0.2)
             C.pieza(pul, cantos(C, pul, col, "#8a8070", luz=1, sombra=9), perfil=PIEDRA[11])
-        canto(C, pb[0] - dentro * 0.6, pb[1] + 1.8, 3.8, 3.3, rnd, f=f * 1.05, facetas=1, redondez=0.8)      # la yema del pulgar
+        canto(C, pb[0] - dentro * 0.4, pb[1] + 1.8, 3.9, 3.4, r2, f=f * 1.05, facetas=1, redondez=0.9)      # la yema del pulgar
+        C.px([(pb[0] - dentro * 0.4 - 1.5, pb[1] + 0.4)], PIEDRA[1])
 
     # ---- la cabeza: pequeña para el cuerpo; cráneo tallado, pómulos, nariz de cuña y una quijada aparte
     quij = bloque(C, 72, 51, 26, 11, rnd, redondo=0.45, glob=(66, 48, 20, 12))
@@ -238,8 +273,9 @@ def gigante():
     # los ojos, hundidos bajo la ceja: cuenca honda, brillo propio que alumbra el fondo de la cuenca,
     # pupila rasgada, reflejo, y los párpados de piedra con grosor
     for ex, ey, ff in ((65.5, 37.8, 1.0), (78.5, 37.8, 0.9)):
-        C.oscurece(C.elipse(ex, ey + 0.2, 5.6, 3.9) & cab_m, 0.55)
-        C.oscurece(C.elipse(ex + 0.3, ey + 0.2, 4.5, 3.1) & cab_m, 0.6)
+        C.oscurece(C.elipse(ex, ey + 0.2, 6.0, 4.3) & cab_m, 0.6)
+        C.oscurece(C.elipse(ex, ey + 0.2, 5.2, 3.6) & cab_m, 0.55)
+        C.oscurece(C.elipse(ex + 0.3, ey + 0.3, 4.4, 3.0) & cab_m, 0.6)
         C.tinte(C.elipse(ex, ey + 1.6, 5.2, 2.4) & cab_m & (C.yy > ey + 1), "#b0c040", 0.22 * ff)   # el ojo alumbra la cuenca
         C.pieza(C.elipse(ex, ey, 3.8, 2.6), plano_color(C, "#0e0c08"))
         di = np.sqrt(((C.xx - ex + 0.5) / 3.3) ** 2 + ((C.yy - ey + 0.3) / 2.2) ** 2)
@@ -247,7 +283,6 @@ def gigante():
         for k, c in enumerate(OJO): col[di >= k / len(OJO)] = rgb(c)
         C.pieza(C.elipse(ex, ey, 3.3, 2.15), (col * ff).astype(np.uint8))
         C.pieza(C.elipse(ex + 0.4, ey + 0.3, 0.75, 1.7), plano_color(C, "#141806"))      # pupila rasgada
-        C.px([(ex - 1.8, ey - 0.6), (ex - 0.8, ey - 0.9)], "#ffffff")
         # párpado de arriba: una lasca que tapa el tercio de arriba, con su canto de abajo en sombra
         lid = C.poly(curva([(ex - 4.8, ey - 0.4), (ex - 2.2, ey - 3.3), (ex + 2.6, ey - 3.3), (ex + 4.8, ey - 1.0),
                             (ex + 3.0, ey - 1.0), (ex + 0.2, ey - 1.5), (ex - 2.8, ey - 0.8)], 6))
@@ -260,6 +295,9 @@ def gigante():
         col = C.color(np.clip(Ii, 0, 1), PIEDRA, dither=0)
         col = np.clip(col * 0.85 + np.array(rgb("#b0c040")) * 0.15, 0, 255).astype(np.uint8)
         C.pieza(inf, col)
+        C.px([(ex - 1.6, ey + 0.2)], "#fcffe4" if ff > 0.95 else "#f0f8c0")             # el brillo, bajo el párpado
+        C.oscurece((C.elipse(ex, ey + 0.3, 5.4, 2.8) & ~C.elipse(ex, ey, 3.9, 2.7) & ~inf & ~lid) & cab_m, 0.7)   # el fondo de la cuenca
+        C.px([(ex + 0.5, ey + 0.2), (ex + 0.5, ey + 1.1)], "#0a0c02")                      # la pupila, que asome
     ceja = C.poly(curva([(57.5, 33.5), (64, 29.5), (72, 31.5), (80, 29.5), (86.5, 33.5), (85, 35.6), (78.5, 34.4), (72, 35.2), (65.5, 34.4), (59, 35.6)], 6))
     Ic = luz_piedra(C, ceja, (66, 30, 16, 8), rnd, R=1.8, facetas=2)
     col = C.color(np.clip(Ic, 0, 1), PIEDRA, dither=0.2)
@@ -294,7 +332,7 @@ def gigante():
     cara = C.elipse(72, 43, 16, 13)
     for k, (m, _) in enumerate(C.piezas):
         vis = (C.dueno == k) & ~nube_m & ~cara                                         # la cara, limpia: que se lean ojos y boca
-        if vis.sum() > 120: poros(C, vis, int(vis.sum() / 80), rnd)
+        if vis.sum() > 120: poros(C, vis, int(vis.sum() / 58), rnd, dist=5)
     for pts in [[(44, 64), (48, 70), (46, 76)], [(100, 92), (104, 98), (102, 104)], [(60, 114), (64, 120)], [(20, 110), (24, 116), (22, 122)],
                 [(118, 82), (121, 90)], [(90, 140), (93, 146), (91, 152)], [(48, 142), (52, 148)], [(78, 62), (84, 66)], [(74, 22), (78, 27)]]:
         grieta(C, pts, piedra & ~nube_m)

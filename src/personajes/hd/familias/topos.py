@@ -58,16 +58,66 @@ def aranazo(C, pts, solo):
     C.oscurece(m & solo, 0.72)
 
 
-def terron(C, x, y, r, rnd, f=1.0):
-    """Terrón de tierra: bola aplastada e irregular con su luz arriba a la izquierda y una miga clara."""
+def terron(C, x, y, r, rnd, f=1.0, perfil=None):
+    """Terrón de tierra: bola aplastada e irregular con su luz arriba a la izquierda y una miga clara. Sin contorno
+    propio: se separa de la tierra por su luz y por la sombra que echa abajo a la derecha."""
     pts = [(x + math.cos(a) * r * (1.25 + rnd.uniform(-0.2, 0.2)), y + math.sin(a) * r * (0.85 + rnd.uniform(-0.15, 0.15)))
            for a in np.linspace(0, 2 * math.pi, 6, endpoint=False) + rnd.uniform(0, 1)]
     m = C.poly(curva(pts, 5))
     if not m.any(): return m
-    I = C.I_esfera(x - r * 0.3, y - r * 0.4, r * 1.3, r, spec=0.05) * 0.8 + C.I_borde(m, spec=0.05) * 0.25
-    C.pieza(m, C.color(np.clip(I * f, 0, 1), TIERRA, dither=0.3), perfil=TIERRA[8])
+    I = C.I_esfera(x - r * 0.3, y - r * 0.4, r * 1.3, r, spec=0.08) * 0.9 + 0.12
+    C.pieza(m, C.color(np.clip(I * f, 0, 1), TIERRA, dither=0.3), perfil=perfil)
     if r > 2.2: C.px([(x - r * 0.5, y - r * 0.4)], TIERRA[0])
     return m
+
+
+def grumos(C, m, rnd, dens=0.05, f=1.0, piedras=0.08, dist=4.0):
+    """Textura de tierra removida, repartida sin rejilla: grumos de 1 a 3 px con su miga clara arriba a la izquierda y
+    su sombra abajo a la derecha, algún hoyo oscuro con el labio claro debajo, y piedrecitas grises."""
+    ys, xs = np.where(ndimage.binary_erosion(m, iterations=1))
+    if not len(xs): return
+    n = int(len(xs) * dens); hechos = []
+    formas = [[(0, 0), (1, 0)], [(0, 0), (1, 0), (0, 1)], [(0, 0), (1, 0), (0, 1), (1, 1)], [(0, 0), (1, 0), (2, 0), (1, 1)], [(0, 0), (1, 0), (1, 1)]]
+    for _ in range(n * 8):
+        if len(hechos) >= n: break
+        k = rnd.randrange(len(xs)); x, y = int(xs[k]), int(ys[k])
+        if any((x - a) ** 2 + (y - b) ** 2 < dist * dist for a, b in hechos): continue
+        hechos.append((x, y))
+        forma = rnd.choice(formas); pix = [(x + dx, y + dy) for dx, dy in forma]
+        if not all(0 <= py < C.h - 1 and 0 <= px < C.w - 1 and m[py, px] for px, py in pix): continue
+        u = rnd.random()
+        if u < piedras:                                                              # piedrecita
+            for i, (px, py) in enumerate(pix):
+                C.rgb[py, px] = rgb(GUIJA[1 if i == 0 else 2])
+            px, py = pix[-1]
+            if m[py + 1, px + 1]: C.rgb[py + 1, px + 1] = (C.rgb[py + 1, px + 1] * 0.6).astype(np.uint8)
+        elif u < 0.4:                                                                # hoyo: dentro oscuro, labio claro abajo
+            for px, py in pix: C.rgb[py, px] = (C.rgb[py, px] * 0.55).astype(np.uint8)
+            for px, py in pix:
+                if m[py + 1, px] and (px, py + 1) not in pix:
+                    C.rgb[py + 1, px] = np.clip(C.rgb[py + 1, px] * 1.25 + 10, 0, 255).astype(np.uint8)
+        else:                                                                        # grumo: miga clara y su sombra
+            for i, (px, py) in enumerate(pix):
+                C.rgb[py, px] = np.clip(C.rgb[py, px] * (1.3 if i == 0 else 1.14) + 6, 0, 255).astype(np.uint8)
+            for px, py in pix:
+                q = (px + 1, py + 1)
+                if q not in pix and m[q[1], q[0]]: C.rgb[q[1], q[0]] = (C.rgb[q[1], q[0]] * 0.66).astype(np.uint8)
+
+
+def corona(C, x0, x1, ytop, rnd, f=1.0, rmin=1.4, rmax=4.4, paso=3.2):
+    """El borde de un montón de tierra: terrones de tamaños muy distintos que se solapan, sin hilera: unos más arriba,
+    otros caídos, los gordos de vez en cuando y los pequeños entre ellos; se pintan de atrás adelante."""
+    x = x0 + rnd.uniform(0, paso)
+    pts = []
+    while x < x1:
+        r = rnd.choice([rmin, rmin * 1.2, (rmin + rmax) / 2, rmax]) * rnd.uniform(0.85, 1.1)
+        pts.append((x, ytop(x) + rnd.uniform(-0.6, 1.4) * r * 0.5, r))
+        if rnd.random() < 0.45:                                                      # uno pequeño caído por delante
+            rr = rmin * rnd.uniform(0.7, 1.0)
+            pts.append((x + rnd.uniform(-1, 2), ytop(x) + r * rnd.uniform(0.9, 1.6), rr))
+        x += paso * rnd.uniform(0.6, 1.5) * (0.6 + r / rmax * 0.6)
+    pts.sort(key=lambda p: p[1])                                                     # los de más abajo, delante
+    for x, y, r in pts: terron(C, x, y, r, rnd, f)
 
 
 def guija(C, x, y, r, f=1.0):
@@ -94,7 +144,8 @@ def topo(C, cx=64, base=92, e=1.0, semilla=18, f=1.0, humo=True, abolladura=True
     # ---- tierra de atrás: el montón del que sale, con su borde de terrones
     M = lambda lst: [(X(x), Y(y), s(rx), s(ry)) for x, y, rx, ry in lst]
     fondo = montecillo(C, M([(14, 91, 9, 6), (26, 83, 12, 8), (42, 76, 13, 8), (64, 74, 22, 9), (88, 75, 14, 8), (104, 80, 13, 9), (116, 88, 8, 7)]), f * 0.88, suelo=Y(86))
-    for x, y, r in [(22, 76, 3.2), (34, 70, 2.6), (102, 72, 3), (116, 81, 2.4)]:
+    grumos(C, fondo, rnd, dens=0.032 if e > 0.8 else 0.026, f=f)
+    for x, y, r in [(22, 76, 3.2), (34, 70, 2.6), (102, 72, 3), (116, 81, 2.4), (28, 73, 1.6), (108, 75, 1.8)]:
         terron(C, X(x), Y(y), s(r), rnd, f * 0.85)
 
     # ---- la chimenea, que nace dentro del lomo: tubo con reborde y humo que sale de dentro
@@ -116,6 +167,21 @@ def topo(C, cx=64, base=92, e=1.0, semilla=18, f=1.0, humo=True, abolladura=True
         I = I + 0.12 * np.clip((C.yy - Y(70)) / s(16), 0, 1)                       # luz rebotada de la tierra
         return np.clip(I * f, 0, 1)
     costuras = [117, 106, 94, 80, 62]                                                    # de atrás hacia delante
+    # abolladuras (x, y, rx, ry) en coordenadas de diseño: chapa hundida, con el labio de arriba a la izquierda que coge
+    # la luz, la pared de arriba a la izquierda de dentro en sombra, la de abajo a la derecha iluminada y el labio de abajo
+    # a la derecha en sombra
+    hundidos = [(110, 60, 3.5, 3), (62, 47, 3.6, 2.8)] if abolladura else []
+    def I_hundido(lst):
+        T = np.zeros((C.h, C.w))
+        for (x, y, rx, ry) in lst:
+            nx = (C.xx - X(x)) / s(rx); ny = (C.yy - Y(y)) / s(ry); r = np.sqrt(nx * nx + ny * ny)
+            dentro = np.clip(1 - r, 0, 1) ** 0.5
+            T += np.where(r < 1, (nx + ny) * 0.5 * dentro * 1.1 - 0.08, 0)
+            lab = (r >= 0.85) & (r < 1.45)
+            T += np.where(lab, -(nx + ny) / np.maximum(r, 1e-3) * 0.22 * np.clip(1.45 - r, 0, 0.6) / 0.6, 0)
+        return T
+    T_hund = I_hundido(hundidos)
+    TOPE = 0.86                                                                          # la luz más alta: latón, no crema
     sx = lambda x0, yv: X(x0) - s(10) * np.sqrt(np.clip(1 - ((yv - cyb) / ryb) ** 2, 0, 1))
     placas = [cuerpo]
     for x0 in costuras: placas.append(cuerpo & (C.xx < sx(x0, C.yy)))
@@ -123,6 +189,8 @@ def topo(C, cx=64, base=92, e=1.0, semilla=18, f=1.0, humo=True, abolladura=True
         vis = pm & ~placas[k + 1] if k + 1 < len(placas) else pm
         # cada placa abomba un poco por su cuenta: brillo en su canto de arriba a la izquierda
         Ip = I_lomo() * 0.78 + C.I_borde(vis, R=s(7), spec=0.5) * 0.3 - 0.06
+        if k >= 4: Ip = Ip - 0.08 * np.clip((C.xx - X(50)) / s(22), 0, 1) * np.clip((C.yy - Y(40)) / s(30), 0, 1)
+        Ip = np.minimum(Ip, TOPE + 0.1 * (Ip > 1.02)) + T_hund
         C.pieza(pm, C.color(np.clip(Ip, 0, 1), LATON, dither=0.3), perfil=LATON[9])
         if k == 0: continue
         # canto enrollado: franja clara justo dentro del borde (chapa con grosor) y sombra sobre la placa de atrás
@@ -138,6 +206,7 @@ def topo(C, cx=64, base=92, e=1.0, semilla=18, f=1.0, humo=True, abolladura=True
     yf = lambda xv: Y(70.5) + s(4) * ((xv - X(80)) / s(34)) ** 2
     fald = cuerpo & (C.yy > yf(C.xx)) & (C.xx > X(50))
     If = I_lomo() * 0.72 + C.I_borde(fald, R=s(4), spec=0.4) * 0.3 + 0.1 * np.clip((C.yy - Y(78)) / s(6), 0, 1)
+    If = np.minimum(If, TOPE) + (I_hundido([(99, 81, 4, 2.6)]) if abolladura else 0)
     C.pieza(fald, C.color(np.clip(If, 0, 1), LATON, dither=0.3), perfil=LATON[9])
     df = C.yy - yf(C.xx)
     C.rgb[fald & (df < s(1.6))] = rgb(LATON[2])
@@ -150,14 +219,17 @@ def topo(C, cx=64, base=92, e=1.0, semilla=18, f=1.0, humo=True, abolladura=True
             xx = float(sx(x0, yy)) - s(3.6)
             if cuerpo[int(min(C.h - 1, max(0, yy))), int(min(C.w - 1, max(0, xx)))] and not fald[int(min(C.h - 1, max(0, yy))), int(min(C.w - 1, max(0, xx)))]:
                 remache(C, xx, yy, rr, f=f)
+    for yv in (37.5, 44, 51, 58.5, 66):
+        yy = Y(yv + rnd.uniform(-0.6, 0.6))
+        xx = float(sx(62, yy)) + s(3.4)
+        iy, ix = int(min(C.h - 1, max(0, yy))), int(min(C.w - 1, max(0, xx)))
+        if placas[4][iy, ix] and not placas[5][iy, ix] and not fald[iy, ix]:
+            remache(C, xx, yy, rr, f=f)
     for xv in (58, 67, 77, 88, 98, 107):
         xx = X(xv + rnd.uniform(-1, 1)); yy = float(yf(xx)) + s(4.4)
         if fald[int(min(C.h - 1, yy)), int(min(C.w - 1, xx))]: remache(C, xx, yy, rr, f=f)
     # desgaste de la mitad trasera: abolladuras con su labio de luz y arañazos con el surco oscuro
     if abolladura:
-        abolladura_(C, X(110), Y(60), s(3.5), s(3), cuerpo & ~fald)
-        abolladura_(C, X(99), Y(81), s(4), s(2.6), fald)
-        abolladura_(C, X(66), Y(42), s(3.5), s(2.6), cuerpo)
         for pts in ([(101, 61), (103.5, 62.5)], [(97, 44.5), (99, 43.5)], [(109, 66), (110.5, 68)], [(90, 75), (93, 74.5)]):
             aranazo(C, PS(pts), cuerpo)
     # luz rebotada en el canto de abajo del lomo, que recoge el color de la tierra
@@ -203,14 +275,16 @@ def topo(C, cx=64, base=92, e=1.0, semilla=18, f=1.0, humo=True, abolladura=True
 
     # ---- la tierra de delante: tapa el borde de abajo del cuerpo, que se hunde en ella
     delante = montecillo(C, M([(12, 95, 7, 4.5), (23, 91.5, 9, 6), (37, 87.5, 10, 7), (51, 84.5, 11.5, 8), (66, 83, 12, 8.5), (82, 83.5, 11, 8),
-                               (96, 86, 10, 7), (108, 90.5, 9, 6), (118, 95, 6, 4), (64, 96, 56, 4.4)]), f, suelo=Y(88))
+                               (96, 86, 10, 7), (108, 90.5, 9, 6), (118, 95, 6, 4), (28, 96.5, 13, 5.5), (50, 96, 15, 7.5), (75, 96.5, 17, 7.5), (100, 96.5, 14, 6.5), (88, 91, 9, 4.5), (112, 96.5, 8, 4)]), f, suelo=Y(88))
     sobre = (C.dueno >= 0) & ~delante & ndimage.binary_dilation(delante, iterations=max(1, int(round(s(3))))) & (C.yy < Y(86))
     C.oscurece(sobre, 0.78)                                                         # el latón se oscurece donde entra en la tierra
-    # la corona de terrones del borde: más gordos arriba, se apilan y se tapan unos a otros
-    for x, y, r in [(100, 79, 3.4), (96, 81.5, 2.2), (78, 77.5, 4.2), (84, 80, 2.6), (72, 80.5, 2.4), (52, 78.5, 3.2), (57, 81, 2),
-                    (113, 85, 2.6), (64, 89, 1.8), (88, 91, 2.4), (36, 90, 2)]:
-        terron(C, X(x + rnd.uniform(-0.8, 0.8)), Y(y + rnd.uniform(-0.5, 0.5)), s(r), rnd, f)
-    for x, y, r in [(70, 90, 2.2), (104, 94, 1.8), (46, 96, 1.7)]:
+    grumos(C, delante, rnd, dens=0.036 if e > 0.8 else 0.03, f=f)
+    # la corona de terrones del borde: de tamaños muy distintos, se solapan y se tapan unos a otros
+    def borde(xv):                                                                   # el canto de arriba de la tierra de delante
+        col = delante[:, int(min(C.w - 1, max(0, xv)))]
+        return float(np.argmax(col)) if col.any() else Y(84)
+    corona(C, X(40), X(116), lambda xv: borde(xv) + s(0.6), rnd, f, rmin=max(1.1, s(1.4)), rmax=max(2.0, s(4.4)), paso=max(2.2, s(3.4)))
+    for x, y, r in [(70, 90, 2.2), (104, 94, 1.8), (46, 96, 1.7), (88, 89, 1.3)]:
         guija(C, X(x), Y(y), s(r), f)
 
     if garras:
@@ -269,29 +343,43 @@ def topo(C, cx=64, base=92, e=1.0, semilla=18, f=1.0, humo=True, abolladura=True
     # una placa de la frente con su canto, remachada
     fr = C.poly(curva(PS([(30, 43.5), (40, 41), (47, 44), (44, 46), (36, 46)]), 6)) & cab
     C.pieza(fr, C.color(C.I_esfera(X(36), Y(42), s(10), s(4), spec=0.7) * f, LATON, dither=0.1), perfil=LATON[9])
-    # boca: labio de arriba enrollado bajo el morro, la ranura honda, el labio de abajo con el canto iluminado,
-    # la comisura hundida en el carrillo y dos incisivos de marfil que bajan por delante
-    sup = C.poly(curva(PS([(18.6, 62.6), (25, 63.8), (31, 64.6), (38, 64.8), (38.6, 66.3), (31, 66.1), (25, 65.4), (19.4, 64.3)]), 6)) & cab
-    Is = C.I_cil_h(Y(64.2), s(1.8), spec=0.6) * 0.85 + 0.05
+    # boca: la ranura baja hacia atrás y se hunde en la comisura; el labio de arriba es un rodete grueso de chapa que
+    # monta sobre los dientes (luz arriba, sombra en su canto de abajo), el labio de abajo recoge la luz en su canto,
+    # y la comisura se pierde en sombra junto al carrillo, bajo un moflete abombado
+    ym = lambda xv: Y(65.0) + s(0.05) * (xv - X(20)) / max(e, 1e-3) + s(0.03) * (np.clip((xv - X(31)) / s(1), 0, None)) ** 2
+    YM = ym(C.xx)
+    zona = (C.xx > X(19.0)) & (C.xx < X(38.8))
+    sup = zona & (C.yy >= YM - s(3.2)) & (C.yy < YM) & cab
+    t = np.clip((C.yy - (YM - s(1.8))) / s(1.7), -1, 1)
+    Is = C._I(np.zeros_like(t) - 0.2, t, np.sqrt(1 - t * t), spec=0.6, brillo=12) * 0.95
+    Is = Is - 0.18 * np.clip((C.xx - X(30)) / s(9), 0, 1)                             # hacia la comisura, más en sombra
     C.pieza(sup, C.color(np.clip(Is * f, 0, 1), LATON, dither=0.1))
-    hueco = C.poly(curva(PS([(19.6, 64.6), (25, 65.5), (31, 66.2), (37.6, 66.4), (39, 67.4), (31, 68.0), (25, 67.6), (20.4, 66.3)]), 6)) & cab
-    Ih = np.clip((C.xx - X(20)) / s(18), 0, 1) * 0.6 + np.clip((C.yy - Y(65)) / s(3), 0, 1) * 0.4
+    hueco = zona & (C.yy >= YM) & (C.yy < YM + s(1.5)) & cab
+    Ih = np.clip((C.xx - X(20)) / s(18), 0, 1) * 0.6 + np.clip((C.yy - YM) / s(1.5), 0, 1) * 0.4
     C.pieza(hueco, C.color(Ih, ["#3a2210", "#2a1808", "#1e1006", "#140a04"], dither=0.2))
-    inf = C.poly(curva(PS([(20.8, 66.6), (26, 67.9), (31, 68.4), (38.6, 68.0), (37.5, 70.0), (30, 70.4), (24, 69.6)]), 6)) & cab
-    Ii = C.I_cil_h(Y(68.6), s(1.9), spec=0.7) * 0.9 + 0.08 * np.clip((C.yy - Y(69.4)) / s(1), 0, 1)
+    inf = (C.xx > X(20.6)) & (C.xx < X(37.4)) & (C.yy >= YM + s(1.5)) & (C.yy < YM + s(3.4)) & cab
+    t2 = np.clip((C.yy - (YM + s(2.3))) / s(1.1), -1, 1)
+    Ii = C._I(np.zeros_like(t2) - 0.15, t2, np.sqrt(1 - t2 * t2), spec=0.7, brillo=12) * 0.9
+    Ii = Ii - 0.15 * np.clip((C.xx - X(30)) / s(7), 0, 1)
     C.pieza(inf, C.color(np.clip(Ii * f, 0, 1), LATON, dither=0.1))
-    C.trazo(PS([(22, 67.4), (27, 68.6), (33, 68.9)]), LATON[1], solo=inf)                  # el canto del labio, con luz
-    C.pieza(C.elipse(X(39), Y(67.2), s(1.5), s(1.3)) & cab, plano_color(C, "#1e1006"))      # comisura
-    arr = C.capsula(P(39.6, 66.2), P(41.2, 63.6), s(0.6)) & cab                               # la arruga del carrillo
+    # la comisura: hoyo oscuro donde acaba la ranura, que se funde en la sombra del carrillo
+    cx_, cy_ = X(38.8), float(ym(X(38.8))) + s(0.6)
+    C.pieza(C.elipse(cx_, cy_, s(1.9), s(1.5)) & cab, plano_color(C, "#1e1006"))
+    C.oscurece(C.elipse(cx_ + s(1.4), cy_ - s(0.4), s(3.4), s(2.6)) & cab & ~C.elipse(cx_, cy_, s(1.9), s(1.5)), 0.72)
+    # el moflete: un bulto de chapa encima de la comisura, con su luz arriba a la izquierda y la arruga que baja a la boca
+    mof = C.elipse(X(41), Y(62.4), s(4.2), s(3.2)) & cab
+    Im = C.I_esfera(X(40), Y(61.4), s(4.4), s(3.4), spec=0.5)
+    C.rgb[mof] = np.clip(C.rgb[mof] * 0.55 + C.color(np.clip(Im * f, 0, 1), LATON, dither=0.2)[mof] * 0.45, 0, 255).astype(np.uint8)
+    arr = C.capsula(P(38.4, 66.6), P(41.0, 64.6), s(0.6)) & cab                               # la arruga del carrillo
     C.oscurece(arr, 0.66)
-    C.oscurece(ndimage.shift(arr.astype(float), (0, 1), order=0) > 0, 1.0)
-    C.rgb[(ndimage.shift(arr.astype(float), (1, 1), order=0) > 0) & cab & ~arr] = rgb(LATON[2])
+    C.rgb[(ndimage.shift(arr.astype(float), (-1, -1), order=0) > 0) & cab & ~arr] = rgb(LATON[2])
     MARFIL = tonos(["#fffaf0", "#eee2c8", "#c8b48c", "#8a7650", "#5a4a30"], 6)
-    for x, dy in ((25.4, 0.2), (28.4, 0.5)):
-        dn = C.poly(curva(PS([(x - 1.4, 64.4 + dy), (x + 1.4, 64.8 + dy), (x + 1.2, 68.6 + dy), (x, 69.4 + dy), (x - 1.1, 68.4 + dy)]), 5))
+    for x, dy in ((25.4, 0.5), (28.4, 0.8)):                                          # bajan desde debajo del labio
+        dn = C.poly(curva(PS([(x - 1.4, 65.4 + dy), (x + 1.4, 65.8 + dy), (x + 1.2, 68.8 + dy), (x, 69.6 + dy), (x - 1.1, 68.6 + dy)]), 5))
         Id = C.I_cil_v(X(x - 0.3), s(1.5), spec=0.7) * (1 - 0.3 * np.clip((C.yy - Y(68 + dy)) / s(1.5), 0, 1))
         C.pieza(dn, C.color(np.clip(Id * f, 0, 1), MARFIL, dither=0), perfil="#5a4a30" if e > 0.8 else None)
-    remache(C, X(41.6), Y(67.4), s(1.6), f=f)                                         # bisagra de la quijada
+        C.oscurece(dn & (C.yy < ym(C.xx) + s(1.0)), 0.7)                               # la sombra del labio sobre el diente
+    remache(C, X(42.4), Y(68.2), s(1.6), f=f)                                         # bisagra de la quijada
 
     # ---- el taladro: mandril de hierro con remaches y una broca cónica con estrías en espiral
     ch = C.elipse(X(20), Y(59.5), s(3.6), s(7.8), rot=-0.06)
@@ -377,30 +465,39 @@ def sombra_de(C, n0, alcance=4.5):
     C.rgb[m] = (C.rgb[m] * 0.85).astype(np.uint8)
 
 
-def ladera(C, masas, terrones, guijas, rnd, f=1.0, suelo=None):
-    """Tierra removida que baja en terrones: masas redondas solapadas, terrones encima y alguna piedrecita."""
-    montecillo(C, masas, f, suelo=suelo)
-    for x, y, r in terrones: terron(C, x + rnd.uniform(-0.5, 0.5), y + rnd.uniform(-0.4, 0.4), r, rnd, f)
+def ladera(C, masas, rnd, f=1.0, suelo=None, x0=0, x1=128, guijas=()):
+    """Tierra removida que baja: masas redondas solapadas, su textura de grumos y piedrecitas, y en el canto de arriba
+    una corona de terrones de tamaños distintos; los que ruedan ladera abajo, sueltos y más pequeños."""
+    m = montecillo(C, masas, f, suelo=suelo)
+    grumos(C, m, rnd, dens=0.032, f=f)
+    def borde(xv):
+        col = m[:, int(min(C.w - 1, max(0, xv)))]
+        return float(np.argmax(col)) if col.any() else None
+    xs = [x for x in range(int(x0), int(x1)) if borde(x) is not None]
+    if xs: corona(C, xs[0] + 1, xs[-1] - 1, lambda xv: (borde(xv) if borde(xv) is not None else 99) + 0.8, rnd, f, rmin=1.1, rmax=2.8, paso=2.4)
+    ys, xx = np.where(ndimage.binary_erosion(m, iterations=3))
+    for _ in range(4 if len(xx) > 200 else 2):                                          # terrones caídos por la ladera
+        k = rnd.randrange(len(xx)); terron(C, xx[k], ys[k], rnd.uniform(1.1, 2.2), rnd, f)
     for x, y, r in guijas: guija(C, x, y, r, f)
+    return m
 
 
 def v_topos():
     """La cuadrilla: tres topos que salen juntos; los de atrás, más pequeños y algo más oscuros."""
     C = Comp(128, 100)
     rnd = random.Random(50)
-    # el topo de atrás a la derecha, con la tierra que baja por su derecha
-    ladera(C, [(102, 59, 8, 4.5), (114, 59, 9, 5), (123, 63, 5, 5), (108, 66, 8, 5), (119, 70, 7, 6), (104, 74, 6, 5), (113, 79, 8, 6),
-               (123, 81, 5, 6), (106, 86, 7, 5), (117, 90, 8, 5.5), (110, 95, 9, 4)],
-           [(100, 63, 2.0), (112, 64, 2.4), (122, 67, 1.8), (106, 71, 2.2), (117, 75, 2.6), (124, 76, 1.6), (108, 81, 2.0),
-            (119, 85, 2.2), (111, 90, 1.8), (124, 92, 1.6), (103, 92, 1.7)],
-           [(110, 68, 1.3), (121, 79, 1.3), (114, 86, 1.1)], rnd, 0.78, suelo=88)
+    # el topo de atrás a la derecha: la tierra baja desde él hasta el suelo, ancha, y se junta con la del de delante
+    ladera(C, [(102, 59, 8, 4.5), (114, 59, 9, 5), (123, 63, 5, 5), (100, 68, 10, 6), (114, 67, 12, 7), (124, 72, 6, 7),
+               (96, 78, 10, 7), (110, 78, 13, 8), (123, 82, 7, 8), (92, 89, 12, 8), (108, 89, 14, 9), (122, 92, 8, 8),
+               (100, 97, 20, 4), (118, 97, 12, 4), (89, 66, 7, 6), (92, 74, 6, 6)],
+           rnd, 0.78, suelo=86, x0=92, x1=128, guijas=[(110, 70, 1.3), (121, 80, 1.3), (114, 88, 1.1)])
     n0 = len(C.piezas)
     topo(C, cx=96, base=55, e=0.56, semilla=52, f=0.84, humo=True, garras=False)
     # el de atrás a la izquierda: la tierra baja desde su montón hasta la del de delante
     n1 = len(C.piezas)
-    ladera(C, [(8, 73, 7, 5), (19, 72, 8, 5), (29, 75, 7, 4.5), (11, 81, 8, 6), (24, 82, 8, 5.5), (5, 89, 6, 5.5), (16, 90, 9, 6), (29, 89, 7, 5), (10, 96, 9, 4)],
-           [(6, 78, 2.4), (17, 77, 2.0), (27, 79, 2.6), (12, 86, 2.8), (23, 87, 2.0), (4, 94, 2.0), (31, 85, 1.8), (19, 95, 2.2)],
-           [(9, 82, 1.4), (26, 92, 1.3), (15, 79, 1.1)], rnd, 0.82, suelo=90)
+    ladera(C, [(8, 73, 7, 5), (19, 72, 8, 5), (29, 75, 7, 4.5), (11, 81, 8, 6), (24, 82, 8, 5.5), (5, 89, 6, 5.5), (16, 90, 9, 6), (29, 89, 7, 5),
+               (10, 96, 9, 4), (24, 96, 9, 4), (33, 82, 6, 5), (36, 88, 5, 5)],
+           rnd, 0.82, suelo=90, x0=0, x1=34, guijas=[(9, 82, 1.4), (26, 92, 1.3)])
     sombra_de(C, n1, 3)
     n2 = len(C.piezas)
     topo(C, cx=38, base=68, e=0.6, semilla=53, f=0.9, humo=True, abolladura=True)
