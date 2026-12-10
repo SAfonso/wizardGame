@@ -50,39 +50,61 @@ def tentaculo(C, x0, y0, largo, fase, amp, r0, ramp, rnd, f=1.0, deriva=0.0):
     C.pieza(m, C.color(I, ramp, dither=0.2), perfil=ramp[6])
     for i in nem:                                                            # cada nematocisto, con su brillo
         x, y = P[i] - N[i] * R[i] * 0.3 + np.array([-0.3, -0.3])
-        C.px([(x, y)], ramp[0] if f >= 1 else ramp[1])
+        if 0 <= int(y) < C.h and 0 <= int(x) < C.w and m[int(y), int(x)]: C.px([(x, y)], ramp[0] if f >= 1 else ramp[1])
     return m, P, R
 
 
 def brazo_oral(C, x0, y0, largo, fase, w0, ramp, rnd, f=1.0, deriva=0.0):
-    """Brazo oral: cortina que se pliega y ondula, con el borde fruncido en volantes y su canto claro solo hacia la luz."""
+    """Brazo oral: cortina que se pliega y ondula, oscura y saturada arriba (en la sombra de la campana), que se
+    aclara hacia abajo solo por el canto izquierdo y acaba deshilachada en volantes de largos distintos."""
     pts = [(x0 + 3.2 * math.sin(fase + t * 3.6) * t + deriva * t, y0 + largo * t) for t in np.linspace(0, 1, 9)]
     eje = curva(pts, 10, cerrada=False)[::-1]
-    seg = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(eje), axis=0).T))]
-    S = np.linspace(0, 1, len(eje))                                          # 0 en la punta, 1 arriba
+    seg = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(eje), axis=0).T))]  # longitud desde la punta
+    S = seg / seg[-1]                                                        # 0 en la punta, 1 arriba
     ph1, ph2 = rnd.uniform(0, 6), rnd.uniform(0, 6)
     base_w = w0 * (0.5 + 0.5 * S ** 0.6) * (0.82 + 0.22 * np.sin(seg / 5.5 + ph1)) * (0.45 + 0.55 * np.clip((1 - S) / 0.14, 0, 1))
+    base_w = base_w * (1 + 0.25 * np.clip(1 - seg / 12, 0, 1))                # se abre un poco donde se deshilacha
     el = base_w + 0.6 * np.sin(seg / 1.6 + ph2) + 0.25 * np.sin(seg / 0.85 + ph1)   # volantes de cada lado, desacompasados
     er = base_w + 0.6 * np.sin(seg / 1.5 + ph1 + 1.7) + 0.25 * np.sin(seg / 0.9 + ph2)
     el = np.maximum(el, 0.6); er = np.maximum(er, 0.6)
     Rm = np.maximum(el, er) + 0.5
     m0, I0, k, t, P, T, N, R = tubo(C, eje, Rm)
-    lat = t * R[k]                                                           # distancia con signo al eje
+    lat = t * R[k]                                                           # distancia con signo al eje (- izquierda)
     m = m0 & (((lat >= 0) & (lat <= er[k])) | ((lat < 0) & (-lat <= el[k])))
     u = np.where(lat >= 0, lat / er[k], lat / el[k])
+    along = (C.xx - P[k, 0]) * T[k, 0] + (C.yy - P[k, 1]) * T[k, 1]
+    sp = seg[k] + along                                                      # largo desde la punta, también en el remate
+    # el remate: lenguas de volante de anchos y largos distintos, con su punta redonda
+    n_l = rnd.choice((3, 4)); cs = np.linspace(-0.72, 0.72, n_l) + np.array([rnd.uniform(-0.1, 0.1) for _ in range(n_l)])
+    es = rnd.sample([0.0, 2.4, 4.6, 6.8][:n_l + 1], n_l); Lz = 9.0
+    corte = np.full(m.shape, Lz)
+    for c_, e_ in zip(cs, es):
+        w_ = rnd.uniform(0.26, 0.38)
+        prof_ = np.clip(1 - ((u - c_) / w_) ** 2, 0, 1) ** 0.5
+        corte = np.minimum(corte, Lz - (Lz - e_) * prof_)
+    m &= sp >= corte
+    lab, nl = ndimage.label(m)                                               # ninguna lengua suelta: solo la pieza principal
+    if nl > 1: m = lab == (1 + int(np.argmax(ndimage.sum(m, lab, range(1, nl + 1)))))
+    lengua_m = m & (sp < Lz + 1)
     phi = 2 * math.pi * (u * 0.85 + 0.22 * np.sin(seg[k] / 6.0 + ph1) + ph2 / 6)   # pliegues a lo largo, que serpentean
     nx = 0.55 * np.sin(phi) + 0.45 * u
-    I = C._I(nx, np.zeros_like(nx) - 0.15, np.ones_like(nx), spec=0.25, brillo=8)
-    vol = (np.abs(u) > 0.72)                                                 # el volante: más fino y claro
-    I = np.where(vol, np.clip(I * 0.8 + 0.18, 0, 1), I)
-    C.pieza(m, C.color(np.clip(I * f, 0, 1), ramp, dither=0.25), perfil=ramp[7])
+    I = C._I(nx, np.zeros_like(nx) - 0.15, np.ones_like(nx), spec=0.15, brillo=8)
+    abajo = np.clip(1 - sp / seg[-1], 0, 1)                                  # 0 arriba, 1 en la punta
+    I = I * (0.5 + 0.22 * abajo)                                             # arriba, en la sombra de la campana
+    izq = np.clip((-u - 0.35) / 0.65, 0, 1)                                  # el canto izquierdo coge la luz al bajar
+    I = I + 0.3 * izq * abajo ** 0.8
+    vol = np.abs(u) > 0.72                                                   # el volante: más fino
+    I = np.where(vol & (u < 0), I + 0.06, np.where(vol, I - 0.04, I))
+    C.pieza(m, C.color(np.clip(I * f, 0, 1), ramp, dither=0.2), perfil=ramp[7])
     yo = C.dueno == len(C.piezas) - 1
     filo = m & ~ndimage.binary_erosion(m) & yo
     gy, gx = np.gradient(ndimage.gaussian_filter(m.astype(float), 0.9))
-    C.rgb[filo & (gx + gy > 0.05)] = rgb(ramp[0] if f >= 1 else ramp[1])     # canto claro solo hacia la luz
-    C.rgb[filo & (gx + gy < -0.05)] = rgb(ramp[7])
-    hond = m & yo & (np.abs(u) > 0.55) & (np.abs(u) < 0.75) & (np.cos(seg[k] / 1.6 + ph2) > 0.55)
-    C.oscurece(hond, 0.82)                                                   # el fruncido del volante
+    C.tinte(filo & (gx > 0.05) & (abajo > 0.25), ramp[1], 0.6 * f)          # canto claro solo a la izquierda, ya abajo
+    C.rgb[filo & (gx + gy < -0.05) & yo] = rgb(ramp[7])
+    # entre lengua y lengua, el pliegue se hunde en sombra
+    hueco = ndimage.binary_dilation(lengua_m, iterations=1) & ~lengua_m
+    sh = (ndimage.shift(hueco.astype(float), (0, 1), order=0) > 0) & lengua_m & yo
+    C.oscurece(sh, 0.8)
     return m
 
 
@@ -92,16 +114,17 @@ def medusa_en(C, pal, rnd, electrica=False):
     y_rim = lambda x: 45.0 + 8.0 * ((x - cx) / ax) ** 2                      # el margen se curva hacia abajo en los lados
     # ---- lóbulos del margen, de anchos desiguales; entre ellos, las muescas de donde nacen los tentáculos
     muescas = [cx - ax]
-    while muescas[-1] < cx + ax - 7:
-        muescas.append(muescas[-1] + rnd.uniform(9.0, 11.5))
+    while muescas[-1] < cx + ax - 6:
+        muescas.append(muescas[-1] + rnd.uniform(6.5, 13.0))
     muescas[-1] = cx + ax
-    borde = []
+    # lóbulos redondos de ancho y hondo distintos; al suavizar, las muescas entre ellos quedan redondeadas
+    xs_b = np.arange(cx - ax, cx + ax + 0.01, 0.25); ys_b = np.zeros_like(xs_b)
     for n0, n1 in zip(muescas, muescas[1:]):
-        h = rnd.uniform(3.6, 5.0)
-        for x in np.linspace(n0, n1, 9)[:-1]:
-            q = (x - n0) / (n1 - n0)
-            borde.append((x, y_rim(x) - 0.6 + h * math.sin(math.pi * q) ** 0.7))
-    borde.append((cx + ax, y_rim(cx + ax) - 0.6))
+        h = rnd.uniform(2.8, 5.0) * (0.7 + 0.3 * min(1, (n1 - n0) / 10))
+        sel = (xs_b >= n0) & (xs_b <= n1); q = (xs_b[sel] - n0) / (n1 - n0)
+        ys_b[sel] = y_rim(xs_b[sel]) - 0.6 + h * np.sin(np.pi * q) ** 0.55
+    ys_b = ndimage.gaussian_filter1d(ys_b, 4.0, mode="nearest")
+    borde = list(zip(xs_b, ys_b))
     arriba = [(cx - ax, y_rim(cx - ax) - 0.6), (cx - ax - 0.8, 40), (cx - 39, 27), (cx - 31, 15), (cx - 19, 7.5), (cx - 6, 5),
               (cx + 6, 5), (cx + 19, 7.5), (cx + 31, 15), (cx + 39, 27), (cx + ax + 0.8, 40), (cx + ax, y_rim(cx + ax) - 0.6)]
     camp = C.poly(curva(arriba, 10, cerrada=False) + borde[::-1])
@@ -113,8 +136,6 @@ def medusa_en(C, pal, rnd, electrica=False):
     # ---- lo que se ve a través de la campana: la pared de atrás, el estómago y las gónadas
     Iback = np.clip(0.62 - 0.4 * np.clip((C.yy - 14) / 34, 0, 1) - 0.15 * np.abs(C.xx - cx) / ax, 0, 1)
     C.pieza(camp, C.color(Iback, gel[2:], dither=0.4), perfil=None)
-    est = C.poly(curva([(cx - 3.5, 22), (cx + 3.5, 22), (cx + 5.5, 32), (cx + 7.5, 44), (cx - 7.5, 44), (cx - 5.5, 32)], 6))
-    C.pieza(est & camp, C.color(np.clip(C.I_esfera(cx - 2, 28, 9, 14, spec=0.2) * 0.85, 0, 1), br[2:], dither=0.3), perfil=br[7])
     gon = [(cx - 7.5, 20.5, 4.6, 2.9, 0.8), (cx + 7.5, 20.5, 4.6, 2.9, 0.8), (cx - 11.5, 28.0, 6.2, 3.9, 1.05), (cx + 11.5, 28.0, 6.2, 3.9, 1.05)]
     for gx, gy, rx, ry, f in gon:                                            # herraduras: anillos abiertos hacia el centro
         ani = C.elipse(gx, gy, rx, ry) & ~C.elipse(gx + 0.2, gy + 0.1, rx * 0.5, ry * 0.42)
@@ -124,8 +145,20 @@ def medusa_en(C, pal, rnd, electrica=False):
         C.pieza(ani & camp, C.color(Ig, pal["gonada"], dither=0.15), perfil=pal["gonada"][5])
         C.px([(gx - rx * 0.55, gy - ry * 0.55)], "#ffffff" if f >= 1 else pal["gonada"][0])
         if electrica and f >= 1:                                             # cargada: el hueco de la herradura se enciende
-            C.tinte(C.elipse(gx + 0.2, gy + 0.1, rx * 0.5, ry * 0.42) & camp & ~ani, CIAN, 0.7)
+            hueco_g = C.elipse(gx + 0.2, gy + 0.1, rx * 0.5, ry * 0.42) & camp & ~ani
+            fg = np.clip(1 - np.hypot((C.xx - gx) / (rx * 0.5), (C.yy - gy) / (ry * 0.42)), 0, 1) * 0.5 + 0.25
+            C.rgb[hueco_g] = (C.rgb[hueco_g] * (1 - fg[hueco_g][:, None]) + np.array(rgb(CIAN)) * fg[hueco_g][:, None]).astype(np.uint8)
         gon_m = ani if gx == gon[0][0] else gon_m | ani
+    # el estómago: cruz de brazos redondos entre las gónadas, translúcida, con su luz arriba a la izquierda,
+    # que baja ensanchándose hasta donde nacen los brazos orales
+    cruz = (C.elipse(cx, 25.5, 4.0, 3.8) | C.capsula((cx, 25.5), (cx, 16.5), 2.4, 2.0) | C.capsula((cx, 25), (cx - 9.5, 23.8), 2.2, 1.6) |
+            C.capsula((cx, 25), (cx + 9.5, 23.8), 2.2, 1.6) | C.capsula((cx, 27), (cx, 43), 2.6, 5.2))
+    est = (ndimage.gaussian_filter(cruz.astype(float), 1.0) > 0.45) & camp
+    Ie = np.clip(C.I_esfera(cx - 2.5, 21.5, 8, 11, spec=0.3) * 0.85 - 0.28 * np.clip((C.yy - 29) / 14, 0, 1), 0, 1)
+    col_e = C.color(np.clip(Ie * 1.1, 0, 1), br, dither=0.3).astype(float)
+    col_e = (col_e * 0.8 + C.rgb.astype(float) * 0.2).astype(np.uint8)       # se ve la pared de atrás a través
+    C.pieza(est, col_e, perfil=br[6])
+    C.px([(cx - 2, 23), (cx - 1.5, 17.5)], br[0])                             # su brillo
     venas = np.zeros((C.h, C.w), bool)
     if electrica:                                                            # la descarga nace de las gónadas, por dentro
         nucv = np.zeros_like(venas)
@@ -138,9 +171,11 @@ def medusa_en(C, pal, rnd, electrica=False):
                 p2 = zigzag(q[0], q[1], a + s * 0.8, L * 0.4, rnd, quiebro=(0.5, 1.0), paso=2.2)
                 fu, de = tira(C, p2, 0.3, fino=0.35); venas |= fu
         venas &= camp; nucv &= venas
+        # su luz se funde en la gelatina: se degrada con la distancia y es más intensa junto a las gónadas
         d = ndimage.distance_transform_edt(~venas)
-        halo = camp & (d < 5) & ~venas & ~gon_m
-        fh = (np.clip(1 - d / 5, 0, 1) ** 1.5 * 0.4)[halo]
+        cerca_g = np.clip(1 - ndimage.distance_transform_edt(~gon_m) / 14, 0.25, 1)
+        halo = camp & (d < 6) & ~venas & ~gon_m
+        fh = ndimage.gaussian_filter(np.clip(1 - d / 6, 0, 1) ** 2 * 0.45 * cerca_g, 0.8)[halo]
         C.rgb[halo] = (C.rgb[halo] * (1 - fh[:, None]) + np.array(rgb(CIAN)) * fh[:, None]).astype(np.uint8)
         C.rgb[venas] = rgb(CIAN); C.rgb[nucv] = rgb("#ffffff")
     # ---- brazos orales: dos detrás, dos grandes delante; nacen bajo el estómago, dentro de la campana
@@ -169,15 +204,22 @@ def medusa_en(C, pal, rnd, electrica=False):
     frente = C.color(I, gel, dither=0.35).astype(float)
     sat = np.clip(1 - de / 4.5, 0, 1)
     frente = frente * (1 - sat[..., None] * 0.4) + np.array(rgb(pal["sat"]), float) * sat[..., None] * 0.4 * (1 - I[..., None])
+    # el margen: una franja fina más translúcida que el resto, que deja ver lo que cuelga detrás
+    margen = camp & ~ndimage.binary_erosion(camp, structure=[[0, 0, 0], [0, 1, 0], [0, 1, 0]], iterations=2) & (C.yy > 40)
     alfa = np.clip(0.42 + 0.55 * np.clip(1 - de / 7, 0, 1) ** 1.2 + 0.2 * np.clip((22 - C.yy) / 16, 0, 1), 0, 0.97)
+    alfa = np.where(margen, 0.5, alfa)
+    frente = np.where(margen[..., None], np.array(rgb(gel[2]), float), frente)
     col = (frente * alfa[..., None] + detras * (1 - alfa[..., None])).astype(np.uint8)
     C.pieza(camp, col, perfil=gel[9])
-    # el margen: tiene grosor, un canto claro que sigue el festón y la sombra que echa justo encima
-    filo_inf = camp & ~ndimage.binary_erosion(camp, structure=[[0, 0, 0], [0, 1, 0], [0, 1, 0]], iterations=2) & (C.yy > 40)
-    arriba_f = ndimage.shift(filo_inf.astype(float), (-2, 0), order=0) > 0
-    C.oscurece(arriba_f & camp & ~filo_inf, 0.86)
-    C.tinte(filo_inf & (C.xx < cx + 18), gel[1], 0.45)
-    C.tinte(filo_inf & (C.xx >= cx + 18), gel[6], 0.35)
+    # encima del margen, el canto de la campana gruesa: más oscuro, y el filo del margen claro solo a la izquierda
+    canto_c = (ndimage.shift(margen.astype(float), (-1, 0), order=0) > 0) & camp & ~margen
+    C.oscurece(canto_c, 0.84)
+    fondo_m = margen & ~(ndimage.shift(camp.astype(float), (-1, 0), order=0) > 0)
+    C.tinte(fondo_m & (C.xx < cx + 10), gel[1], 0.35)
+    # el estómago se sigue leyendo a través de la gelatina: su contorno algo más hondo y su luz arriba a la izquierda
+    est_r = est & ~ndimage.binary_erosion(est)
+    C.tinte(est_r & (C.yy < 38), br[5], 0.3)
+    C.tinte(ndimage.binary_erosion(est) & (Ie > 0.62), br[0], 0.25)
     # especular nítido arriba a la izquierda (la gelatina mojada) y un segundo reflejo pequeño
     arco = curva([(cx - 29, 25), (cx - 26, 17), (cx - 20, 11.5), (cx - 13, 9)], 6, cerrada=False)
     esp = np.zeros_like(camp)
@@ -187,10 +229,18 @@ def medusa_en(C, pal, rnd, electrica=False):
     C.tinte(ndimage.binary_dilation(esp, iterations=2) & camp & ~esp, gel[0], 0.35)
     C.rgb[esp] = rgb(gel[0]); C.rgb[ndimage.binary_erosion(esp)] = rgb(pal["luz"])
     C.px([(cx - 32, 31), (cx - 32, 32), (cx - 31, 33)], gel[0])
-    C.px([(cx + 22, 12), (cx + 23, 12)], gel[1])                             # el reflejo de la luz rebotada, al otro lado
     if electrica:
         C.tinte(venas & camp, "#ffffff", 0.4)                               # la descarga se ve a través de la gelatina
-        C.tinte(camp & (ndimage.distance_transform_edt(~venas) < 3) & ~venas, CIAN, 0.18)
+        dv = ndimage.distance_transform_edt(~venas)
+        zona = camp & (dv < 4) & ~venas
+        fz = ndimage.gaussian_filter(np.clip(1 - dv / 4, 0, 1) ** 2 * 0.22 * cerca_g, 0.7)[zona]
+        C.rgb[zona] = (C.rgb[zona] * (1 - fz[:, None]) + np.array(rgb(CIAN)) * fz[:, None]).astype(np.uint8)
+    # ningún píxel suelto flotando: las migas que se quedan separadas de la medusa se quitan
+    lab, nl = ndimage.label(C.dueno >= 0)
+    if nl > 1:
+        tam = ndimage.sum(C.dueno >= 0, lab, range(1, nl + 1))
+        for j, z in enumerate(tam):
+            if z < 12: C.dueno[lab == j + 1] = -1
     return camp, tents, muescas, y_rim
 
 
@@ -224,7 +274,7 @@ def medusa_chispas():
         for i in range(8, len(P) - 8, 23):
             x, y = P[i]
             C.tinte(C.elipse(x, y, 2.2, 2.2) & m, CIAN, 0.45)
-            C.px([(x, y)], "#ffffff")
+            if m[int(y), int(x)]: C.px([(x, y)], "#ffffff")
     # chispas cortas que salen del borde, entre lóbulo y lóbulo
     piel = camp | tent_m
     for x0, ang, L in [(muescas[0] + 0.5, 2.6, 7), (muescas[-1] - 0.5, 0.55, 7), (muescas[2], 1.9, 5)]:

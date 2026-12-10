@@ -75,11 +75,11 @@ def tira(C, pts, g, fino=0.5):
     return fuera, dentro
 
 
-def descarga(C, x, y, ang, largo, rnd, cols, grosor=1.3, rama=True, piel=None, reflejo=0.45, alcance=6):
+def descarga(C, x, y, ang, largo, rnd, cols, grosor=1.3, rama=True, piel=None, reflejo=0.45, alcance=6, paso=3.2, hal_base=True, ref=None):
     """Rayo que salta de la piel: grueso en la base y fino en la punta, núcleo blanco y borde de color.
     cols = (núcleo, borde, halo). piel: máscara donde se refleja su luz alrededor de la base."""
     nuc, bor, hal = cols
-    pts = zigzag(x, y, ang, largo, rnd)
+    pts = zigzag(x, y, ang, largo, rnd, paso=paso)
     fuera, dentro = tira(C, pts, grosor)
     if rama and len(pts) > 3:                                                # una rama que se escapa de un quiebro
         a0 = pts[len(pts) // 2]; s = rnd.choice((-1, 1))
@@ -89,11 +89,11 @@ def descarga(C, x, y, ang, largo, rnd, cols, grosor=1.3, rama=True, piel=None, r
         d = ndimage.distance_transform_edt(~fuera)
         zona = piel & (d < alcance)
         f = (np.clip(1 - d / alcance, 0, 1) ** 1.4 * reflejo)[zona]
-        C.rgb[zona] = (C.rgb[zona] * (1 - f[:, None]) + np.array(rgb(hal)) * f[:, None]).astype(np.uint8)
+        C.rgb[zona] = (C.rgb[zona] * (1 - f[:, None]) + np.array(rgb(ref or hal)) * f[:, None]).astype(np.uint8)
     base = C.elipse(x, y, grosor + 1.4, grosor + 1.4) & fuera
     C.luz_m(fuera & ~dentro, bor)
     C.luz_m(dentro, nuc)
-    C.luz_m(base & ~dentro & ~ndimage.binary_erosion(fuera), hal)
+    if hal_base: C.luz_m(base & ~dentro & ~ndimage.binary_erosion(fuera), hal)
     return fuera
 
 
@@ -113,23 +113,22 @@ def tubo(C, eje, radios):
     return m, I, k, t, P, T, N, R
 
 
-def rayo_aleta(C, o, d, fin, ramp, hasta=1.0):
-    """Radio de aleta: espina clara con su sombra al lado, que se afina y se pierde antes del borde."""
+def radio_curvo(C, o, n0, t0, largo, fin, curva_=0.6):
+    """Píxeles de un radio de aleta que nace en o y se va doblando hacia la cola a medida que sale."""
     pts = []; x, y = o; dentro = False
-    for _ in range(60):
+    for q in np.arange(0, largo, 0.5):
+        d = np.array(n0) - np.array(t0) * (0.3 + curva_ * q / max(largo, 1)); d = d / np.linalg.norm(d)
         x += d[0] * 0.5; y += d[1] * 0.5
         en = 0 <= int(y) < C.h and 0 <= int(x) < C.w and fin[int(y), int(x)]
-        if en: dentro = True; pts.append((x, y))
+        if en: dentro = True; pts.append((int(x), int(y)))
         elif dentro: break
-    n = int(len(pts) * hasta) - 1
-    if n < 2: return
-    C.trazo(pts[:n], ramp[1], solo=fin)
-    C.trazo([(px + 0.9, py + 0.9) for px, py in pts[:int(n * 0.8)]], ramp[5], solo=fin)
+    return pts
 
 
 # ---------------------------------------------------------------- paletas
 PIEL = tonos(["#8eaade", "#6280c0", "#4664a2", "#324c84", "#243864", "#182646", "#0e142c"], 11)
-ALETA = tonos(["#d8ecfa", "#aac8ec", "#86a8d8", "#6a88bc", "#506a9c", "#384c78"], 8)
+# membrana: la misma rampa azul del cuerpo, apenas más clara y fría porque es fina y deja pasar la luz
+ALETA = tonos(["#a8c4ee", "#7e9cd6", "#5e7cbe", "#4664a2", "#344e88", "#263c6c", "#1a2a50"], 10)
 BOCA = tonos(["#c45a6a", "#a43448", "#7a1e30", "#561222", "#360814", "#1e040a"], 8)
 BASE = dict(
     piel=PIEL, aleta=ALETA, boca=BOCA, vientre="#8496bc", mota="#1c284e",
@@ -140,9 +139,9 @@ BASE = dict(
 AMARILLO = "#ffe066"
 # la relámpago: la misma piel; solo las luces y las sombras más hondas viran hacia el amarillo eléctrico
 RELAMPAGO = dict(BASE,
-    piel=[mezcla(c, "#fff2b0", f) for c, f in zip(PIEL[:2], (0.22, 0.08))] + PIEL[2:8] +
+    piel=[mezcla(c, "#fff2b0", f) for c, f in zip(PIEL[:2], (0.12, 0.04))] + PIEL[2:8] +
          [mezcla(c, "#2e3014", f) for c, f in zip(PIEL[8:], (0.12, 0.2, 0.25))],
-    aleta=[mezcla(c, "#fff2b0", f) for c, f in zip(ALETA[:2], (0.35, 0.15))] + ALETA[2:],
+    aleta=[mezcla(c, "#fff2b0", f) for c, f in zip(ALETA[:2], (0.25, 0.1))] + ALETA[2:],
     raya=["#ffffff", "#fff6c8", "#ffe066", "#e0a030"],
     resplandor="#ffd84a", fuerza=0.3, alcance=3.0,
     iris=["#fffbe0", "#ffe88a", "#f4c040", "#c08420", "#6a4410"],
@@ -157,7 +156,7 @@ def anguila_en(C, ctrl, pal, rnd, rmax=11.5, dy_cab=0.0, presumida=False):
     Ltot = seg[-1]; ss = np.arange(0, Ltot, 0.5)
     eje = list(zip(np.interp(ss, seg, [p[0] for p in eje]), np.interp(ss, seg, [p[1] for p in eje])))
     S = ss / Ltot                                                            # 0 en la cola, 1 en el cuello
-    radios = rmax * (0.16 + 0.84 * S ** 0.55)
+    radios = rmax * (0.22 + 0.78 * S ** 0.55)
     m, I, k, t, P, T, N, R = tubo(C, eje, radios)
     n_ = len(eje)
     # ---- aletas impares: dorsal (lomo) y anal (vientre), más altas en el centro, que se pierden hacia la
@@ -172,13 +171,13 @@ def anguila_en(C, ctrl, pal, rnd, rmax=11.5, dy_cab=0.0, presumida=False):
             hs[i] = h
         # radios a distancias desiguales; el borde se apoya en cada punta y se hunde un poco entre ellas
         pos = []; a = rnd.uniform(1, 3)
-        while a < ss[-1]: pos.append(a); a += rnd.uniform(3.2, 5.4)
+        while a < ss[-1]: pos.append(a); a += rnd.uniform(3.0, 6.5)
         pos = np.array(pos)
         dmin = np.min(np.abs(ss[:, None] - pos[None, :]), axis=1)
         hs *= 0.8 + 0.2 * np.cos(np.clip(dmin / 2.6, 0, 1) * math.pi / 2) ** 0.5 * (1 + 0.15 * np.sin(ss / 5.3))
         radios_fin[lado] = [int(np.argmin(np.abs(ss - p))) for p in pos]
         return hs
-    fin = np.zeros((C.h, C.w), bool); dirs = {}
+    fin = np.zeros((C.h, C.w), bool); rayos = []
     for lado in (1, -1):
         hs = perfil_aleta(lado)
         idx = [i for i in range(n_) if hs[i] > 0.4]
@@ -186,44 +185,36 @@ def anguila_en(C, ctrl, pal, rnd, rmax=11.5, dy_cab=0.0, presumida=False):
         punta = [tuple(P[i] + N[i] * lado * (R[i] + hs[i]) - T[i] * hs[i] * 0.55) for i in idx]
         fin |= C.poly(base + punta[::-1])
         for i in radios_fin[lado]:
-            if hs[i] > 1.2:
-                d = N[i] * lado - T[i] * 0.55; d = d / np.linalg.norm(d)
-                dirs.setdefault(lado, []).append((tuple(P[i] + N[i] * lado * (R[i] - 1.0)), tuple(d)))
-    # la caudal: horquilla de dos lóbulos que sigue el eje más allá de la punta
+            if hs[i] > 1.2:                                                   # radios de largo desigual, que se doblan hacia la cola
+                rayos.append((tuple(P[i] + N[i] * lado * (R[i] - 0.5)), tuple(N[i] * lado), tuple(T[i]),
+                              (R[i] * 0.5 + hs[i]) * rnd.uniform(0.6, 1.0) * 1.3))
+    # la caudal: horquilla de dos lóbulos que sigue el eje más allá de la punta, con el borde libre ondulado
     pc, b, nn = P[0], -T[0], N[0]
     rot = lambda a, L: tuple(pc + (b * math.cos(a) + nn * math.sin(a)) * L)
-    cola_ctrl = [tuple(pc + nn * 5.5 + T[0] * 7), rot(0.95, 8), rot(0.62, 17), rot(0.38, 14.5), rot(0.12, 8.5),
-                 rot(-0.12, 8.0), rot(-0.34, 14), rot(-0.55, 15), rot(-0.9, 7), tuple(pc - nn * 4.5 + T[0] * 7)]
+    lob = [(0.95, 8), (0.78, 13.5), (0.62, 17), (0.48, 16), (0.36, 13.5), (0.2, 10), (0.04, 8.2),
+           (-0.12, 8.6), (-0.26, 11.5), (-0.4, 14.5), (-0.55, 15.5), (-0.7, 12.5), (-0.9, 7)]
+    cola_ctrl = [tuple(pc + nn * 5.5 + T[0] * 7)] + [rot(a, L + rnd.uniform(-0.5, 0.5)) for a, L in lob] + [tuple(pc - nn * 4.5 + T[0] * 7)]
     cola = C.poly(curva(cola_ctrl, 6))
     fin |= cola
     fin = ndimage.binary_closing(fin, iterations=1) & ~m
-    # membrana: más fina (más clara) hacia el borde, se hunde entre radio y radio
+    for a in (-0.6, -0.43, -0.25, -0.08, 0.1, 0.27, 0.45, 0.64):              # radios de la caudal, en abanico
+        d = b * math.cos(a) + nn * math.sin(a)
+        rayos.append((tuple(pc + d * 1.0), tuple(d), (0.0, 0.0), rnd.uniform(11, 17)))
+    # membrana: tono del cuerpo, más espesa y oscura en la raíz y más fina (clara) hacia el borde libre
     d_cuerpo = ndimage.distance_transform_edt(~m); d_borde = ndimage.distance_transform_edt(fin)
     u = d_cuerpo / (d_cuerpo + d_borde + 1e-6)
-    If = np.clip(0.34 + 0.46 * u ** 1.2 + np.where(t > 0, 0.08, -0.06) - 0.004 * (C.xx - 60), 0, 1)
+    If = 0.22 + 0.4 * u ** 1.4 + 0.1 * (d_borde < 1.5) * (d_cuerpo > 2) + np.where(t > 0, 0.05, -0.03) - 0.003 * (C.xx - 70) - 0.003 * (C.yy - 50)
     rayos_m = np.zeros_like(fin)
-    for lado, lst in dirs.items():
-        for o, d in lst:
-            for q in range(0, 40):
-                x, y = o[0] + d[0] * q * 0.5, o[1] + d[1] * q * 0.5
-                if 0 <= int(y) < C.h and 0 <= int(x) < C.w and fin[int(y), int(x)]: rayos_m[int(y), int(x)] = True
-    for a in np.linspace(-0.62, 0.66, 8):                                     # radios de la caudal, en abanico
-        d = b * math.cos(a) + nn * math.sin(a)
-        for q in range(2, 34):
-            x, y = pc + d * q * 0.5
-            if 0 <= int(y) < C.h and 0 <= int(x) < C.w and fin[int(y), int(x)]: rayos_m[int(y), int(x)] = True
+    for o, n0, t0, L in rayos:
+        for x, y in radio_curvo(C, o, n0, t0, L, fin): rayos_m[y, x] = True
     d_ray = ndimage.distance_transform_edt(~rayos_m)
-    If = np.clip(If - 0.2 * np.clip(d_ray / 2.0, 0, 1) * (0.4 + u), 0, 1)
-    C.pieza(fin, C.color(If, aleta, dither=0.3), perfil=aleta[6])
-    for lado, lst in dirs.items():
-        for o, d in lst: rayo_aleta(C, o, d, fin, aleta, hasta=0.92)
-    for a in np.linspace(-0.62, 0.66, 8):
-        d = b * math.cos(a) + nn * math.sin(a); rayo_aleta(C, tuple(pc + d * 1.0), tuple(d), fin, aleta, hasta=0.9)
-    # canto de la membrana: claro donde mira a la luz, oscuro abajo a la derecha
-    filo = fin & ~ndimage.binary_erosion(fin)
+    sombra_r = (ndimage.shift(rayos_m.astype(float), (1, 1), order=0) > 0) & ~rayos_m
+    If = If + 0.17 * rayos_m - 0.08 * sombra_r - 0.05 * np.clip(d_ray / 2.5, 0, 1) * u
+    # canto del borde libre: claro donde mira a la luz, oscuro abajo a la derecha
+    filo = fin & ~ndimage.binary_erosion(fin) & (d_cuerpo > 1.5)
     gy, gx = np.gradient(ndimage.gaussian_filter(fin.astype(float), 1.0))
-    C.rgb[filo & (gx + gy > 0.02)] = rgb(aleta[0])
-    C.rgb[filo & (gx + gy < -0.02)] = rgb(aleta[5])
+    If = If + 0.24 * (filo & (gx + gy > 0.02)) - 0.08 * (filo & (gx + gy < -0.02))
+    C.pieza(fin, C.color(np.clip(If, 0, 1), aleta, dither=0.3), perfil=aleta[8])
     # ---- la cabeza: hocico romo, frente, mejilla y quijada en una sola masa con el cuello
     oy = dy_cab
     cab_pts = [(5, 31 + oy), (11, 22 + oy), (21, 16 + oy), (33, 14.5 + oy), (44, 19 + oy), (51, 29 + oy), (53, 41 + oy),
@@ -233,7 +224,7 @@ def anguila_en(C, ctrl, pal, rnd, rmax=11.5, dy_cab=0.0, presumida=False):
     w = np.clip(ndimage.gaussian_filter(cab.astype(float), 3.0) * 1.6 - 0.3, 0, 1)
     union_I = np.where(m, I * (1 - w) + I_cab * w, I_cab)
     cuerpo = m | cab
-    C.pieza(cuerpo, C.color(union_I, piel, dither=0.4), perfil=piel[10])
+    C.pieza(cuerpo, C.color(union_I, piel, dither=0.4), perfil=piel[7])
     # vientre más pálido (contrasombra de pez)
     vtr = cuerpo & ~cab & (t < -0.3)
     f = np.clip((-t - 0.3) / 0.7, 0, 1) * 0.4
@@ -250,7 +241,7 @@ def anguila_en(C, ctrl, pal, rnd, rmax=11.5, dy_cab=0.0, presumida=False):
     # pliegues de la piel en el lado de dentro de las curvas: siguen la vuelta del cuerpo, anchos en la
     # sombra del vientre y que se pierden hacia la luz
     curv = ndimage.uniform_filter1d(np.r_[T[:-1, 0] * T[1:, 1] - T[:-1, 1] * T[1:, 0], 0], 9)
-    tramos = []; i = 20
+    tramos = []; i = max(20, int(n_ * 0.3))
     while i < n_ - 24:
         if abs(curv[i]) > 0.012:
             j = i; sg = np.sign(curv[i])
@@ -311,11 +302,11 @@ def anguila_en(C, ctrl, pal, rnd, rmax=11.5, dy_cab=0.0, presumida=False):
     for (x, y), r in poros:
         if r > 1.0: C.px([(x + 0.2, y + 0.2)], pal["raya"][0])
     # ---- la boca abierta: labios con grosor, encías, dientes cónicos desiguales y la garganta en sombra
-    X0, XC = 3.0, 30.0                                                       # punta y comisura
+    X0, XC = 3.0, 27.5                                                       # punta y comisura (justo tras el último diente)
     sup = lambda x: 36.6 + oy + 7.2 * np.clip((x - X0) / (XC - X0), 0, 1) ** 1.4
     inf = lambda x: 51.6 + oy - 7.6 * np.clip((x - X0) / (XC - X0), 0, 1) ** 1.2
     xs_ = np.linspace(X0 - 1, XC, 24)
-    gape = C.poly([(x, sup(x)) for x in xs_] + [(XC + 1.4, 43.9 + oy)] + [(x, inf(x)) for x in xs_[::-1]])
+    gape = C.poly([(x, sup(x)) for x in xs_] + [(x, inf(x)) for x in xs_[::-1]])
     prof = np.clip((C.xx - 5) / (XC - 5), 0, 1)
     Ib = np.clip(0.7 - prof * 0.62 + 0.12 * np.clip((C.yy - sup(C.xx)) / 4, 0, 1) * (1 - prof), 0, 1)
     C.pieza(gape, C.color(Ib, BOCA[1:], dither=0.3), perfil=BOCA[7])
@@ -351,11 +342,17 @@ def anguila_en(C, ctrl, pal, rnd, rmax=11.5, dy_cab=0.0, presumida=False):
     # la punta de la boca abierta: entre los dos labios se ve el aire
     hueco = C.poly(curva([(-2, sup(-2) + 0.6), (4.6, sup(4.6) + 1.2), (7.0, 44.2 + oy), (4.6, inf(4.6) - 1.3), (-2, inf(-2) - 0.6)], 4))
     C.dueno[hueco & ~lab_s & ~lab_i] = -1
-    # comisura: corta, se curva hacia abajo y se cierra en un pliegue
-    com = curva([(XC + 1.0, 43.9 + oy), (XC + 2.8, 45.0 + oy), (XC + 3.6, 47.2 + oy)], 4, cerrada=False)
+    # comisura: corta, se curva hacia arriba y la cierra el pliegue del labio de abajo, que sube y coge luz
+    com = curva([(XC - 0.2, 44.2 + oy), (XC + 1.8, 43.9 + oy), (XC + 3.4, 42.4 + oy), (XC + 4.0, 40.8 + oy)], 5, cerrada=False)
+    surco = np.zeros_like(cuerpo)
     for j, (a, c) in enumerate(zip(com, com[1:])):
-        C.oscurece(C.capsula(a, c, 0.9 - j * 0.07) & cuerpo, 0.62 + j * 0.03)
-    C.trazo([(x - 0.8, y - 0.9) for x, y in com[2:]], piel[3], solo=cuerpo)
+        surco |= C.capsula(a, c, max(0.45, 0.95 - j * 0.05))
+    surco &= cuerpo & ~gape & ~lab_s
+    pliegue = (ndimage.shift(surco.astype(float), (1, 0), order=0) > 0) & ~surco & cuerpo & ~gape & ~lab_i
+    sombra_p = (ndimage.shift(pliegue.astype(float), (1, 1), order=0) > 0) & ~pliegue & ~surco & cuerpo & ~gape & ~lab_i
+    C.tinte(pliegue, piel[1], 0.7)                                           # el canto del pliegue, a la luz
+    C.oscurece(sombra_p, 0.82)                                               # y su sombra en la mejilla
+    C.rgb[surco] = rgb(piel[9]); C.rgb[surco & (C.xx < XC + 1.6)] = rgb(BOCA[5])
     # ---- narina hundida: hoyo en sombra con el labio claro arriba a la izquierda
     nx, ny = 11.0, 30.5 + oy
     C.tinte(C.elipse(nx + 0.6, ny + 0.6, 2.6, 2.0, rot=0.5) & cuerpo, piel[7], 0.4)
@@ -376,13 +373,19 @@ def anguila_en(C, ctrl, pal, rnd, rmax=11.5, dy_cab=0.0, presumida=False):
                       oy2 + math.sin(a) * Lr * (0.84 + 0.16 * math.cos(min(1, dmin / 0.13) * math.pi / 2)) * 0.82))
     pec = C.poly([(ox - 1, oy2 - 2.5)] + borde + [(ox - 1, oy2 + 2.5)]) & (C.xx > agx(C.yy) - 0.5)
     rp = np.hypot(C.xx - ox, C.yy - oy2); ap = np.arctan2(C.yy - oy2, C.xx - ox)
-    dmin = np.min(np.abs(ap[..., None] - np.array(angs)), axis=2)
-    Ip = np.clip(0.5 + 0.3 * np.clip(rp / 12, 0, 1) - 0.22 * np.clip((ap + 0.6) / 1.2, 0, 1) - 0.12 * np.clip(dmin / 0.12, 0, 1), 0, 1)
-    C.pieza(pec, C.color(Ip, aleta, dither=0.25), perfil=aleta[6])
-    for a, Lr in zip(angs, Ls): rayo_aleta(C, (ox, oy2), (math.cos(a), math.sin(a) * 0.82), pec, aleta, hasta=0.9)
+    # membrana en el tono del cuerpo: espesa y oscura donde nace, más fina hacia el borde; radios en abanico
+    # con su sombra al lado; solo el canto de arriba a la izquierda coge luz
+    rp_m = np.zeros_like(pec)
+    for a, Lr in zip(angs, Ls):
+        for q in np.arange(1.0, Lr * rnd.uniform(0.75, 0.92), 0.5):
+            x, y = ox + math.cos(a + 0.02 * q) * q, oy2 + math.sin(a + 0.02 * q) * q * 0.82
+            if pec[int(y), int(x)]: rp_m[int(y), int(x)] = True
+    sr = (ndimage.shift(rp_m.astype(float), (1, 0), order=0) > 0) & ~rp_m
+    Ip = 0.24 + 0.26 * np.clip(rp / 13, 0, 1) - 0.1 * np.clip((ap + 0.6) / 1.2, 0, 1) + 0.13 * rp_m - 0.07 * sr
     fp = pec & ~ndimage.binary_erosion(pec) & (C.xx > agx(C.yy) + 1.5)
     gy, gx = np.gradient(ndimage.gaussian_filter(pec.astype(float), 1.0))
-    C.rgb[fp & (gx + gy > 0.02)] = rgb(aleta[0])
+    Ip = Ip + 0.24 * (fp & (gx + gy > 0.02) & (ap < 0.1)) - 0.06 * (fp & (gx + gy < -0.02))
+    C.pieza(pec, C.color(np.clip(Ip, 0, 1), aleta, dither=0.25), perfil=aleta[8])
     # ---- opérculo: el canto de la tapa de la agalla tiene grosor y echa sombra sobre lo de detrás
     tapa = (C.xx < agx(C.yy)) & (C.xx > agx(C.yy) - 3.2) & (C.yy > 29 + oy) & (C.yy < 50 + oy) & cuerpo
     sombra1 = (C.xx >= agx(C.yy)) & (C.xx < agx(C.yy) + 1.6) & (C.yy > 30 + oy) & (C.yy < 50 + oy) & (C.dueno >= 0)
@@ -433,7 +436,7 @@ def punto_borde(A, i, lado, mas=0.0):
 
 def anguila():
     C = CompL(128, 96); rnd = random.Random(108)
-    ctrl = [(113, 80), (106, 70), (96, 65), (85, 69), (74, 78), (62, 83), (52, 78), (46, 66), (42, 52), (39, 40)]
+    ctrl = [(108, 72), (102, 66), (94, 64), (85, 69), (74, 78), (62, 83), (52, 78), (46, 66), (42, 52), (39, 40)]
     A = anguila_en(C, ctrl, BASE, rnd)
     piel = A["cuerpo"] | A["fin"]; n = len(A["P"])
     # chispas que nacen del filo de la dorsal y de la línea lateral y saltan hacia fuera
@@ -448,38 +451,55 @@ def anguila():
 def anguila_relampago():
     C = CompL(152, 96); rnd = random.Random(148)
     # la misma anguila, estirada: más larga y casi recta, con la cabeza alta y el lomo arqueado de presumida
-    ctrl = [(138, 62), (128, 56), (116, 57), (104, 64), (91, 70), (78, 72), (65, 67), (55, 60), (47, 50), (41, 38)]
+    ctrl = [(132, 58), (124, 55), (115, 57), (104, 64), (91, 70), (78, 72), (65, 67), (55, 60), (47, 50), (41, 38)]
     A = anguila_en(C, ctrl, RELAMPAGO, rnd, rmax=10.2, dy_cab=-2.0, presumida=True)
     m, cuerpo, P, N, T, R, S = A["m"], A["cuerpo"], A["P"], A["N"], A["T"], A["R"], A["S"]
     n = len(P); piel = cuerpo | A["fin"]
     # reflejo amarillo en el filo del vientre, que recoge la luz de sus propios rayos
     gy, gx = np.gradient(ndimage.gaussian_filter(cuerpo.astype(float), 1.2))
     filo = cuerpo & ~ndimage.binary_erosion(cuerpo, iterations=2) & (gy < -0.03) & ~A["cab"]
-    C.tinte(filo, AMARILLO, 0.22)
-    # piel chamuscada junto a los poros: manchas de ceniza irregulares, más oscuras en el centro
-    sel = A["poros"][::2]
-    for (x, y), r in sel:
-        for _ in range(3):
-            e = C.elipse(x + rnd.uniform(-2.5, 2.5), y + rnd.uniform(-2, 2), rnd.uniform(1.8, 3.2), rnd.uniform(1.2, 2.2), rot=rnd.uniform(0, 3))
-            C.tinte(e & m & ~A["cab"], "#1c1a14", 0.3)
-    # venas de descarga: salen de los poros y recorren la piel hacia el lomo y el vientre, ramificándose
+    C.tinte(filo, "#f4d070", 0.16)
+    # venas de descarga: una vena continua sigue la línea lateral y de ella salen ramas hacia el lomo y el
+    # vientre, que se ramifican y se afinan; núcleo claro, borde amarillo
     venas = np.zeros((C.h, C.w), bool); nuc = np.zeros_like(venas)
-    for j, ((x, y), r) in enumerate(A["poros"]):
-        i = int(np.argmin(np.hypot(P[:, 0] - x, P[:, 1] - y)))
-        if j % 2: continue
-        for lado in ((1,) if j % 4 else (-1,)):
-            a = math.atan2(N[i][1] * lado, N[i][0] * lado) - 0.6 * lado
-            pts = zigzag(x, y, a, R[i] * rnd.uniform(0.55, 0.8), rnd, quiebro=(0.5, 1.1), paso=2.2)
-            for q, (p0, p1) in enumerate(zip(pts, pts[1:])):
-                g = 0.8 - q * 0.2
-                venas |= C.capsula(p0, p1, max(0.4, g), max(0.35, g - 0.2))
-                if g > 0.55: nuc |= C.capsula(p0, p1, 0.4)
-    venas &= m & ~A["cab"]; nuc &= venas
+    off = lambda j: 0.06 + 0.05 * math.sin(j * 0.5 / 4.1)
+    lin = [tuple(P[j] - N[j] * off(j) * R[j]) for j in range(6, n - 30, 2)]
+    for q, (p0, p1) in enumerate(zip(lin, lin[1:])):
+        g = 0.55 + 0.35 * q / len(lin)
+        venas |= C.capsula(p0, p1, g)
+    for (x, y) in raster(lin[int(len(lin) * 0.2):]): nuc[y, x] = True
+    def rama(x, y, a, L, g, prof):
+        pts = zigzag(x, y, a, L, rnd, quiebro=(0.4, 0.9), paso=2.0)
+        global_ = np.zeros_like(venas)
+        for q, (p0, p1) in enumerate(zip(pts, pts[1:])):
+            r0 = g * (1 - q / len(pts)) + 0.42; r1 = g * (1 - (q + 1) / len(pts)) + 0.42
+            global_ |= C.capsula(p0, p1, r0, r1)
+        if g > 0.35:
+            for (px_, py_) in raster(pts[:max(2, len(pts) // 2)]): nuc[py_, px_] = True
+        if prof < 1 and len(pts) > 3:                                        # se ramifica una vez
+            k = rnd.randint(1, len(pts) - 2); s_ = rnd.choice((-1, 1))
+            global_ |= rama(pts[k][0], pts[k][1], a + s_ * rnd.uniform(0.5, 0.8), L * rnd.uniform(0.35, 0.5), g * 0.4, prof + 1)
+        return global_
+    j = 14; lado = 1
+    while j < n - 34:
+        x, y = P[j] - N[j] * off(j) * R[j]
+        a = math.atan2(N[j][1] * lado, N[j][0] * lado) + rnd.uniform(-0.75, 0.75)   # cada rama con su inclinación
+        venas |= rama(x, y, a, R[j] * rnd.uniform(0.5, 1.0), 0.35 + 0.25 * S[j], rnd.choice((-1, 0, 0)))
+        j += rnd.randint(12, 20); lado = -lado if rnd.random() < 0.75 else lado
+    dentro_c = ndimage.binary_erosion(m, iterations=1) & ~A["cab"]
+    venas &= dentro_c; nuc &= venas
+    # la piel chamuscada: un oscurecimiento azul negro, de borde limpio, pegado a la vena por abajo a la derecha
+    quem = (ndimage.shift(venas.astype(float), (1, 1), order=0) > 0) & ~venas & m & ~A["cab"]
+    C.rgb[quem] = (C.rgb[quem] * 0.45 + np.array(rgb("#0a1028")) * 0.55).astype(np.uint8)
+    # y su luz templa el azul de alrededor (arriba a la izquierda de la vena, que es donde no está quemada)
+    # junto a la vena la piel se dora; un poco más allá solo se aclara el azul, sin agrisarlo
     d = ndimage.distance_transform_edt(~venas)
-    halo = m & (d < 3) & ~venas
-    fh = (np.clip(1 - d / 3, 0, 1) * 0.28)[halo]
-    C.rgb[halo] = (C.rgb[halo] * (1 - fh[:, None]) + np.array(rgb(AMARILLO)) * fh[:, None]).astype(np.uint8)
-    C.rgb[venas] = rgb("#ffd24a"); C.rgb[nuc] = rgb("#fff6c8")
+    cerca = m & (d < 1.2) & ~venas & ~quem
+    C.rgb[cerca] = (C.rgb[cerca] * 0.55 + np.array(rgb("#f0c040")) * 0.45).astype(np.uint8)
+    halo = m & (d >= 1.2) & (d < 3.8) & ~quem
+    fh = (np.clip(1 - (d - 1.2) / 2.6, 0, 1) * 0.35)[halo]
+    C.rgb[halo] = (C.rgb[halo] * (1 - fh[:, None]) + np.array(rgb("#a8c0ea")) * fh[:, None]).astype(np.uint8)
+    C.rgb[venas] = rgb("#ffcf3a"); C.rgb[nuc] = rgb("#fff6c8")
     # los poros, incandescentes
     for (x, y), r in A["poros"]:
         C.rgb[C.elipse(x, y, r + 0.2, r + 0.2) & m] = rgb("#ffe066")
@@ -487,8 +507,11 @@ def anguila_relampago():
     # descargas que saltan de la dorsal, de la anal y de la pectoral, con reflejo amarillo en la piel
     for frac, lado, L, g, giro in [(0.30, 1, 13, 1.4, -0.3), (0.52, 1, 10, 1.1, -0.45), (0.14, 1, 8, 0.9, 0.2), (0.22, -1, 8, 0.9, 0.35)]:
         x, y, a = punto_borde(A, int(n * frac), lado)
-        descarga(C, x, y, a + giro * lado, L, rnd, CH_AMAR, grosor=g, piel=piel, reflejo=0.45)
-    descarga(C, 60, 40.5, -0.25, 10, rnd, CH_AMAR, grosor=0.9, piel=piel, reflejo=0.4)   # de la punta de la pectoral
+        descarga(C, x, y, a + giro * lado, L, rnd, CH_AMAR, grosor=g, piel=piel, reflejo=0.6, alcance=4, ref="#f6cc48")
+    # de la punta de la pectoral: sale ya quebrada desde el borde, gruesa en la base, y le da su reflejo a la aleta
+    pec = A["pec"]; ys_, xs_ = np.where(pec); k_ = int(np.argmax(xs_ - 0.3 * np.abs(ys_ - ys_.mean())))
+    descarga(C, xs_[k_] - 0.5, ys_[k_] + 0.5, -0.45, 13, rnd, CH_AMAR, grosor=1.3, piel=piel | pec, reflejo=0.85,
+             alcance=4.5, ref="#ffd23c", paso=2.2, hal_base=False)
     return C
 
 
