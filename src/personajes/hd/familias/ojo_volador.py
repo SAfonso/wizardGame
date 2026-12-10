@@ -10,7 +10,7 @@ from villanos_hd import curva, plano_color
 
 CARNE = tonos(["#f6c4b8", "#e09a92", "#c27278", "#9a5060", "#6e3446", "#46202e", "#2a1220"], 10)
 MEMB = tonos(["#b48aa4", "#8e6684", "#6c4866", "#4e3050", "#341e38", "#201226"], 9)
-HUESO = tonos(["#d8b8b8", "#a88290", "#7c5a6c", "#56384c", "#341e30"], 7)
+HUESO = tonos(["#f4e2dc", "#d0aeb0", "#a07e8e", "#6e4e64", "#40263c"], 8)
 UNA = tonos(["#fff4dc", "#e0cca4", "#a89070", "#6a5640", "#3a2c20"], 5)
 ESCLERA = tonos(["#fffaf2", "#f4e6dc", "#e0c8c0", "#bc9a9c", "#8a6470", "#5a3a48"], 8)
 IRIS = ["#fff0a0", "#f8cc4a", "#e0a028", "#b8761a", "#86500e", "#4e2c08"]
@@ -18,80 +18,135 @@ VENA = "#c8404e"
 ROSA = tonos(["#ffe4f2", "#ffb4d8", "#ec7cb8", "#c04c90", "#86306a", "#521c44"], 8)
 
 
-def _cola(C, pts, r0, r1, ramp, f=1.0, spec=0.25, dither=0.2):
-    """Tubo de una pieza a lo largo de una curva, que se estrecha de r0 a r1 (tentáculos, dedos del ala)."""
-    P = curva(pts, 8, cerrada=False)
-    n = len(P) - 1
-    m = np.zeros((C.h, C.w), bool); I = np.zeros((C.h, C.w))
+def _cola(C, pts, r0, r1, ramp, f=1.0, spec=0.25, dither=0.2, n=8, ex=1.0):
+    """Tubo de una pieza a lo largo de una curva, que se estrecha de r0 a r1 (tentáculos, huesos del ala).
+    Devuelve también, por píxel, la distancia recorrida a lo largo del tubo (para anillos)."""
+    P = curva(pts, n, cerrada=False)
+    Ls = np.concatenate([[0], np.cumsum([math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(P, P[1:])])])
+    T = (Ls / max(Ls[-1], 1e-6)) ** ex                                          # se afina según lo recorrido
+    m = np.zeros((C.h, C.w), bool); I = np.zeros((C.h, C.w)); S = np.zeros((C.h, C.w))
+    s = 0.0
     for k, (a, b) in enumerate(zip(P, P[1:])):
-        ra = r0 + (r1 - r0) * k / n; rb = r0 + (r1 - r0) * (k + 1) / n
+        ra = r0 + (r1 - r0) * T[k]; rb = r0 + (r1 - r0) * T[k + 1]
         mm = C.capsula(a, b, ra, rb)
         Ii = C.I_cil(a, b, max(ra, rb), spec=spec)
-        nuevo = mm & ~m; I[nuevo] = Ii[nuevo]; m |= mm
-    return m, C.color(np.clip(I * f, 0, 1), ramp, dither=dither), P
+        nuevo = mm & ~m; I[nuevo] = Ii[nuevo]; S[nuevo] = s; m |= mm
+        s += math.hypot(b[0] - a[0], b[1] - a[1])
+    return m, C.color(np.clip(I * f, 0, 1), ramp, dither=dither), P, S
+
+
+def _hueso(C, pts, r0, r1, f, spec=0.4):
+    """Hueso del ala: cilindro claro con brillo en el lomo."""
+    m, _, P, _ = _cola(C, pts, r0, r1, HUESO, f, spec=spec, dither=0)
+    I = np.zeros((C.h, C.w)); mm = np.zeros((C.h, C.w), bool)
+    for a, b in zip(P, P[1:]):
+        L = math.hypot(b[0] - a[0], b[1] - a[1]) + 1e-6
+        k = C.capsula(a, b, r0 + 0.6) & ~mm; I[k] = C.I_cil(a, b, max(r0, 1.6), spec=spec)[k]; mm |= k
+    C.pieza(m, C.color(np.clip((I * 1.12 + 0.06) * f, 0, 1), HUESO, dither=0), perfil=HUESO[6])
+
+
+def _dist_seg(C, a, b):
+    ax, ay = a; bx, by = b; dx, dy = bx - ax, by - ay
+    t = np.clip(((C.xx - ax) * dx + (C.yy - ay) * dy) / (dx * dx + dy * dy), 0, 1)
+    return np.hypot(C.xx - ax - t * dx, C.yy - ay - t * dy)
+
+
+def _arco(a, b, c, n=10):
+    """Arco cuadrático de a a b, tirado hacia el punto de control c (festón de la membrana)."""
+    return [((1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]) for t in np.linspace(0, 1, n)]
+
+
+def _esfera(C, x, y, r, ramp, f=1.0, perfil=None, spec=0.45):
+    C.pieza(C.elipse(x, y, r, r * 0.95), C.color(np.clip(C.I_esfera(x - r * 0.3, y - r * 0.35, r * 1.1, r * 1.05, spec=spec) * f, 0, 1), ramp, dither=0), perfil=perfil)
 
 
 def ala(C, d, ramp_m, f=1.0, tinte=None):
-    """Ala de murciélago: membrana en paneles abolsados entre los dedos, huesos con volumen y garras."""
+    """Ala de murciélago: muñón carnoso que asoma tras el globo, brazo y dedos de hueso que se afinan,
+    nudillo en la muñeca con su garra, y membrana tensa con festones curvos entre dedo y dedo."""
     cx = 64
     X = lambda x: cx + d * x
-    hombro, codo, muneca = (X(14), 40), (X(30), 30), (X(44), 12)
-    puntas = [(X(62), 5), (X(61), 27), (X(52), 42), (X(34), 50)]
-    # borde de la membrana: entre punta y punta el borde se curva hacia dentro (festón)
-    borde = [hombro, codo, muneca, puntas[0], (X(58), 15), puntas[1], (X(53), 33), puntas[2], (X(42), 41), puntas[3], (X(24), 46), (X(16), 50)]
-    memb = C.poly(curva(borde, 8))
-    # cada panel entre dos dedos se abolsa: más luz arriba a la izquierda de cada bolsa
+    hombro, codo, muneca = (X(17), 39), (X(31), 29.5), (X(44), 13)
+    puntas = [(X(62), 4), (X(62), 26), (X(53.5), 42), (X(35), 50)]
+    raiz = (X(21), 48)
+    # ---- membrana: borde de ataque por el brazo; borde de fuga en festones hundidos hacia la muñeca
+    borde = curva([hombro, codo, muneca, puntas[0]], 8, cerrada=False)
+    for p, q, prof in ((puntas[0], puntas[1], 0.17), (puntas[1], puntas[2], 0.2), (puntas[2], puntas[3], 0.2)):
+        mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+        borde += _arco(p, q, (mx + (muneca[0] - mx) * prof * 2, my + (muneca[1] - my) * prof * 2))[1:]
+    mx, my = (puntas[3][0] + raiz[0]) / 2, (puntas[3][1] + raiz[1]) / 2
+    borde += _arco(puntas[3], raiz, (mx + (codo[0] - mx) * 0.3, my + (codo[1] - my) * 0.3))[1:]
+    borde += [(X(15), 46)]
+    memb = C.poly(borde)
+    # ---- tensión: la membrana es más clara pegada al hueso y se hunde, más oscura, en el centro del panel
     huesos = [(muneca, p) for p in puntas] + [(hombro, codo), (codo, muneca)]
-    dist = np.full((C.h, C.w), 99.0)
-    for a, b in huesos:
-        ax, ay = a; bx, by = b; dx, dy = bx - ax, by - ay
-        t = np.clip(((C.xx - ax) * dx + (C.yy - ay) * dy) / (dx * dx + dy * dy), 0, 1)
-        dist = np.minimum(dist, np.hypot(C.xx - ax - t * dx, C.yy - ay - t * dy))
-    # la membrana se abolsa entre los huesos: cada panel recibe la luz por su lado de arriba a la izquierda
-    hgt = ndimage.gaussian_filter(np.minimum(dist, 7.0) * 0.9, 1.6)
+    dist = np.min([_dist_seg(C, a, b) for a, b in huesos], axis=0)
+    hgt = ndimage.gaussian_filter(-np.minimum(dist, 9.0), 1.2)
     gy, gx = np.gradient(hgt)
-    I = C._I(-gx, -gy, np.ones_like(gx) * 0.9, spec=0.08) * 0.8 + C.I_borde(memb) * 0.2
-    lejos = np.clip((np.abs(C.xx - cx) - 16) / 48, 0, 1)                 # hacia fuera la membrana es más fina y clara
-    I = np.clip(I * (0.86 + 0.2 * lejos) * f, 0, 1)
-    C.pieza(memb, C.color(I, ramp_m, dither=0.22), perfil=ramp_m[8])
+    Idir = C._I(-gx * 1.4, -gy * 1.4, np.ones_like(gx), spec=0.05)
+    ten = np.clip(dist / 8.0, 0, 1)
+    I = Idir * 0.4 + (0.95 - 0.7 * ten) * 0.6
+    fuga = ndimage.distance_transform_edt(memb)                            # el canto libre, fino, deja pasar algo de luz
+    I = I + 0.1 * np.clip(2.5 - fuga, 0, 1) * (dist > 2.5)
+    C.pieza(memb, C.color(np.clip(I * f, 0, 1), ramp_m, dither=0.18), perfil=ramp_m[8])
     if tinte: C.tinte(memb & (I < 0.5), tinte, 0.3)                       # matiz rosado en las sombras (variante)
-    # arrugas de la membrana junto al cuerpo, donde se recoge: surcos cortos con su labio claro
-    for t0 in (0.3, 0.55, 0.8):
+    # arrugas de la membrana junto al cuerpo, donde se recoge: surcos con su labio claro
+    for t0 in (0.35, 0.65):
         x0, y0 = hombro[0] + (codo[0] - hombro[0]) * t0, hombro[1] + (codo[1] - hombro[1]) * t0
-        pts = [(x0, y0 + 3), (x0 + d * 1, y0 + 7), (x0 + d * 0.5, y0 + 11)]
-        C.trazo(pts, ramp_m[7], solo=memb); C.trazo([(x + d, y) for x, y in pts], ramp_m[3], solo=memb)
-    # huesos: brazo (dos tramos de una pieza), nudillo en la muñeca y cuatro dedos que se afinan
-    brazo, col, _ = _cola(C, [hombro, ((hombro[0] + codo[0]) / 2, 34), codo, muneca], 3.4, 2.4, HUESO, f)
-    C.pieza(brazo, col, perfil=HUESO[6])
-    for p in puntas:
-        mid = ((muneca[0] + p[0]) / 2 + d * 1.5, (muneca[1] + p[1]) / 2 - 1)
-        m, col, _ = _cola(C, [muneca, mid, p], 2.5, 1.3, HUESO, f, spec=0.35)
-        C.pieza(m, col, perfil=HUESO[6])
-    C.pieza(C.elipse(*muneca, 3.6, 3.4), C.color(C.I_esfera(muneca[0] - 1, muneca[1] - 1, 3.6, 3.4, spec=0.4) * f, HUESO, dither=0), perfil=HUESO[6])
-    # garra del pulgar en la muñeca y uñas en las puntas: ganchos curvos con brillo
-    g = [(muneca[0] - d * 1, muneca[1] - 2), (muneca[0] - d * 2, muneca[1] - 6), (muneca[0] - d * 5, muneca[1] - 8)]
-    m, col, _ = _cola(C, g, 1.8, 0.6, UNA, 1.0, spec=0.5)
+        pts = [(x0, y0 + 3), (x0 + d * 1, y0 + 6), (x0 + d * 0.5, y0 + 9)]
+        C.trazo(pts, ramp_m[7], solo=memb); C.trazo([(x + d, y + 1) for x, y in pts], ramp_m[2], solo=memb)
+    # ---- dedos: cilindros que salen gruesos de la muñeca y se afinan, con un nudillo a media longitud
+    for i, p in enumerate(puntas):
+        L = math.hypot(p[0] - muneca[0], p[1] - muneca[1])
+        nx, ny = -(p[1] - muneca[1]) / L, (p[0] - muneca[0]) / L
+        arq = 1.6 * (1 if d > 0 else -1)
+        mid = ((muneca[0] + p[0]) / 2 + nx * arq, (muneca[1] + p[1]) / 2 + ny * arq)
+        _hueso(C, [muneca, mid, p], 2.6, 0.8, f)
+        jx, jy = muneca[0] + (mid[0] - muneca[0]) * 0.8, muneca[1] + (mid[1] - muneca[1]) * 0.8
+        _esfera(C, jx, jy, 2.4, HUESO, f, HUESO[7])
+    # ---- brazo: hueso grueso del hombro al codo y del codo a la muñeca, con el codo abultado
+    _hueso(C, [hombro, ((hombro[0] + codo[0]) / 2, (hombro[1] + codo[1]) / 2 + 0.6), codo], 3.6, 2.9, f)
+    _hueso(C, [codo, ((codo[0] + muneca[0]) / 2 - d * 0.8, (codo[1] + muneca[1]) / 2), muneca], 2.9, 2.3, f)
+    _esfera(C, *codo, 3.4, HUESO, f, HUESO[6])
+    # ---- muñón carnoso del hombro, que asoma por detrás del globo y del que sale el brazo
+    sx, sy = X(25), 38.5
+    mun = C.poly(curva([(sx - 6.5, sy), (sx - d * 1, sy - 6), (sx + 6, sy - 3.5), (sx + 6.5, sy + 3), (sx + d * 1.5, sy + 6.5), (sx - 5.5, sy + 4.5)], 6))
+    C.pieza(mun, C.color(np.clip(C.I_esfera(sx - 2, sy - 2, 7.5, 6.5, spec=0.2) * f, 0, 1), CARNE, dither=0.2), perfil=CARNE[9])
+    # nudillo esférico en la muñeca, de donde nace la garra de arriba
+    _esfera(C, *muneca, 4.0, HUESO, f, HUESO[6], spec=0.55)
+    g = [(muneca[0] - d * 1.5, muneca[1] - 2.5), (muneca[0] - d * 2.5, muneca[1] - 6.5), (muneca[0] - d * 6, muneca[1] - 8.5)]
+    m, col, _, _ = _cola(C, g, 2.0, 0.5, UNA, 1.0, spec=0.5, dither=0)
     C.pieza(m, col, perfil=UNA[4])
+    # uñas en las puntas de los dedos: ganchos curvos con brillo
     for p in puntas[1:]:
-        m, col, _ = _cola(C, [p, (p[0] + d * 1.5, p[1] + 2), (p[0] + d * 1, p[1] + 4.5)], 1.3, 0.5, UNA, 1.0, spec=0.5)
+        m, col, _, _ = _cola(C, [p, (p[0] + d * 1.6, p[1] + 2), (p[0] + d * 0.8, p[1] + 4.6)], 1.4, 0.4, UNA, 1.0, spec=0.5, dither=0)
         C.pieza(m, col, perfil=UNA[4])
-    return memb
+    return memb | mun
 
 
-def tentaculo(C, pts, r0, ramp, lado):
-    """Tentáculo colgante que se afina; ventosas en la cara de dentro: hoyo oscuro con labio claro."""
-    m, col, P = _cola(C, pts, r0, 1.0, ramp)
+def _rizo(pts, giro, r=3.2, vueltas=0.9):
+    """Alarga una línea con un rizo al final: la punta se enrosca hacia el lado 'giro'."""
+    (x0, y0), (x1, y1) = pts[-2], pts[-1]
+    a = math.atan2(y1 - y0, x1 - x0)
+    cxr, cyr = x1 + math.cos(a + giro * math.pi / 2) * r, y1 + math.sin(a + giro * math.pi / 2) * r
+    a0 = math.atan2(y1 - cyr, x1 - cxr); out = list(pts)
+    for k in range(1, 7):
+        t = k / 6; rr = r * (1 - 0.45 * t)
+        aa = a0 + giro * t * vueltas * 2 * math.pi
+        out.append((cxr + math.cos(aa) * rr, cyr + math.sin(aa) * rr))
+    return out
+
+
+def tentaculo(C, pts, r0, ramp, giro):
+    """Tentáculo colgante: se afina hasta una punta enroscada; anillos de arruga con su labio de luz."""
+    m, col, P, S = _cola(C, _rizo(pts, giro, r=3.0, vueltas=0.8), r0, 0.5, ramp, spec=0.3, dither=0.0, n=10, ex=1.25)
     C.pieza(m, col, perfil=ramp[8])
-    n = len(P)
-    for k in range(5, n - 6, 5):
-        (x0, y0), (x1, y1) = P[k - 1], P[k + 1]
-        L = math.hypot(x1 - x0, y1 - y0) + 1e-6; nx, ny = -(y1 - y0) / L, (x1 - x0) / L
-        r = r0 + (1.0 - r0) * k / n
-        if r < 1.8: continue
-        x, y = P[k][0] + nx * lado * r * 0.45, P[k][1] + ny * lado * r * 0.45
-        rr = max(1.1, r * 0.5)
-        C.pieza(C.elipse(x, y, rr + 0.5, rr + 0.3) & m, C.color(C.I_esfera(x - 0.5, y - 0.5, rr + 0.5, rr + 0.3, spec=0.3) * 0.5 + 0.5, ramp, dither=0))
-        C.pieza(C.elipse(x + 0.3, y + 0.3, rr * 0.55, rr * 0.5) & m, plano_color(C, ramp[7]))
+    # arrugas a lo largo: surco oscuro y, justo encima, un filo claro; más juntas hacia la punta
+    fase = np.sqrt(S + 4.0) * 2.3
+    surco = m & (np.mod(fase, 1.0) < 0.2) & (S > 3)
+    labio = m & (np.mod(fase, 1.0) >= 0.84) & (S > 3)
+    borde = ndimage.distance_transform_edt(m) < 1.2                          # los surcos no llegan al contorno
+    C.oscurece(surco & ~borde, 0.74)
+    C.tinte(labio & ~borde, ramp[1], 0.35)
     return m
 
 
@@ -100,17 +155,27 @@ def ojo_volador(presumido=False):
     cx, cy = 64, 44
     tinte = "#d0508e" if presumido else None
     # ---- alas, por detrás del globo; la del lado de la sombra algo más oscura
+    alas = np.zeros((C.h, C.w), bool)
     for d, f in ((-1, 1.0), (1, 0.86)):
-        ala(C, d, MEMB, f, tinte)
-    # ---- tentáculos que cuelgan por debajo, nacidos bajo el globo
-    for pts, r0, lado in [([(53, 58), (50, 69), (54, 78), (50, 87), (46, 90)], 3.8, 1),
-                          ([(64, 62), (65, 73), (62, 82), (65, 92)], 4.2, -1),
-                          ([(75, 58), (79, 69), (75, 79), (79, 87), (83, 88)], 3.8, -1)]:
-        tentaculo(C, pts, r0, CARNE, lado)
+        alas |= ala(C, d, MEMB, f, tinte)
+    # ---- tentáculos que cuelgan por debajo, nacidos bajo el globo; las puntas se enroscan
+    tent = np.zeros((C.h, C.w), bool)
+    for pts, r0, giro in [([(53, 58), (50, 68), (54, 77), (50, 85), (47, 89)], 4.6, 1),
+                          ([(64, 62), (65, 72), (62, 80), (64, 87), (66, 90)], 5.0, -1),
+                          ([(75, 58), (79, 68), (75, 77), (79, 84), (82, 88)], 4.6, -1)]:
+        tent |= tentaculo(C, pts, r0, CARNE, giro)
     # ---- el globo de carne: una sola masa casi esférica, algo achatada por debajo
     g_m = C.poly(curva([(cx, cy - 24), (cx + 18, cy - 18), (cx + 25, cy), (cx + 19, cy + 17), (cx, cy + 23), (cx - 19, cy + 17), (cx - 25, cy), (cx - 18, cy - 18)], 8))
     I = np.clip(C.I_esfera(cx - 2, cy - 2, 26, 25, spec=0.3, brillo=10) * 0.8 + C.I_borde(g_m) * 0.25, 0, 1)
     C.pieza(g_m, C.color(I, CARNE), perfil=CARNE[9])
+    # sombra del globo sobre lo que tiene detrás: alas junto a la raíz y arranque de los tentáculos
+    dg = ndimage.distance_transform_edt(~g_m)
+    lado = np.where(C.xx > cx, 1.0, 0.55)                                   # la luz viene de la izquierda
+    k = np.clip(1 - (dg - 0.5) / 5.0, 0, 1) * lado
+    zona = (alas | tent) & ~g_m & (dg < 6)
+    C.rgb[zona] = (C.rgb[zona] * (1 - 0.42 * k[zona])[:, None]).astype(np.uint8)
+    bajo = tent & ~g_m & (dg < 4)
+    C.oscurece(bajo & (dg < 2), 0.72)
     if presumido: C.tinte(g_m & (I < 0.45), "#b0407a", 0.22)
     # patas de gallo en las comisuras: surcos cortos que se abren, con su labio de luz
     for d in (-1, 1):
@@ -153,16 +218,29 @@ def ojo_volador(presumido=False):
     I = C.I_esfera(cx - 5, 31, 25, 9, spec=0.4)
     C.pieza(sup, C.color(I, CARNE), perfil=CARNE[9])
     if presumido:                                                           # sombra de ojos rosada con un brillo nacarado
-        C.tinte(sup, "#d0508e", 0.42); C.trazo([(51, 28.5), (57, 26.6), (63, 26.2)], "#ffd8ec", solo=sup)
+        C.tinte(sup, "#d0508e", 0.36)
+        C.tinte(sup & (C.I_esfera(cx - 9, 27, 16, 5, spec=0.0) > 0.86), "#ffd0e8", 0.3)   # brillo nacarado, que sigue la curva
     else:
         C.trazo([(51, 28.5), (57, 26.6), (63, 26.2)], CARNE[1], solo=sup)
     canto = [(45, 37.6), (53, 33.6), (64, 32), (75, 33.6), (83, 37.6)]
     C.trazo([(x, y + 1) for x, y in canto[1:-1]], "#5a3440", solo=esc)        # sombra que el canto echa sobre el ojo
-    # ---- párpado de abajo: más fino, con el borde rosado y mojado
-    inf = C.poly(curva([(45, 50), (53, 56.4), (64, 58.6), (75, 56.4), (83, 50), (80, 55), (64, 62), (48, 55)], 8))
-    C.pieza(inf, C.color(C.I_esfera(cx - 3, 55, 22, 8, spec=0.3), CARNE), perfil=CARNE[8])
-    C.trazo([(47, 51.5), (54, 55.6), (64, 57.4), (74, 55.6), (81, 51.5)], "#ec9aa2", solo=inf | esc)
-    C.px([(54, 56), (55, 56.4)], "#fff0f0")                                   # brillo del borde húmedo
+    # ---- párpado de abajo: un rodete de carne con su canto claro y mojado; el globo se oscurece al hundirse tras él
+    top = [(44, 49.5), (53, 55.8), (64, 58.2), (75, 55.8), (84, 49.5)]
+    bot = [(82, 53), (75, 59.6), (64, 63.4), (53, 59.6), (46, 53)]
+    inf = C.poly(curva(top + bot, 8))
+    C.oscurece(esc & ~inf & ndimage.binary_dilation(inf, iterations=2), 0.78)   # sombra bajo el globo ocular
+    yt = np.interp(C.xx, [p[0] for p in top], [p[1] for p in top])
+    yb = np.interp(C.xx, [p[0] for p in bot[::-1]], [p[1] for p in bot[::-1]])
+    t = np.clip((C.yy - yt) / np.maximum(yb - yt, 1), 0, 1) * 2 - 1      # -1 en el canto, 1 en el pliegue de abajo
+    I = C._I(np.clip((C.xx - cx) / 26, -1, 1) * 0.6, t * 0.9, np.sqrt(np.clip(1 - t * t, 0.05, 1)), spec=0.35, brillo=8)
+    C.pieza(inf, C.color(I, CARNE, dither=0.2), perfil=CARNE[8])
+    canto = inf & ~ndimage.shift(inf, (1, 0), order=0)                    # primera fila del rodete: el canto húmedo
+    C.pieza(canto & (C.xx < 80), plano_color(C, "#f4b4b0"))
+    C.pieza(canto & (C.xx >= 80), plano_color(C, "#d88a8e"))
+    C.px([(55, 56), (56, 56)], "#fff4f0")                                     # brillo del borde húmedo
+    # pliegue bajo el párpado (ojera): surco oscuro con el labio claro debajo
+    C.trazo([(48, 57), (56, 62), (64, 64.6), (72, 62), (80, 57)], CARNE[8], solo=g_m & ~inf)
+    C.trazo([(49, 59), (56, 63.6), (64, 66), (72, 63.6), (79, 59)], CARNE[3], solo=g_m & ~inf)
     if presumido:
         _presumido(C)
     return C
@@ -172,7 +250,7 @@ PEST = tonos(["#c888c0", "#8e4a86", "#62285c", "#421640", "#2a0c28"], 7)
 
 
 def _pestana(C, base, ang, L, giro, r0):
-    """Una pestaña larga: sale gruesa del párpado, se afina despacio y se riza; tubo con luz en el lomo."""
+    """Una pestaña: sale gruesa del borde del párpado, se afila hasta la punta y se riza; tubo con luz en el lomo."""
     pts = [base]; a = ang
     for k in range(6):
         a += giro * (k + 1) / 21                                            # se riza más hacia la punta
@@ -180,8 +258,8 @@ def _pestana(C, base, ang, L, giro, r0):
     P = curva(pts, 4, cerrada=False)
     m = np.zeros((C.h, C.w), bool); I = np.zeros((C.h, C.w))
     for k, (p, q) in enumerate(zip(P, P[1:])):
-        r = r0 * (1 - k / len(P)) ** 0.6 + 0.45
-        mm = C.capsula(p, q, r, r); Ii = C.I_cil(p, q, r + 0.3, spec=0.5)
+        r = r0 * (1 - k / len(P)) ** 1.15 + 0.25
+        mm = C.capsula(p, q, r, r); Ii = C.I_cil(p, q, max(r0, 1.2) + 0.3, spec=0.55)
         nuevo = mm & ~m; I[nuevo] = Ii[nuevo]; m |= mm
     C.pieza(m, C.color(I, PEST, dither=0), perfil=PEST[6])
     return m
@@ -197,18 +275,34 @@ def _estrella(C, x, y, s):
 
 
 def _presumido(C):
-    # raya del párpado: banda oscura y gruesa a lo largo del canto, de la que nacen las pestañas
+    cx, cy = 64, 44
+    # raya del párpado: banda oscura a lo largo del canto, como un perfilado
     raya = np.zeros((C.h, C.w), bool)
-    canto = [(44, 38), (49, 35), (56, 32.6), (64, 31.8), (72, 32.6), (79, 35), (84, 38)]
-    for p_, q_ in zip(canto, canto[1:]): raya |= C.capsula(p_, q_, 1.5, 1.5)
+    canto = [(45, 37.6), (50, 35), (56, 33), (64, 32.2), (72, 33), (78, 35), (83, 37.6)]
+    for p_, q_ in zip(canto, canto[1:]): raya |= C.capsula(p_, q_, 1.1, 1.1)
     C.pieza(raya, C.color(C.I_cil((44, 30), (84, 30), 6) * 0.5, PEST, dither=0), perfil=PEST[6])
-    # pestañas largas que salen del canto hacia fuera y se rizan hacia arriba en la punta; las de las comisuras, más
-    for (x, y, t) in [(46, 37, -1.0), (54, 33.4, -0.45), (74, 33.4, 0.45), (82, 37, 1.0)]:
-        _pestana(C, (x, y - 0.5), -math.pi / 2 + t * 1.3, 23 - abs(t) * 1.5, -1.8 * t, 2.0)
-    _pestana(C, (64, 31.3), -math.pi / 2 - 0.12, 14, -0.5, 1.7)             # la del centro, corta y ladeada
-    # dos pestañas cortas en las comisuras de abajo
-    for (x, y, a, g) in [(49, 54, math.pi * 0.78, -0.4), (79, 54, math.pi * 0.22, 0.4)]:
-        _pestana(C, (x, y), a, 7, g, 0.8)
+    # pestañas de arriba: nacen del borde alto del párpado (donde se pliega sobre el globo), gruesas en la raíz,
+    # afiladas en la punta, y se curvan hacia arriba y hacia fuera; el párpado queda a la vista
+    pest = np.zeros((C.h, C.w), bool)
+    borde = curva([(41.5, 39), (45, 31), (55, 25.5), (64, 24.6), (73, 25.5), (83, 31), (86.5, 39)], 10, cerrada=False)
+    for t, L in ((0.05, 15), (0.19, 18), (0.35, 16), (0.5, 14), (0.65, 16), (0.81, 18), (0.95, 15)):
+        x, y = borde[int(t * (len(borde) - 1))]
+        u = (x - cx) / 26.0                                                 # -1 a la izquierda, 1 a la derecha
+        ang = -math.pi / 2 + u * 0.75 + 0.05                                # salen hacia arriba...
+        giro = 1.8 * u + 0.3                                                # ...y la punta se abre hacia fuera
+        pest |= _pestana(C, (x, y + 0.8), ang, L, giro, 2.5)
+    # sombra de las pestañas sobre el casquete (abajo a la derecha)
+    g = C.dueno >= 0
+    for (dy, dx), f in (((1, 1), 0.7), ((2, 2), 0.84)):
+        sh = ndimage.shift(pest, (dy, dx), order=0) & ~pest & g & (C.yy < 40)
+        C.oscurece(sh, f)
+    # pestañas de abajo: una fila corta a lo largo del párpado inferior, hacia abajo y hacia fuera
+    bajo = curva([(47, 53.5), (53, 59.4), (64, 63), (75, 59.4), (81, 53.5)], 10, cerrada=False)
+    for t in (0.04, 0.22, 0.4, 0.6, 0.78, 0.96):
+        x, y = bajo[int(t * (len(bajo) - 1))]
+        u = (x - cx) / 18.0
+        ang = math.pi / 2 - u * 1.35
+        _pestana(C, (x, y), ang, 8.5 - abs(u) * 1.5, 1.4 * u, 1.5)
     # una lágrima que cae por el lado de la sombra (las dunas le hacen llorar), con su rastro mojado
     C.trazo([(77, 58), (78, 60)], "#d8f4ff")
     lx, ly = 79, 64

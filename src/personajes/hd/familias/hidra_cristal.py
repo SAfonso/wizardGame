@@ -40,8 +40,11 @@ def _luz_interior(C, m, I, f=0.32):
     return np.clip(I + f * dentro * (1 - I) * 0.8, 0, 1)
 
 
-def facetado(C, m, n, cx, cy, rx, ry, rnd, f=1.0):
-    """Caras de tamaños muy distintos: unas pocas grandes en el centro y otras pequeñas hacia los bordes."""
+def facetado(C, m, n, cx, cy, rx, ry, rnd, f=1.0, nucleo=None, gastado=None, trasluz=False):
+    """Caras de tamaños muy distintos: unas pocas grandes en el centro y otras pequeñas hacia los bordes.
+    Aristas claras solo en el lado que mira a la luz (arriba a la izquierda); en el de la sombra, la arista es apenas
+    un tono más oscura que la cara. nucleo=(x, y, r): la luz que se acumula dentro del cristal, más clara.
+    gastado: máscara donde las aristas se borran (roca-madre gastada)."""
     ys, xs = np.where(m)
     dt = ndimage.distance_transform_edt(m)
     sem = []; intentos = 0
@@ -54,24 +57,68 @@ def facetado(C, m, n, cx, cy, rx, ry, rnd, f=1.0):
     I, ar, cel = _I_caras(C, m, sem, cx, cy, rx, ry, rnd)
     I = _luz_interior(C, m, I) * f
     I = I * 0.9 + C.I_esfera(cx - rx * 0.2, cy - ry * 0.2, rx * 1.3, ry * 1.3) * 0.12   # cada cara, un poco más clara hacia la luz
+    if nucleo:
+        nx_, ny_, nr = nucleo
+        I = I + 0.3 * np.exp(-((C.xx - nx_) ** 2 + (C.yy - ny_) ** 2) / (nr * nr)) * (1 - I)
     col = C.color(np.clip(I, 0, 1), CRIS, dither=0)
-    # aristas solo donde dos caras se ven distintas: un tono más clara que la cara más clara (o oscura, en la sombra)
     Imax = ndimage.maximum_filter(I, size=3); Imin = ndimage.minimum_filter(I, size=3)
     ar &= (Imax - Imin) > 0.07
+    if gastado is not None: ar &= ~gastado
     k = len(CRIS)
+    hacia_luz = ((C.xx - cx) / rx + (C.yy - cy) / ry) < 0.05
+    luz = ar & (Imax > 0.55) & hacia_luz; som = ar & ~luz
     idx = np.clip(np.round((1 - Imax) * (k - 1)) - 2, 0, k - 1).astype(int)
-    luz = ar & (Imax > 0.4); som = ar & ~luz
-    col[luz] = np.array([rgb(c) for c in CRIS])[idx[luz]]; col[som] = rgb(CRIS[8])
+    col[luz] = np.array([rgb(c) for c in CRIS])[idx[luz]]
+    ido = np.clip(np.round((1 - Imin) * (k - 1)) + 1, 0, k - 1).astype(int)
+    col[som] = np.array([rgb(c) for c in CRIS])[ido[som]]
+    # transparencia: las aristas de las caras de atrás se ven a través del cristal, desplazadas y tenues
+    if trasluz:
+        fant = ndimage.shift(ar, (4, 3), order=0) & m & ~ndimage.binary_dilation(ar) & (dt > 2)
+        if gastado is not None: fant &= ~gastado
+        col[fant] = (col[fant] * 0.7 + np.array(rgb(CRIS[1])) * 0.3).astype(np.uint8)
     return col, I
 
 
+def destello(C, x, y, s=2, solo=None):
+    """Brillo especular duro sobre una cara a la luz: núcleo blanco y cuatro rayos cortos que se apagan."""
+    C.px([(x, y)], BRILLO)
+    for k in range(1, s + 1):
+        c = CRIS[0] if k < s else CRIS[2]
+        for dx, dy in ((k, 0), (-k, 0), (0, k), (0, -k)):
+            if solo is None or solo[int(y + dy), int(x + dx)]: C.px([(x + dx, y + dy)], c)
+
+
+def cuerno(C, pts, r0, f=1.0, sombra_en=None):
+    """Cuerno o cresta de cristal: una pieza curva que se afila hasta la punta, con dos caras (luz y sombra) y la
+    arista del lomo clara solo por el lado de la luz. sombra_en: máscara de la pieza que lo tapa en la raíz."""
+    P = curva(pts, 8, cerrada=False); n = len(P) - 1
+    m = np.zeros((C.h, C.w), bool); I = np.zeros((C.h, C.w)); tt = np.zeros((C.h, C.w))
+    for k, (a, b) in enumerate(zip(P, P[1:])):
+        ra = r0 * (1 - k / n) ** 0.9 + 0.35; rb = r0 * (1 - (k + 1) / n) ** 0.9 + 0.35
+        mm = C.capsula(a, b, ra, rb)
+        L = math.hypot(b[0] - a[0], b[1] - a[1]) + 1e-6; px_, py_ = -(b[1] - a[1]) / L, (b[0] - a[0]) / L
+        if px_ + py_ > 0: px_, py_ = -px_, -py_                               # t < 0: el lado de arriba a la izquierda
+        t = np.clip(-((C.xx - a[0]) * px_ + (C.yy - a[1]) * py_) / max(ra, 0.8), -1, 1)
+        tq = np.where(t < -0.05, -0.55, 0.45)                                 # dos caras planas
+        Ii = C._I(-tq * px_, -tq * py_, np.sqrt(1 - tq * tq), spec=0.5, brillo=10)
+        nuevo = mm & ~m; I[nuevo] = Ii[nuevo]; tt[nuevo] = t[nuevo]; m |= mm
+    I = np.clip(_luz_interior(C, m, I, 0.25) * f, 0, 1)
+    col = C.color(I, CRIS, dither=0.1)
+    lomo = m & (np.abs(tt + 0.05) < 0.18)
+    col[lomo] = rgb(CRIS[1] if f > 0.9 else CRIS[3])
+    C.pieza(m, col, perfil=CRIS[9])
+    return m
+
+
 def cuello(C, pts, r0, r1, rnd, f=1.0):
-    """Cuello de cristal: un prisma de cinco caras que se dobla; tramos de crecimiento con su arista clara."""
+    """Cuello de cristal de una pieza: un prisma de cinco caras que se dobla y se afina; aristas a lo largo, claras
+    solo por el lado de la luz."""
     P = curva(pts, 10, cerrada=False); n = len(P) - 1
     m = np.zeros((C.h, C.w), bool); I = np.zeros((C.h, C.w)); tt = np.zeros((C.h, C.w)); kk = np.zeros((C.h, C.w))
     for k, (a, b) in enumerate(zip(P, P[1:])):
-        ra = r0 + (r1 - r0) * k / n
-        mm = C.capsula(a, b, ra, ra)
+        ra = r1 + (r0 - r1) * (1 - k / n) ** 1.4                                # grueso en la base, se afina hacia la cabeza
+        rb = r1 + (r0 - r1) * (1 - (k + 1) / n) ** 1.4
+        mm = C.capsula(a, b, ra, rb)
         L = math.hypot(b[0] - a[0], b[1] - a[1]) + 1e-6; px_, py_ = -(b[1] - a[1]) / L, (b[0] - a[0]) / L
         t = np.clip(((C.xx - a[0]) * px_ + (C.yy - a[1]) * py_) / ra, -1, 1)
         if px_ < 0: t = -t; px_, py_ = -px_, -py_
@@ -83,21 +130,8 @@ def cuello(C, pts, r0, r1, rnd, f=1.0):
     # aristas del prisma, a lo largo del cuello
     for e in (-0.68, -0.23, 0.23, 0.68):
         ar = m & (np.abs(tt - e) < 0.09)
-        col[ar & (tt < 0)] = rgb(CRIS[1] if f >= 0.95 else CRIS[3]); col[ar & (tt >= 0)] = rgb(CRIS[6])
+        col[ar & (tt < 0)] = rgb(CRIS[1] if f >= 0.95 else CRIS[2]); col[ar & (tt >= 0)] = rgb(CRIS[7])
     C.pieza(m, col, perfil=CRIS[9])
-    # juntas de crecimiento: cada tramo, de largo distinto, monta un poco sobre el siguiente
-    k = 0; paso = [9, 13, 8, 11, 14, 10]
-    j = 0
-    while True:
-        k += paso[j % len(paso)]; j += 1
-        if k >= n - 4: break
-        (x0, y0), (x1, y1) = P[k - 1], P[k + 1]; L = math.hypot(x1 - x0, y1 - y0) + 1e-6
-        nx, ny = -(y1 - y0) / L, (x1 - x0) / L; x, y = P[k]; r = r0 + (r1 - r0) * k / n
-        tx, ty = (x1 - x0) / L, (y1 - y0) / L
-        a, b = (x - nx * r, y - ny * r), (x + nx * r, y + ny * r)
-        mid = (x + tx * 1.5, y + ty * 1.5)
-        C.trazo([a, mid, b], CRIS[7], solo=m)
-        C.trazo([(a[0] - tx, a[1] - ty), (mid[0] - tx, mid[1] - ty), (b[0] - tx, b[1] - ty)], CRIS[1], solo=m)
     return m, P
 
 
@@ -126,44 +160,74 @@ def punta(C, x, y, w, h, ang=0.0, f=1.0, perfil=True):
 
 
 def cabeza(C, hx, hy, d, rnd, f=1.0, s=1.25):
-    """Cabeza de dragón tallada en cristal: cráneo, hocico largo, mandíbula, cuernos, ceja de arista y ojo encendido."""
+    """Cabeza de dragón tallada en cristal: cráneo abombado, hocico que se estrecha hasta una punta redondeada,
+    mandíbula redonda algo abierta con dientes de cristal, cuernos que salen del cráneo y ojo encendido."""
     X = lambda u: hx + d * u * s
     Y = lambda v: hy + v * s
-    # cuernos: nacen por detrás del cráneo, tapados por él
-    punta(C, X(-5), Y(-3), 2.8 * s, 15 * s, ang=-d * 0.75, f=f * 0.92)
-    punta(C, X(-1), Y(-5), 2.2 * s, 10 * s, ang=-d * 0.45, f=f)
-    # crestas de la nuca, más pequeñas cuanto más abajo
-    for k, (u, v, h) in enumerate([(-8, 2, 7), (-8.5, 7, 5.5)]):
-        punta(C, X(u), Y(v), 1.8 * s, h * s, ang=-d * 1.35, f=f * 0.85)
-    # mandíbula de abajo, algo abierta, por detrás del hocico
-    jaw = C.poly(curva([(X(-4), Y(4)), (X(4), Y(6.4)), (X(14), Y(7.6)), (X(17), Y(6.8)), (X(12), Y(9.6)), (X(2), Y(10.2)), (X(-5), Y(7.6))], 6))
-    col, I = facetado(C, jaw, 4, X(6), Y(8), 12 * s, 4 * s, rnd, f * 0.85)
+    Q = lambda pts: [(X(u), Y(v)) for u, v in pts]
+    cab = C.poly(curva(Q([(-9, 2), (-9.6, -2.4), (-7.2, -6.2), (-2.6, -7.9), (2.4, -7.4), (6.4, -5.2), (11, -3.6), (16, -2.3),
+                          (19.4, -0.8), (20.8, 1.4), (19.8, 3.6), (16.4, 4.8), (8, 5.2), (1, 5.4), (-4, 6.4), (-8, 5.6)]), 7))
+    # ---- cuernos y crestas: salen del cráneo hacia atrás, curvados; los tapa el cráneo en la raíz
+    cuer = np.zeros((C.h, C.w), bool)
+    cuer |= cuerno(C, Q([(-3, -5.5), (-6.5, -10), (-11.5, -13.4), (-15, -13.6)]), 2.6 * s, f * 0.94)
+    cuer |= cuerno(C, Q([(1, -6.2), (-1, -10.4), (-4.5, -14.2), (-6.2, -15.6)]), 2.1 * s, f)
+    for u, v, L in ((-8.6, 0.6, 6.5), (-8.4, 4.6, 5)):
+        cuer |= cuerno(C, Q([(u + 1, v), (u - L * 0.6, v - L * 0.25), (u - L, v + L * 0.1)]), 1.5 * s, f * 0.85)
+    # ---- mandíbula de abajo, redonda, algo abierta, por detrás del hocico
+    jaw = C.poly(curva(Q([(-6.4, 5.2), (0, 6.6), (8, 8.2), (14.6, 9.0), (17.6, 9.2), (17.2, 10.8), (13, 12.0), (6, 12.6), (0, 12.0), (-4.4, 10.2)]), 7))
+    col, I = facetado(C, jaw, 4, X(6), Y(9.5), 12 * s, 4 * s, rnd, f * 0.86)
     C.pieza(jaw, col, perfil=CRIS[9])
-    # cráneo y hocico de una pieza, con caras talladas
-    cab = C.poly(curva([(X(-8), Y(2)), (X(-7), Y(-4)), (X(-2), Y(-7)), (X(5), Y(-6)), (X(11), Y(-2.6)), (X(18), Y(-0.6)), (X(20), Y(2.6)), (X(17), Y(5.6)), (X(8), Y(5.8)), (X(0), Y(6.6)), (X(-6), Y(6))], 7))
-    col, I = facetado(C, cab, 10, X(3), hy, 14 * s, 8 * s, rnd, f)
+    # la boca por dentro: sombra violeta profunda que se enciende un poco hacia el fondo
+    boca = C.poly(curva(Q([(-1, 5.0), (8, 4.9), (17, 4.6), (17.2, 8.4), (12, 9.0), (4, 8.2), (-0.6, 6.6)]), 5))
+    C.pieza(boca, C.color(np.clip(0.12 + 0.18 * np.exp(-((C.xx - X(3)) ** 2 + (C.yy - Y(6.2)) ** 2) / 16), 0, 1), CRIS, dither=0.3))
+    # dientes de cristal: de arriba hacia abajo y de abajo hacia arriba, triangulares, con su cara de luz y de sombra
+    for u, arriba, L in ((5, True, 3.0), (10, True, 3.4), (14.8, True, 2.8), (7.6, False, 2.4), (12.6, False, 2.6)):
+        v0 = 4.9 if arriba else 8.6
+        sg = 1 if arriba else -1
+        w = 1.5
+        t1 = C.poly([(X(u - w), Y(v0)), (X(u), Y(v0)), (X(u + 0.2), Y(v0 + sg * L))]) | C.poly([(X(u - w), Y(v0)), (X(u + 0.2), Y(v0 + sg * L)), (X(u), Y(v0))])
+        t2 = C.poly([(X(u), Y(v0)), (X(u + w), Y(v0)), (X(u + 0.2), Y(v0 + sg * L))]) | C.poly([(X(u + w), Y(v0)), (X(u), Y(v0)), (X(u + 0.2), Y(v0 + sg * L))])
+        izq, der = (t1, t2) if d > 0 else (t2, t1)
+        C.pieza(izq | der, plano_color(C, CRIS[1] if f > 0.9 else CRIS[2]), perfil=CRIS[7])
+        C.pieza(der & ~izq, plano_color(C, CRIS[4]))
+    C.trazo(Q([(1, 7.0), (6, 8.4), (11, 9.0), (16, 9.2)]), CRIS[2] if f > 0.9 else CRIS[3], solo=jaw & ~boca)   # canto del labio de abajo
+    # ---- cráneo y hocico de una pieza, contorno curvo, con caras talladas solo por dentro
+    col, I = facetado(C, cab, 9, X(4), hy, 15 * s, 8 * s, rnd, f, nucleo=(X(6), Y(1), 6), trasluz=True)
     C.pieza(cab, col, perfil=CRIS[9])
-    # la boca, en sombra violeta profunda, con la luz de dentro
-    boca = C.poly(curva([(X(-1), Y(6.2)), (X(8), Y(6.2)), (X(16), Y(5.8)), (X(14), Y(7.6)), (X(6), Y(8)), (X(0), Y(7.4))], 4))
-    C.pieza(boca, plano_color(C, "#2a0c4e")); C.trazo([(X(2), Y(7.4)), (X(10), Y(7.4))], "#7a2aa8", solo=boca)
-    # dientes: puntas pequeñas que asoman entre el hocico y la mandíbula
-    for u in (5, 10.5, 15):
-        t = C.poly([(X(u - 1.3), Y(5.6)), (X(u + 1.3), Y(5.8)), (X(u + 0.3), Y(9.4))])
-        C.pieza(t, C.color(np.full_like(C.xx, 0.92) * f, CRIS, dither=0), perfil=CRIS[7])
-    # orificio de la nariz: hoyo con labio claro
-    C.px([(X(17), Y(0.6))], CRIS[8]); C.px([(X(17) + d * 0.6, Y(1.6))], CRIS[2])
-    # el ojo: cuenca honda, globo que brilla, pupila rasgada, brillo y una ceja de arista que lo cubre
-    ex, ey = X(3.5), Y(-1)
-    C.pieza(C.elipse(ex, ey, 4.2 * s, 3.2 * s), plano_color(C, "#2a0c4e"))
-    di = np.hypot((C.xx - ex) / (3.2 * s), (C.yy - ey - 0.3) / (2.4 * s))
-    colo = np.zeros((C.h, C.w, 3), np.uint8)
-    for k, c in enumerate(OJO_I): colo[di >= k / len(OJO_I)] = rgb(c)
-    C.pieza(C.elipse(ex, ey + 0.3, 3.2 * s, 2.4 * s), colo)
-    C.pieza(C.elipse(ex + d * 0.4, ey + 0.4, 0.8, 2.2 * s), plano_color(C, "#3a0436"))
-    C.px([(ex - 1.6 * s, ey - 1)], BRILLO)
-    ceja = C.poly(curva([(X(-1.5), Y(-3)), (X(3), Y(-5.8)), (X(8.5), Y(-3.4)), (X(7.5), Y(-2.4)), (X(3), Y(-3.8)), (X(-0.5), Y(-1.6))], 4))
-    C.pieza(ceja, C.color(np.full_like(C.xx, 0.85) * f, CRIS, dither=0), perfil=CRIS[8])
-    C.trazo([(X(0), Y(-3.4)), (X(3), Y(-5.2)), (X(7), Y(-3.6))], CRIS[0] if f > 0.9 else CRIS[2], solo=ceja)
+    # sombra de contacto del cráneo en la raíz de los cuernos
+    dc = ndimage.distance_transform_edt(~cab)
+    C.oscurece(cuer & ~cab & (dc < 1.6), 0.6); C.oscurece(cuer & ~cab & (dc >= 1.6) & (dc < 3), 0.82)
+    # labio de arriba con su canto claro, y comisura marcada: el pliegue donde se juntan los labios, hacia atrás
+    C.trazo(Q([(1, 4.6), (6, 4.4), (11, 4.1), (16, 3.8)]), CRIS[1] if f > 0.9 else CRIS[3], solo=cab)
+    C.trazo(Q([(-0.4, 5.6), (-2.4, 4.6), (-4.2, 4.8)]), CRIS[8], solo=cab | jaw)
+    C.trazo(Q([(-0.4, 4.6), (-2.4, 3.6), (-4.2, 3.8)]), CRIS[2], solo=cab)
+    C.pieza(C.elipse(X(-0.6), Y(5.9), 1.1, 1.1), plano_color(C, "#1a0636"))
+    # orificio de la nariz: hoyo con su labio claro
+    nx_, ny_ = X(17.2), Y(0.4)
+    C.pieza(C.elipse(nx_, ny_, 1.3, 0.9), plano_color(C, CRIS[8])); C.px([(nx_ + d * 1.2, ny_ + 1)], CRIS[1])
+    # ---- el ojo: cuenca en sombra, iris encendido con degradado, una sola pupila rasgada, brillo y párpados
+    ex, ey = X(3.4), Y(-2)
+    C.oscurece(C.elipse(ex, ey + 0.3, 5.4, 4.2) & cab, 0.62)
+    C.oscurece(C.elipse(ex, ey + 0.3, 4.6, 3.5) & cab, 0.75)
+    ojo_m = C.elipse(ex, ey + 0.4, 3.6, 2.7)
+    di = np.hypot((C.xx - ex - d * 0.3) / 3.6, (C.yy - ey - 1.0) / 2.7)
+    k = len(OJO_I)
+    idx = np.clip(np.round(di * (k - 1) + (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] - 0.5) * 0.6), 0, k - 1).astype(int)
+    C.pieza(ojo_m, np.array([rgb(c) for c in OJO_I])[idx].astype(np.uint8))
+    pup = C.poly(curva([(ex + d * 0.3, ey - 2.6), (ex + d * 0.3 + 0.75, ey + 0.4), (ex + d * 0.3, ey + 3.2), (ex + d * 0.3 - 0.75, ey + 0.4)], 5)) & ojo_m
+    C.pieza(pup, plano_color(C, "#24021e"))
+    C.px([(ex - 2.0, ey - 0.9)], BRILLO); C.px([(ex - 2.6, ey + 0.1)], "#ffe0f8")
+    # párpado de arriba: una ceja de arista con grosor, que echa sombra sobre el ojo
+    ceja = C.poly(curva(Q([(-0.4, -2.6), (1.4, -5.0), (4.6, -5.6), (7.8, -4.0), (8.2, -2.4), (6.4, -3.0), (3.6, -3.4), (0.8, -2.0)]), 5))
+    C.oscurece(ojo_m & ndimage.shift(ceja, (1.5, 0), order=0) & ~ceja, 0.7)
+    Ic = np.clip(C.I_cil_h(Y(-4.2), 1.8, spec=0.4) * 0.8 + 0.15, 0, 1) * f
+    C.pieza(ceja, C.color(Ic, CRIS, dither=0), perfil=CRIS[8])
+    C.trazo(Q([(1.6, -4.8), (4.6, -5.3), (7.2, -3.9)]), CRIS[0] if f > 0.9 else CRIS[2], solo=ceja)
+    # párpado de abajo: un canto claro y fino bajo el ojo
+    C.trazo(Q([(1, 0.9), (3.4, 1.5), (6, 0.8)]), CRIS[2], solo=cab & ~ojo_m)
+    # un destello duro en el cráneo, en la cara que mira a la luz
+    if f > 0.85: destello(C, X(-3.5), Y(-5.2), 1, solo=cab)
+    return cab | jaw
 
 
 def hidra():
@@ -183,16 +247,29 @@ def hidra():
         punta(C, x, y, w, h, ang=a, f=0.92)
     # ---- el cuerpo: masa de cristal tallada, hundida en el suelo; el borde de abajo, irregular
     # el cristal sí es recto: contorno de caras talladas, con los vértices irregulares
-    cuerpo = C.poly([(24, 164), (20, 152), (23, 139), (31, 127), (42, 118), (55, 111), (72, 107), (88, 109), (102, 115), (114, 125), (122, 137), (126, 150), (122, 164), (98, 166), (72, 165), (46, 166)])
-    col, I = facetado(C, cuerpo, 20, 72, 136, 54, 34, random.Random(7))
+    cuerpo = C.poly([(25, 150), (23, 139), (31, 127), (42, 118), (55, 111), (72, 107), (88, 109), (102, 115), (114, 125), (122, 137), (124, 150), (100, 154), (72, 155), (46, 154)])
+    # la roca-madre de abajo: más opaca y gastada, de contorno redondeado e irregular, hundida en el suelo
+    madre = C.poly(curva([(26, 146), (36, 151), (52, 150), (70, 152), (88, 150), (106, 152), (122, 146), (126.5, 153), (124, 160.5),
+                          (112, 164.5), (92, 165.6), (72, 165), (50, 166), (30, 164.4), (21, 160), (20.4, 152)], 6))
+    cuerpo = cuerpo | madre
+    gast = madre & (C.yy + 2.2 * np.sin(C.xx * 0.21 + 1.3) + 1.4 * np.sin(C.xx * 0.53) > 150)
+    col, I = facetado(C, cuerpo, 20, 72, 136, 54, 34, random.Random(7), nucleo=(66, 133, 16), gastado=gast, trasluz=True)
     C.pieza(cuerpo, col, perfil=CRIS[9])
     # grietas de dentro: fracturas blancas que se ven a través del cristal, con su lado oscuro
     for pts in [[(44, 134), (50, 140), (49, 148)], [(88, 126), (94, 134), (100, 136)], [(66, 146), (72, 150)]]:
         C.trazo([(x + 1, y + 1) for x, y in pts], CRIS[7], solo=cuerpo); C.trazo(pts, CRIS[1], solo=cuerpo)
-    # la base se oscurece donde se hunde en el suelo
-    t = np.clip((C.yy - 146) / 18, 0, 1) + (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] - 0.5) * 0.25
-    for umbral, fct in ((0.25, 0.88), (0.6, 0.86), (0.85, 0.85)):
-        C.oscurece(cuerpo & (t > umbral), fct)
+    # la roca-madre se oscurece y pierde el brillo donde se hunde en el suelo; su borde de arriba, gastado
+    ond = 2.2 * np.sin(C.xx * 0.21 + 1.3) + 1.4 * np.sin(C.xx * 0.53)        # el límite, irregular
+    t = np.clip((C.yy - 148 + ond) / 16, 0, 1) + (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] - 0.5) * 0.25
+    for umbral, fct in ((0.1, 0.86), (0.45, 0.84), (0.8, 0.84)):
+        C.oscurece(madre & (t > umbral), fct)
+    C.tinte(madre & (C.yy + ond > 151), "#2a1a4e", 0.25)
+    # hoyos y desconchones en la roca-madre: hueco en sombra con el labio claro abajo a la derecha
+    for x, y in [(34, 156), (49, 160), (63, 157), (83, 159), (98, 156), (112, 158), (41, 152), (92, 162)]:
+        C.pieza(C.elipse(x, y, 1.6, 1.1) & madre, plano_color(C, CRIS[8])); C.px([(x + 1, y + 1)], CRIS[5])
+    # destellos duros en las caras que miran a la luz
+    for x, y, k in [(50, 124, 2), (40, 134, 1), (64, 118, 1)]:
+        destello(C, x, y, k, solo=cuerpo)
     # ---- púas delante, en los hombros y en el flanco, de tamaños distintos
     # ---- en cada hombro, un racimo de púas que nacen juntas del cuerpo, de tamaños distintos
     for x, y, w, h, a in [(36, 130, 4.4, 17, -0.85), (40, 127, 3, 11, -0.4), (33, 136, 2.6, 9, -1.25),
