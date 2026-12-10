@@ -268,6 +268,42 @@ button.fila{width:100%;text-align:left;font:inherit;color:inherit;min-height:48p
 .cuento p{text-indent:1.2em}
 .volverIndice{margin:4px 0 10px;padding:6px 12px;min-height:44px;font:15px "Pixelify Sans",sans-serif;color:#4a2e18;background:rgba(255,255,255,.5);border:2px solid #4a2e18}
 </style>
+<style>
+/* ---- oleadas (10-dic): el almacén (barritas por elemento) encima del botón y en el mapa; los cachitos que vuelan;
+   las zonas del mapa; el botón «Mapa» para dejar una zona entre villano y villano */
+/* el almacén va abajo, justo encima del botón (arriba le quitaba al bocadillo del villano el sitio que necesita en móviles bajos) */
+.alm{display:none;gap:3px;justify-content:center;flex-wrap:wrap;pointer-events:none}
+#alm{position:absolute;z-index:4;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:var(--altoGo,76px)}
+.case.conAlm .alm{display:flex}
+.case.enIntro .alm{display:none}
+.juego.enCine #alm{bottom:auto;top:calc(var(--barra) + 6px)}   /* en las escenas del hada el texto va abajo: el almacén sube */
+.alm .b{position:relative;display:flex;align-items:center;gap:4px;min-width:34px;height:22px;padding:0 4px 2px;font:600 14px/1 "Pixelify Sans",sans-serif;color:#ecebf5;
+  background:rgba(23,18,31,.72);border:2px solid var(--line)}
+.alm .b i{flex:none;width:7px;height:7px;background:var(--c);border:2px solid var(--line);transform:rotate(45deg);box-shadow:inset 1px 1px 0 rgba(255,255,255,.5)}
+.alm .b b{font-weight:600;color:var(--ink)}
+.alm .b u{position:absolute;left:1px;right:1px;bottom:0;height:3px;background:#3a3458;text-decoration:none}
+.alm .b u s{display:block;height:100%;width:var(--k);background:var(--c);text-decoration:none}
+.alm .b.cero{opacity:.5}.alm .b.cero b{color:#ff8a80}
+.alm .b.llega{animation:llega .45s ease-out}.alm .b.gasta{animation:gasta .45s ease-out}
+@keyframes llega{0%{transform:scale(1)}35%{transform:scale(1.35);background:#fff6c4}100%{transform:none}}
+@keyframes gasta{0%,100%{transform:none}25%{transform:translateY(2px);background:#5a1a20}}
+.cachito{position:fixed;left:0;top:0;width:11px;height:11px;margin:-6px 0 0 -6px;background:var(--c);border:2px solid #17121f;box-shadow:inset 2px 2px 0 rgba(255,255,255,.6),0 0 6px var(--c);z-index:30;pointer-events:none}
+.flota{position:fixed;z-index:31;transform:translateX(-50%);font:600 15px/1 "Pixelify Sans",sans-serif;font-style:normal;color:#b4f0d0;text-shadow:0 2px 0 #17121f,2px 0 0 #17121f,-2px 0 0 #17121f;pointer-events:none;animation:flota 1.2s ease-out both}
+.flota.malo{color:#ff9a8a}
+@keyframes flota{from{opacity:0;transform:translate(-50%,-4px)}20%{opacity:1}to{opacity:0;transform:translate(-50%,16px)}}
+.alMapa{position:absolute;z-index:4;left:max(10px,env(safe-area-inset-left));bottom:calc(var(--altoBoton) + 8px);min-height:44px;padding:4px 12px;font:14px Silkscreen,monospace;color:var(--ink);background:rgba(36,31,68,.9);border:2px solid var(--line);box-shadow:0 3px 0 var(--line)}
+.juego.enCine .alMapa,.case.enTut .alMapa{display:none}
+.almMapa{flex:none;width:min(560px,100%)}
+.mapaNota{flex:none;margin:0;width:min(560px,100%);padding:6px 10px;font-size:15px;line-height:1.3;color:#2a1c10;background:#fff6dc;border:3px solid var(--line);box-shadow:0 3px 0 var(--line)}
+.mapaNota:empty{display:none}.mapaNota b{color:#7a3aa0}
+.zonaBtn{position:absolute;transform:translate(-50%,-50%);min-height:44px;min-width:44px;padding:2px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font:600 14px/1.05 "Pixelify Sans",sans-serif;color:#3a1c0c;background:rgba(255,246,220,.86);border:2px solid #4a2e18;border-radius:3px;box-shadow:0 2px 0 rgba(74,46,24,.6);cursor:pointer;max-width:34%}
+.zonaBtn small{font:400 14px/1.05 "Pixelify Sans",sans-serif;color:#7a5a3a}
+.zonaBtn.bloq{color:#8a7a68;background:rgba(236,226,200,.7);border-style:dashed;cursor:default}
+.zonaBtn.libre{background:rgba(255,236,170,.9)}
+.zonaBtn.disp{animation:zonaLate 1.2s ease-in-out infinite alternate}
+@keyframes zonaLate{from{box-shadow:0 2px 0 rgba(74,46,24,.6),0 0 0 0 rgba(255,216,74,0)}to{box-shadow:0 2px 0 rgba(74,46,24,.6),0 0 0 5px rgba(255,216,74,.55)}}
+</style>
 <div class="case enMenu" id="caseEl">
   <section class="portada" id="portada" aria-label="Portada">
     <div class="porImg" id="porImg"><canvas id="porCv" width="320" height="288"></canvas></div>
@@ -291,7 +327,9 @@ button.fila{width:100%;text-align:left;font:inherit;color:inherit;min-height:48p
   </section>
   <section class="mapaPant" id="mapaPant" aria-label="Mapa">
     <h2 class="hojaTit" id="mapaTit">Mapa</h2>
+    <div class="alm almMapa" id="almMapa" aria-label="Almacén de elementos"></div>
     <div class="mapaHueco"><div class="mapaBox" id="mapaBox"><canvas id="mapaCv" width="320" height="400"></canvas><div id="mapaEtq"></div></div></div>
+    <p class="mapaNota" id="mapaNota" aria-live="polite"></p>
     <button class="btn9 oro" id="mapaBtn">Continuar</button>
   </section>
   <section class="hoja" id="hoja" aria-label="Libro">
@@ -317,7 +355,9 @@ button.fila{width:100%;text-align:left;font:inherit;color:inherit;min-height:48p
     <div class="toque" id="toque" aria-hidden="true"></div>
     <button class="saltar" id="saltarBtn">Saltar ▸</button>
     <div class="top" id="barra"><button id="menuBtn" aria-label="Volver al menú">Menú</button><span id="lblVill"><span id="lblTxt">Villano</span> <b id="nVill">1</b></span><span class="lblPts">Puntos <b id="score">0</b></span><div class="tries" id="tries" aria-label="intentos"></div></div>
+    <button class="alMapa" id="alMapaBtn" hidden>◂ Mapa</button>
     <button class="btn9 oro go" id="goBtn">Preparar ataque</button>
+    <div class="alm" id="alm" aria-label="Almacén de elementos"></div>
   </div>
 <style>
 .dev{margin:0 16px 12px;color:#8a84a8;font-size:14px}.dev summary{cursor:pointer;font:14px Silkscreen,monospace;padding:12px 0;min-height:44px}
@@ -427,12 +467,15 @@ const COL = {Fuego:"#f2701f",Agua:"#36a2e0",Tierra:"#8e6638",Aire:"#c8f0e8",Vapo
 const SHORT = {"Arenas movedizas":"Movedizas",Obsidiana:"Obsidia.",Cerámica:"Cerámi."};
 const TIMES = [15,13,11];         // segundos del haz por intento (antes 15, 11, 8: el tercero iba demasiado rápido)
 const PTS = {perfecta:100,alternativa:40,epica:300,primera:50};
-// Reparto de hadas con la historia (10-dic): el tutorial libera a El Hada de los Elementos (0); al vencer al villano 10, a
-// El Hado del Amor (1); al 25, a El Hada Helada (2); al 55, a El Hado de los Sabores (3); al 105, a El Hado Oscuro (4);
-// al 165, a El Hada Mantium (5). Cada hada cierra un tramo, que es también una fase del mapa.
-const HADA_EN = {10: 1, 25: 2, 55: 3, 105: 4, 165: 5};          // número del villano que cierra el tramo → hada que se libera
-const INICIO_TRAMO = [0, 0, 10, 25, 55, 105, 165];               // tramo (hadas liberadas) → índice de su primer villano
-const INICIO_FASE = {1: 1, 11: 2, 26: 3, 56: 4, 106: 5, 166: 6}; // número del villano que abre cada fase → fase (rótulo)
+// Oleadas por regiones (Sergio, 10-dic; src/juego/zonas.json, lo mete ensambla.py). El tutorial libera a El Hada de los
+// Elementos; después, la fase 1 (lineal, corta) y el mapa se abre en zonas a elegir. Cada zona acaba en su jefe y en la
+// jaula de la siguiente hada, en el orden de la historia (El Hado del Amor, El Hada Helada, El Hado de los Sabores, El Hado
+// Oscuro, El Hada Mantium). Las «lecciones» (la fase 1 y el paso de la escarcha, con los tipos) son lineales y sin hada.
+// Cada tramo tiene su fondo (V1–V4 de momento) y su mancha en el pergamino.
+const ZONAS = __ZONAS__, ECO = ZONAS.economia, TRAMOS = ZONAS.tramos;
+const VI = {}; V.forEach((x, k) => VI[x.id] = k);                 // id del villano → índice en V
+const TRAMO_DE = {}; TRAMOS.forEach(T => T.villanos.forEach((id, k) => TRAMO_DE[id] = {T, k}));
+const tramo = id => TRAMOS.find(T => T.id === id);
 // Historia, libro de cuentos, grimorio (del cuentacuentos) y mapa (del artista). Si falta un archivo o una clave, se usan
 // estos textos PROVISIONALES (marcados así hasta que lleguen los de verdad), con las mismas claves.
 const HISTORIA = __HISTORIA__, LIBRO = __LIBRO__, GRIMORIO = __GRIMORIO__, MAPA = __MAPA__, UI_META = __UI_META__;
@@ -464,6 +507,28 @@ const HIST_MARCA = {   // PROVISIONAL
   revelado: "¡Era {nombre}!",
 };
 const HT = mezcla(HIST_MARCA, HISTORIA);
+// Textos de las oleadas: lo que dice El Hada de los Elementos del almacén y del mapa de zonas, y los nombres de las zonas.
+// PROVISIONALES (de jugabilidad) hasta que el cuentacuentos los escriba en datos/historia.json: «oleadas» (estas claves),
+// «zonas» ({id: {nombre}}) y, en cada hada, «zonas» ({id de la zona: [texto]}) si cambia lo que dice según dónde se libera.
+const OLEADA_MARCA = {   // PROVISIONAL
+  almacen_regalo: "Y toma esto: {n} cachitos de cada elemento. Cada hechizo gasta uno, aciertes o falles. Las llevas abajo, en tus barritas, junto al botón.",
+  consejo_almacen: "¡Mira, cachitos! Al vencer, cada villano suelta cachitos de aquello de lo que está hecho. Van a tus barritas, junto al botón.",
+  consejo_mezclas: "Las mezclas también se guardan. Si su barrita está vacía, se gasta un cachito de cada ingrediente.",
+  zonas_abren: ["¡Has cruzado el prado! Desde aquí el camino se abre: tú eliges por dónde seguir.",
+    "Cada zona tiene sus criaturas: en el Valle de Fuego, fuego, piedra y metal; en el Prado Verde, plantas, agua y niebla. Al final de cada una hay una jaula.",
+    "Si te falta un elemento, ve donde viven las criaturas hechas de él. Fuego, Agua, Tierra y Aire, además, vuelven solos… muy despacito."],
+  anillo2: ["Más allá del paso se abren tres zonas nuevas. Sus criaturas son de algo y también hacen algo: acuérdate de los cuentos."],
+  socorro: "¡Te has quedado sin nada! Toma, un puñado de cada elemento. Que no se entere Cerrojo.",
+  sin: "No te queda {el}",
+  falta: "No te alcanza para {el}",
+  repaso: "Esta zona ya está libre. Puedes volver: sus criaturas sueltan menos cachitos.",
+  abandona: "Si dejas esta pelea a medias, la zona vuelve a empezar.",
+  bloqueada_anillo1: "Se abre al cruzar El Prado de los Elementos.",
+  bloqueada_paso: "Se abre al liberar dos hadas.",
+  bloqueada_anillo2: "Se abre al cruzar El Paso de la Escarcha.",
+};
+const OT = (k, o = {}) => { const x = HISTORIA?.oleadas?.[k] ?? OLEADA_MARCA[k]; return Array.isArray(x) ? x.map(t => rellena(t, o)) : rellena(x || "", o); };
+const nombreTramo = T => HISTORIA?.zonas?.[T.id]?.nombre || (T.id === "prado" && TT.fases?.[0]?.nombre) || T.nombre;
 const lineas = x => (Array.isArray(x) ? x : x ? [x] : []).filter(Boolean);
 const TIPOS = ["Disparo","Explosión","Escudo","Golpe","Mutación"];
 const COLT = {Disparo:"#4a5aa0",Explosión:"#a04050",Escudo:"#3a7a90",Golpe:"#8a6038",Mutación:"#4f8a4a"};
@@ -555,7 +620,9 @@ function trozosJaula(){
 const den = im => im.hd ? 2 : 1;                         // píxeles del sprite por píxel lógico de la escena
 function dib(g, im, x, y){ if (!im.width || !im.height) return; g.drawImage(im, x, y, im.width / den(im), im.height / den(im)); }   // sin cargar aún: nada
 
-let st = {i:0, tries:0, score:0, ckI:0, ckScore:0, known:["Fuego","Agua","Tierra","Aire"], over:false, gone:false};
+// st.tramo: el tramo en el que se juega (fase 1, zona o lección) y st.k el villano dentro de él; st.repaso: una zona ya
+// libre que se vuelve a jugar; st.alturas: ya se ha aprendido a elegir la altura (desde el Murciélago de escarcha)
+let st = {i:0, tries:0, score:0, ckI:0, ckScore:0, known:["Fuego","Agua","Tierra","Aire"], over:false, gone:false, tramo:"prado", k:0, repaso:false, alturas:false};
 let best = 0; try{best = +localStorage.getItem("mago-proto-best") || 0}catch(e){}
 let tut = null;                                   // durante el tutorial: el monstruo, el paso y el bastón
 let rotuloOn = false, entraV = 0, intro = null;                 // con el rótulo de fase, el villano espera; al cerrarlo, aparece
@@ -574,9 +641,9 @@ function plat(g,cx,cy,rx,ry){ // plataforma ovalada, como en los combates de los
   for(let y=-ry;y<=ry;y++){const w=Math.round(rx*Math.sqrt(1-(y/ry)**2)); g.fillStyle=y<-ry/3?"#4a4470":y<ry/3?"#3a3458":"#2e2a40"; g.fillRect(cx-w,cy+y,w*2,1)}
   g.fillStyle="#17121f"; for(let x=-rx;x<=rx;x++){const h=Math.round(ry*Math.sqrt(1-(x/rx)**2)); g.fillRect(cx+x,cy+h,1,1); g.fillRect(cx+x,cy-h,1,1)}
 }
-// Fondos por fase (assets/sprites/hd/fondos/F1…F4.png, ya con las dos plataformas): 1–10 la pradera, 11–25 el bosque
-// viejo, 26–55 el paso helado, 56 en adelante las ruinas. El tutorial va en la plaza (F0). Al cambiar, funde del uno al otro.
-const faseDe = n => n <= 10 ? 1 : n <= 25 ? 2 : n <= 55 ? 3 : 4;
+// Fondos por tramo (assets/sprites/hd/fondos/V1…V4.png o F1…F4.png, ya con las dos plataformas): cada tramo de zonas.json
+// dice el suyo («fondo»; provisional hasta que haya uno por zona). El tutorial va en la plaza (F0). Al cambiar, funde.
+const fondoDe = vi => TRAMO_DE[vi.id]?.T.fondo || 1;
 let fondo = {n: 1, prev: null, t: 0};
 function ponFondo(n, funde = false){ if (fondo.n !== n) fondo = {n, prev: funde && !QUIETO ? fondo.n : null, t: performance.now()}; }
 const numV = () => tut ? 0 : (V[st.i].num || st.i + 1);
@@ -845,7 +912,7 @@ function bucle(now){
     F.composite(frame, id.data, fondo); cx.putImageData(id, 0, 0);
   }
   if (cine?.vista) drawHada(cx);
-  pintaRetratos(); pintaPortada(); vigilaBocadillo();
+  pintaRetratos(); pintaPortada(); vigilaBocadillo(); vigilaAlMapa();
   const z = cv.clientWidth / 160, sx = an.shake > 0 ? Math.round((Math.random() * 2 - 1) * an.amp) : 0, sy = an.shake > 0 ? Math.round((Math.random() * 2 - 1) * an.amp) : 0;
   cv.style.transform = `translate(${sx * z}px,${sy * z}px)`;
   requestAnimationFrame(bucle);
@@ -1289,7 +1356,9 @@ function rompeJaula(){                                    // crac: los trozos vu
   an.shake = 0.3; an.amp = 2;
 }
 // Lo que dice cada hada al liberarla: datos/historia.json (hadas[].texto); si no, el texto provisional.
-const textoHada = id => lineas(((HISTORIA?.hadas || []).find(h => h.id === id) || HIST_MARCA.hadas.find(h => h.id === id) || {}).texto);
+// Con las oleadas, si el hada trae «zonas» ({id de la zona: [texto]}), lo de la zona donde se libera; si no, su «texto».
+const textoHada = (id, zona) => { const h = (HISTORIA?.hadas || []).find(x => x.id === id) || HIST_MARCA.hadas.find(x => x.id === id) || {};
+  return lineas((zona && h.zonas?.[zona]) || h.texto); };
 // El panel de abajo (el de la cinemática) con un texto; espera a «Continuar» o a un toque en cualquier parte.
 let relatoFin = null;
 function relato({uno = "", dos = "", texto = "", boton = "Continuar"} = {}){
@@ -1304,7 +1373,7 @@ function relato({uno = "", dos = "", texto = "", boton = "Continuar"} = {}){
     relatoFin = () => fin(null, true);
   });
 }
-async function desbloqueaHada(n, {plaza = false, desde = null, uno = "¡Hada liberada!", extra = [], tras = []} = {}){
+async function desbloqueaHada(n, {plaza = false, desde = null, uno = "¡Hada liberada!", extra = [], tras = [], zona = null} = {}){
   const H = HADAS[n]; ocupado = true; $("goBtn").disabled = true; hadaCalla();
   VIVOS = []; banner(""); $("cine").classList.remove("on"); $("juego").classList.add("enCine");
   cine = {hada: H, t0: performance.now(), vista: true, plaza, jaula: jaula() ? {t: performance.now(), de: desde, rota: 0, tiembla: false} : null};
@@ -1330,7 +1399,7 @@ async function desbloqueaHada(n, {plaza = false, desde = null, uno = "¡Hada lib
   if (H.extra === "chispas") for (const [x, y, w] of [[62, 50, 0], [98, 44, 250], [70, 72, 500]]) setTimeout(() => lanza("hitSpark", {x, y: CY + y, palette: H.pal}, 0.5), w);
   await wait(800);
   for (const t of lineas(tras)) await relato({texto: t});   // lo que cuenta la historia justo al romperse la jaula
-  const L = textoHada(H.id).concat(lineas(extra));
+  const L = textoHada(H.id, zona).concat(lineas(extra));
   for (const t of (L.length ? L : [""])) await relato({uno, dos: H.nombre, texto: t});
   sol.fx.stop(); $("cine").classList.remove("on"); $("juego").classList.remove("enCine"); cine = null; VIVOS = [];
   ocupado = false; $("goBtn").disabled = false;
@@ -1341,7 +1410,8 @@ $("devSel").innerHTML = V.map((x, k) => `<option value="${k}">${x.num || k + 1} 
 $("devGo").onclick = () => { if (ocupado) return; closeWheel(); const k = +$("devSel").value;
   if (modo === "tut") tutGen++; modo = "juego"; tut = null; consejosOn = false; aJuego();
   const base = ["Fuego","Agua","Tierra","Aire"], mezclas = ["Vapor","Lava","Rayo","Barro","Hielo","Arena"];
-  st = {i:k, tries:0, score:0, ckI:k, ckScore:0, known: k >= 3 ? base.concat(mezclas) : base.slice(), over:false, gone:false};
+  const D = TRAMO_DE[V[k].id];                            // el tramo del villano: al vencerlo sigue el siguiente de su zona
+  st = {i:k, tries:0, score:0, ckI:k, ckScore:0, known: k >= 3 ? base.concat(mezclas) : base.slice(), over:false, gone:false, tramo: D.T.id, k: D.k, repaso: false, alturas: k >= 7};
   show({rotulo: false}); scrollTo({top:0, behavior:"smooth"}); };
 
 
@@ -1438,7 +1508,11 @@ function pintaPortada(){                                // portada de reserva (s
 const PARTIDA = "mago-partida";
 const BASE = ["Fuego", "Agua", "Tierra", "Aire"];
 const enDev = () => $("caseEl").classList.contains("modoDev");
-const partidaNueva = () => ({v: 1, tut: false, guia: false, hadas: [], ckScore: 0, bestiario: [], hechizos: [], known: [], cuentos: [], leidos: []});
+// Con las oleadas (10-dic), además: «alm» (el almacén: elemento → cachitos) y «almT» (desde cuándo cuenta la recarga),
+// «zonas» (tramo → {k: el villano por el que va, hecha}), «rep» (por dónde va el repaso de una zona libre), «tipos»
+// (los tipos ya estrenados), «alturas» (ya sabe elegir altura) y «puntos».
+const partidaNueva = () => ({v: 1, tut: false, guia: false, hadas: [], ckScore: 0, bestiario: [], hechizos: [], known: [], cuentos: [], leidos: [],
+  alm: null, almT: 0, zonas: {}, rep: {}, tipos: [], alturas: false, puntos: 0});
 function cargaPartida(){
   try { const p = JSON.parse(lee(PARTIDA)); if (p && p.v === 1) return {...partidaNueva(), ...p}; } catch(e){}
   if (lee(LS.visto)) return {...partidaNueva(), tut: true, guia: true, hadas: ["ELEMENTOS"]};   // las de antes: solo «tutorial visto»
@@ -1448,7 +1522,10 @@ let partida = cargaPartida();
 const miPartida = () => partida || (partida = partidaNueva());
 function guardaPartida(){ if (partida && !enDev()) guarda(PARTIDA, JSON.stringify(partida)); }
 function borraPartida(){ partida = null; enCurso = false; for (const k of [PARTIDA, LS.visto, LS.consejos]) guarda(k, null); }
-const tramoActual = () => partida ? partida.hadas.length : 0;          // 0: el tutorial; 1: la pradera (1–10); 2: el bosque…
+const tramoActual = () => partida ? partida.hadas.length : 0;          // hadas liberadas (1 al acabar el tutorial)
+const hecho = id => !!partida?.zonas?.[id]?.hecha;
+const abierto = T => !!partida?.tut && T.abre.every(hecho);
+const empezado = () => !!partida?.tut && Object.values(partida.zonas || {}).some(z => z.hecha || z.k > 0);
 function apunta(lista, x){ const P = miPartida(); if (!P[lista].includes(x)){ P[lista].push(x); guardaPartida(); return true; } return false; }
 function liberada(id){ apunta("hadas", id); actualizaCuentos(); guardaPartida(); }
 function actualizaCuentos(){                            // los cuentos que ya se pueden leer
@@ -1463,7 +1540,7 @@ function aMenu(){
   closeWheel(); hadaCalla(); quitaCartel(); $("cogerBtn").classList.remove("on"); relatoFin?.();
   if (modo === "tut" || modo === "intro"){ tutGen++; tut = null; intro = null; enCurso = false; }
   modo = "menu"; $("caseEl").classList.add("enMenu"); $("caseEl").classList.remove("enTut", "sinVillano", "sinDlg", "enIntro", "enMapa", "enHoja");
-  $("jugarTxt").textContent = enCurso || (partida?.tut && tramoActual() > 1 && INICIO_TRAMO[tramoActual()] < V.length) ? "Seguir partida" : "Jugar";
+  $("jugarTxt").textContent = enCurso || empezado() ? "Seguir partida" : "Jugar";
   $("porBest").textContent = best;
   const nuevos = (LIBRO?.cuentos || []).some(c => cuentoAbierto(c) && !(partida?.leidos || []).includes(c.id));
   $("libroBtn").classList.toggle("hayNuevo", !!partida?.tut && nuevos);
@@ -1477,10 +1554,10 @@ $("jugarBtn").onclick = () => {
   sinDev(); hadaCalla();
   if (enCurso){ modo = "juego"; aJuego(); draw(); return; }
   if (!partida?.tut) return tutorial();
-  empiezaPartida();
+  jugar();
 };
 $("tutBtn").onclick = () => { sinDev(); tutorial(); };
-$("mapaBtnM").onclick = async () => { await verMapa({boton: "Volver"}); aMenu(); };
+$("mapaBtnM").onclick = () => { sinDev(); hadaCalla(); abreMapa(); };
 $("grimBtn").onclick = () => verHoja("grimorio");
 $("libroBtn").onclick = () => verHoja("libro");
 $("bestBtn").onclick = () => verHoja("bestiario");
@@ -1495,12 +1572,147 @@ $("borrarBtn").onclick = () => {                         // discreto, y con un s
 $("devBorrar").onclick = () => { borraPartida(); $("devBorrar").textContent = "Partida borrada"; };
 $("devLink").onclick = () => { $("caseEl").classList.add("modoDev"); modo = "juego"; consejosOn = false; aJuego(); $("dev").open = true; show({rotulo: false}); $("dev").scrollIntoView({block: "center"}); };
 let consejosOn = false;
-function empiezaPartida(){                               // desde la última hada liberada (o desde el principio)
+// Jugar: la fase 1 hasta cruzarla (lineal, sin mapa); después, el mapa de zonas. Seguir partida, donde estabas.
+function jugar(){
+  recarga();
+  if (!hecho("prado")) return entraTramo("prado");
+  abreMapa();
+}
+// El mapa de zonas: al elegir una, se entra; «Volver», al menú. Si te has quedado sin nada, el socorro del hada.
+async function abreMapa(){
+  const id = await verMapa({boton: "Volver al menú", elige: true});
+  if (id) entraTramo(id); else aMenu();
+}
+// Entrar en un tramo: por el villano por el que ibas (si la zona ya está libre, se repasa desde el principio de su repaso).
+// Si se deja otra pelea con algún fallo, cuenta como perdida: esa zona vuelve a empezar.
+function entraTramo(id){
+  const P = miPartida(), T = tramo(id); recarga();
+  if (enCurso && st.tries > 0 && st.tramo && !st.over) pierdeTramo();
+  const repaso = hecho(id), k = (repaso ? P.rep[id] : P.zonas[id]?.k) || 0;
   modo = "juego"; tut = null; consejosOn = true; enCurso = true; aJuego(); $("caseEl").classList.remove("enTut", "sinVillano", "sinDlg", "enIntro");
-  let i = INICIO_TRAMO[Math.max(1, tramoActual())] || 0, pts = partida?.ckScore || 0;
-  if (i >= V.length){ i = 0; pts = 0; }                  // el prototipo ya está terminado: se vuelve a jugar desde el 1
-  st = {i, tries:0, score: pts, ckI: i, ckScore: pts, known: BASE.concat((partida?.known || []).filter(x => !BASE.includes(x))), over:false, gone:false};
-  show();
+  st = {i: VI[T.villanos[k]], tries: 0, score: P.puntos || 0, ckI: VI[T.villanos[k]], ckScore: P.puntos || 0,
+    known: BASE.concat((P.known || []).filter(x => !BASE.includes(x))), over: false, gone: false, tramo: id, k, repaso, alturas: !!P.alturas};
+  socorroSiHace();
+  show({rotulo: true, entra: true});
+}
+// Perder (el tercer ataque) o dejar una pelea a medias: la zona vuelve a empezar (el repaso también) y los puntos vuelven a
+// los de la entrada; el almacén se queda como está (lo ganado, ganado; lo gastado, gastado).
+function pierdeTramo(){
+  const P = miPartida(), id = st.tramo;
+  if (st.repaso) P.rep[id] = 0; else P.zonas[id] = {...(P.zonas[id] || {}), k: 0};
+  st.score = st.ckScore; P.puntos = st.ckScore; st.tries = 0; guardaPartida();
+}
+
+// ---------- el almacén de elementos (oleadas, 10-dic). Cada elemento tiene su barrita (en el combate, encima del botón, y
+// en el mapa). Cada hechizo lanzado gasta 1 de su elemento, aciertes o falles (si se acaba el tiempo no sale y no gasta).
+// Una mezcla gasta de su barrita si queda; si no, 1 de cada ingrediente (y así hacia abajo: un aguacero sin vapor ni
+// aguacero guardados es agua + agua + fuego). Vencer da cachitos de aquello de lo que está hecho el villano (campo «da» de
+// datos/villanos_reglas.json): «premio», el jefe de zona «premio_jefe» y repasando una zona libre «premio_repaso».
+// Descubrir una mezcla regala «regalo_mezcla» de ella; estrenar un tipo, «regalo_tipo» de cada básico. Los cuatro básicos
+// se recargan solos (también con el juego cerrado): 1 cada «recarga_seg» segundos mientras estén por debajo de
+// «recarga_tope». Ninguna barrita pasa de «tope». Si no te alcanza para ningún villano de ninguna zona abierta, El Hada de
+// los Elementos te rellena los básicos hasta «socorro». Las cantidades, en src/juego/zonas.json; la simulación que
+// comprueba que nadie se atasca, pruebas/economia.py. En el modo desarrollador el almacén es infinito (window.__almacen
+// pone uno de verdad para las pruebas).
+let almDev = null;
+const infinito = () => enDev() && !almDev;
+function almObj(){
+  if (enDev()) return almDev || {};
+  if (!partida?.tut) return partida?.alm || {};          // antes de acabar el tutorial no hay almacén (lo da el hada)
+  const P = partida; if (!P.alm){ P.alm = {...ECO.inicial}; P.almT = Date.now(); } return P.alm;   // partidas de antes de las oleadas
+}
+const RECETA = {}; for (const k in RECIPES) RECETA[RECIPES[k]] = k.split("+");
+function coste(el, A = almObj()){                        // lo que gasta lanzar «el» (elemento → cachitos), o null si no alcanza
+  const usa = {};
+  const pide = (x, prof) => {
+    if ((A[x] || 0) - (usa[x] || 0) >= 1){ usa[x] = (usa[x] || 0) + 1; return true; }
+    return !!RECETA[x] && prof < 4 && pide(RECETA[x][0], prof + 1) && pide(RECETA[x][1], prof + 1);
+  };
+  return el && pide(el, 0) ? usa : null;
+}
+const puede = el => infinito() || !!coste(el);
+const cuantos = el => infinito() ? Infinity : (almObj()[el] || 0);
+const pend = {};                                         // cachitos que aún vuelan hacia su barrita (se pintan al llegar)
+function gasta(el){
+  if (infinito()) return {};
+  const A = almObj(), c = coste(el, A); if (!c) return null;
+  for (const x in c) A[x] -= c[x];
+  if (!enDev()) guardaPartida();
+  pintaAlm(); for (const x in c) flota(x, "−" + c[x], true);
+  return c;
+}
+function suma(el, n){                                    // devuelve cuántos caben de verdad (tope)
+  if (infinito() || !n) return 0;
+  const A = almObj(), antes = A[el] || 0; A[el] = Math.min(ECO.tope, antes + n);
+  if (!enDev()) guardaPartida();
+  return A[el] - antes;
+}
+function recarga(){                                      // la de los básicos, por el tiempo que ha pasado (también cerrado)
+  if (enDev() || !partida?.alm) return;
+  const P = partida, ahora = Date.now(), paso = ECO.recarga_seg * 1000;
+  if (!P.almT || BASE.every(b => (P.alm[b] || 0) >= ECO.recarga_tope)){ P.almT = ahora; return; }
+  const n = Math.floor((ahora - P.almT) / paso); if (n <= 0) return;
+  for (const b of BASE){ const x = P.alm[b] || 0; if (x < ECO.recarga_tope) P.alm[b] = Math.min(ECO.recarga_tope, x + n); }
+  P.almT += n * paso; guardaPartida(); pintaAlm();
+}
+setInterval(recarga, 5000);
+window.__recargaYa = (seg = ECO.recarga_seg) => { if (partida?.almT) partida.almT -= seg * 1000; recarga(); return partida?.alm; };   // pruebas: adelantar el reloj
+// ¿Hay algún villano (el que toca en cada tramo abierto, o en el repaso de los libres) que puedas pagar con su solución o
+// con una alternativa? Si no, el socorro: los básicos, hasta «socorro». Devuelve true si ha hecho falta.
+function atascado(){
+  if (enDev() || !partida?.tut) return false;
+  const ok = id => { const x = V[VI[id]]; return [x.el, ...(x.alt || [])].some(e => coste(e)); };
+  return !TRAMOS.some(T => abierto(T) && ok(T.villanos[(hecho(T.id) ? partida.rep[T.id] : partida.zonas[T.id]?.k) || 0]));
+}
+let socorroDado = false;
+function socorroSiHace(){
+  if (!atascado()) return false;
+  const A = almObj(); for (const b of BASE) A[b] = Math.max(A[b] || 0, ECO.socorro);
+  guardaPartida(); pintaAlm(); socorroDado = true; return true;
+}
+// Las barritas: los cuatro básicos siempre; las mezclas, en cuanto se conocen o se tiene alguna. Rombo del color del
+// elemento, cuántos quedan y la barrita (llena con «tope»). En el combate, encima del botón (en las escenas del hada, arriba) y, copiadas, en el mapa.
+function pintaAlm(){
+  const ver = enDev() || (!!partida?.alm && (modo === "juego" || modo === "menu" || !!tut?.regalo));
+  $("caseEl").classList.toggle("conAlm", ver);
+  if (!ver){ $("alm").innerHTML = ""; return; }
+  const A = almObj(), conoce = new Set(st.known.concat(partida?.known || []));
+  const els = ORDEN_EL.filter(e => BASE.includes(e) || conoce.has(e) || (A[e] || 0) > 0 || pend[e]);
+  const html = els.map(e => {
+    const n = infinito() ? "∞" : Math.max(0, (A[e] || 0) - (pend[e] || 0)), k = infinito() ? 1 : Math.min(1, n / ECO.tope);
+    return `<span class="b${n === 0 ? " cero" : ""}" data-el="${esc(e)}" title="${esc(e)}: ${n}" style="--c:${COL[e] || "#ecebf5"};--k:${(k * 100).toFixed(0)}%"><i></i><b>${n}</b><u><s></s></u></span>`;
+  }).join("");
+  for (const id of ["alm", "almMapa"]){ const el = $(id); if (el && el.dataset.h !== html){ el.innerHTML = html; el.dataset.h = html; } }
+}
+const chip = el => document.querySelector(`#${$("caseEl").classList.contains("enMapa") ? "almMapa" : "alm"} .b[data-el="${el}"]`);
+function flota(el, txt, malo = false){                   // «+3» o «−1» que sube junto a la barrita
+  const c = chip(el); if (!c) return;
+  c.classList.remove("llega", "gasta"); void c.offsetWidth; c.classList.add(malo ? "gasta" : "llega");
+  const r = c.getBoundingClientRect(), f = document.createElement("i");
+  f.className = "flota" + (malo ? " malo" : ""); f.textContent = txt; f.style.left = (r.left + r.width / 2) + "px"; f.style.top = (r.bottom + 2) + "px";
+  document.body.appendChild(f); setTimeout(() => f.remove(), QUIETO ? 900 : 1300);
+}
+// Los cachitos: rombitos del color del elemento que saltan del villano y vuelan, en arco, hasta su barrita; al llegar
+// cada uno, la barrita sube y late. Con movimiento reducido, llegan sin volar.
+async function vuelaCachitos(el, n){
+  if (!n) return;
+  pend[el] = (pend[el] || 0) + n; pintaAlm();
+  const cc = cajaCss(), rs = $("screen").getBoundingClientRect(), c0 = chip(el);
+  const caja = modo === "juego" && v() ? {left: cc.left + rs.left, right: cc.right + rs.left, top: cc.top + rs.top, bottom: cc.bottom + rs.top} : null;
+  if (QUIETO || !caja || !c0){ pend[el] -= n; pintaAlm(); flota(el, "+" + n); return; }
+  const x0 = (caja.left + caja.right) / 2, y0 = caja.top + (caja.bottom - caja.top) * 0.45;
+  await Promise.all(Array.from({length: n}, (_, k) => new Promise(r => {
+    const d = document.createElement("i"); d.className = "cachito"; d.style.setProperty("--c", COL[el] || "#fff"); document.body.appendChild(d);
+    const t = chip(el)?.getBoundingClientRect() || c0.getBoundingClientRect(), x1 = t.left + 12, y1 = t.top + t.height / 2;
+    const sx = (k - (n - 1) / 2) * 14, mx = (x0 + x1) / 2 + sx, my = Math.min(y0, y1) - 40 - k * 6;
+    const a = d.animate([
+      {transform: `translate(${x0}px,${y0}px) rotate(45deg) scale(.2)`, opacity: 0},
+      {transform: `translate(${x0 + sx}px,${y0 - 18}px) rotate(45deg) scale(1.3)`, opacity: 1, offset: .2},
+      {transform: `translate(${mx}px,${my}px) rotate(225deg) scale(1)`, offset: .6},
+      {transform: `translate(${x1}px,${y1}px) rotate(405deg) scale(.7)`, opacity: 1}], {duration: 900, delay: k * 120, easing: "ease-in-out", fill: "both"});
+    a.onfinish = () => { d.remove(); pend[el]--; pintaAlm(); const c = chip(el); if (c){ c.classList.remove("llega"); void c.offsetWidth; c.classList.add("llega"); } r(); };
+  })));
+  flota(el, "+" + n);
 }
 
 // ---------- la primera vez: sin partida guardada (y sin #dev), la historia y el tutorial, sin pasar por el menú
@@ -1636,49 +1848,102 @@ function marca(g, x, y, que, t){                        // hecho, actual (bota) 
   else if (que === "bloqueado"){ bola(g, x, y, 6, T); bola(g, x, y, 4, "#9a8a78"); }
   else { const yy = y + bota; bola(g, x, yy - 12, 8, T); bola(g, x, yy - 12, 6, "#d83a24"); g.fillStyle = T; for (let k = 0; k < 8; k++) g.fillRect(Math.round(x - 4 + k / 2), Math.round(yy - 6 + k), Math.max(1, 8 - k), 1); }
 }
+// Oleadas (10-dic): el mapa es el de las zonas. Sobre el pergamino del artista, el camino de la plaza a la pradera (su
+// mapa_tramo1, que se revela al acabar el tutorial) y una mancha de acuarela por tramo de zonas.json («xy»), con su
+// dibujito si el pergamino no lo trae ya, unida con puntitos de tinta a los tramos que la abren. Hechas: el sello; abiertas:
+// laten, y la que estás jugando lleva el sombrero; cerradas: en gris y con candado. Encima, un botón por tramo con su nombre
+// y cómo va. PROVISIONAL hasta que el artista dibuje el mapa de zonas (pedido en TAREAS.md, Arte).
+const ZCOL = {lomas: "#9ac060", volcan: "#e0603a", arbol: "#4f9a4a", picos: "#7ab8e8", cristal: "#b88ae8", engranaje: "#9a9488", nube: "#5a7aa8"};
+const YA_DIBUJADO = new Set(["lomas", "arbol", "picos"]);          // el pergamino ya trae la pradera, el bosque y los picos
+const estadoTramo = T => hecho(T.id) ? "libre" : abierto(T) ? "disp" : "bloq";
+const xyTramo = T => [T.xy[0] * mapa.D.k, T.xy[1] * mapa.D.k];
+function mancha(g, x, y, r, col, alfa, sem){
+  g.save(); g.globalAlpha = alfa; g.fillStyle = col; g.beginPath();
+  for (let i = 0; i <= 28; i++){ const a = i / 28 * 2 * Math.PI, rr = r * (0.86 + 0.12 * Math.sin(a * 3 + sem) + 0.07 * Math.sin(a * 7 + sem * 2));
+    const px = x + Math.cos(a) * rr * 1.3, py = y + Math.sin(a) * rr * 0.82; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+  g.closePath(); g.fill(); g.globalAlpha = Math.min(1, alfa * 2.2); g.strokeStyle = "#4a2e18"; g.setLineDash([2, 3]); g.lineWidth = 1.5; g.stroke(); g.restore();
+}
+function icono(g, que, x, y, gris){                      // dibujitos a pluma, poco detallados
+  const T = "#4a2e18", c = k => gris ? "#b8ab94" : k;
+  g.save(); g.lineWidth = 1.5; g.strokeStyle = T; g.lineJoin = "round";
+  const poli = (pts, fill) => { g.beginPath(); pts.forEach(([a, b], i) => i ? g.lineTo(x + a, y + b) : g.moveTo(x + a, y + b)); g.closePath(); g.fillStyle = fill; g.fill(); g.stroke(); };
+  if (que === "volcan"){ poli([[-13, 9], [-4, -6], [4, -6], [13, 9]], c("#8a5a3a")); poli([[-4, -6], [-2, -2], [0, -5], [2, -1], [4, -6]], c("#e8501e"));
+    for (const [a, b, r] of [[1, -11, 3], [5, -15, 2.5], [2, -19, 2]]){ g.beginPath(); g.arc(x + a, y + b, r, 0, 7); g.fillStyle = c("#9a9488"); g.fill(); g.stroke(); } }
+  else if (que === "cristal"){ poli([[-9, 8], [-12, -2], [-8, -10], [-4, -2], [-5, 8]], c("#c69aff")); poli([[-3, 8], [-2, -6], [3, -14], [7, -5], [5, 8]], c("#e0c8ff")); poli([[6, 8], [9, -3], [13, 1], [12, 8]], c("#a87ae8")); }
+  else if (que === "engranaje"){ g.beginPath(); for (let i = 0; i < 16; i++){ const a = i / 16 * 2 * Math.PI, r = i % 2 ? 7 : 10; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.fillStyle = c("#b0a898"); g.fill(); g.stroke();
+    g.beginPath(); g.arc(x, y, 3, 0, 7); g.fillStyle = c("#f0e2c0"); g.fill(); g.stroke(); }
+  else if (que === "nube"){ for (const [a, b, r] of [[-7, 0, 6], [0, -4, 7], [7, 0, 6]]){ g.beginPath(); g.arc(x + a, y + b, r, 0, 7); g.fillStyle = c("#7a8aa8"); g.fill(); g.stroke(); }
+    poli([[-1, 4], [-4, 11], [0, 10], [-2, 17], [4, 8], [0, 9], [2, 4]], c("#ffd23c")); }
+  g.restore();
+}
 function pintaMapa(){
   if (!mapa) return;
   const c = $("mapaCv"), D = mapa.D, ahora = performance.now(), t = ahora / 1000;
   if (c.width !== D.W || c.height !== D.H){ c.width = D.W; c.height = D.H; $("mapaBox").style.setProperty("--ar", D.W / D.H); }
   const g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.clearRect(0, 0, D.W, D.H);
-  const cur = mapa.cur, av = mapa.avanza;
-  const k = av != null ? Math.min(1, Math.max(0, (ahora - mapa.t0 - 500) / 1500)) : 1, ks = suave(k);
-  if (conCapas){
-    g.drawImage(MIMG.base, 0, 0);
-    for (let i = 0; i < 6; i++) if (i < cur) revelaTramo(g, i, av === i ? ks : 1);
-  } else {
-    if (MIMG.base?.naturalWidth) g.drawImage(MIMG.base, 0, 0);
-    else {                                               // pergamino de reserva
-      g.fillStyle = "#17121f"; g.fillRect(4, 4, D.W - 8, D.H - 8); g.fillStyle = "#c8a46a"; g.fillRect(8, 8, D.W - 16, D.H - 16);
-      g.fillStyle = "#ecd6a2"; g.fillRect(14, 14, D.W - 28, D.H - 28);
-      g.fillStyle = "#e0c48a"; for (let y = 20; y < D.H - 20; y += 9) for (let x = 20 + (y * 7) % 23; x < D.W - 20; x += 31) g.fillRect(x, y, 6, 2);
-    }
-    D.caminos.forEach((L, i) => { if (av === i) trazo(g, L, null, false), trazo(g, L, largo(L) * ks, true); else trazo(g, L, null, i < cur); });
+  const av = mapa.avanza, k = av != null ? Math.min(1, Math.max(0, (ahora - mapa.t0 - 500) / 1500)) : 1, ks = suave(k);
+  if (MIMG.base?.naturalWidth) g.drawImage(MIMG.base, 0, 0);
+  else {                                                 // pergamino de reserva
+    g.fillStyle = "#17121f"; g.fillRect(4, 4, D.W - 8, D.H - 8); g.fillStyle = "#c8a46a"; g.fillRect(8, 8, D.W - 16, D.H - 16);
+    g.fillStyle = "#ecd6a2"; g.fillRect(14, 14, D.W - 28, D.H - 28);
   }
-  D.pts.forEach(([x, y], i) => {
-    const que = i < cur ? "hecho" : i === cur && !(av != null && k < 1) ? "actual" : "bloqueado";
-    marca(g, x, y, que, t);
-  });
-  if (av != null && k < 1){ const L = D.caminos[av], [x, y] = enCamino(L, largo(L) * ks); marca(g, x, y, "actual", t); }
-  if (av != null && k >= 1 && !mapa.fin){ mapa.fin = true; ponEtiquetas(); }
+  if (partida?.tut || av != null){                      // de la plaza a la pradera: el camino del artista (tramo 1)
+    if (conCapas) revelaTramo(g, 0, ks); else trazo(g, D.caminos[0], largo(D.caminos[0]) * ks, true);
+  }
+  const fz = mapa.fz != null ? Math.min(1, Math.max(0, (ahora - mapa.fz) / 900)) : 1;   // las zonas aparecen tras el camino
+  for (const T of TRAMOS){                               // uniones: puntitos (rojos si ya se puede ir)
+    const b = xyTramo(T), de = T.abre.length ? T.abre.map(a => xyTramo(tramo(a))) : [D.pts[1]];
+    for (const a of de) trazo(g, [a, b], null, false);
+  }
+  for (const T of TRAMOS){
+    const est = estadoTramo(T), [x, y] = xyTramo(T), nueva = (mapa.nuevas || []).includes(T.id);
+    const a = (est === "bloq" ? 0.16 : est === "libre" ? 0.3 : 0.42) * (nueva ? fz : 1) * fz;
+    mancha(g, x, y, 22, est === "bloq" ? "#9a8a78" : ZCOL[T.icono] || "#c8a46a", a, T.xy[0] * 0.07);
+    if (!YA_DIBUJADO.has(T.icono)) icono(g, T.icono, x, y, est === "bloq");
+    const mx = x + 26, my = y - 12;
+    if (est === "libre") marca(g, mx, my, "hecho", t);
+    else if (est === "bloq") marca(g, mx, my, "bloqueado", t);
+    else if (mapa.actual === T.id && !(av != null && k < 1)) marca(g, x, y - 4, "actual", t);
+  }
+  marca(g, D.pts[0][0], D.pts[0][1], "hecho", t);         // la plaza (el tutorial)
+  if (av != null && k < 1){ const L = D.caminos[0], [x, y] = enCamino(L, largo(L) * ks); marca(g, x, y, "actual", t); }
+  if (av != null && k >= 1 && !mapa.fin){ mapa.fin = true; mapa.fz = mapa.fz ?? ahora; ponEtiquetas(); }
 }
 function ponEtiquetas(){
-  const D = mapa.D, P = lineas(HT.mapa?.paradas), cur = mapa.avanza != null && !mapa.fin ? mapa.avanza : mapa.cur;
-  $("mapaEtq").innerHTML = D.pts.map(([x, y], i) => {
-    const cl = i === cur ? "actual" : i > cur ? "bloq" : "";
-    const nom = String(P[i] || HIST_MARCA.mapa.paradas[i] || ""); return `<p class="etq ${cl}" style="left:${(x / D.W * 100).toFixed(2)}%;top:${((y + 12) / D.H * 100).toFixed(2)}%">${esc(nom.charAt(0).toUpperCase() + nom.slice(1))}</p>`;
+  const D = mapa.D, E = $("mapaEtq");
+  E.innerHTML = TRAMOS.map(T => {
+    const est = estadoTramo(T), [x, y] = T.xy.map(q => q * D.k), z = partida?.zonas?.[T.id], n = T.villanos.length;
+    const pie = est === "libre" ? (T.leccion ? "Cruzado" : "Libre") : est === "bloq" ? "Cerrada" : z?.k ? `${z.k} de ${n}` : `${n} villanos`;
+    return `<button class="zonaBtn ${est}" data-z="${T.id}" style="left:${(x / D.W * 100).toFixed(2)}%;top:${((y + 31) / D.H * 100).toFixed(2)}%">${esc(nombreTramo(T))}<small>${pie}</small></button>`;
   }).join("");
+  E.querySelectorAll(".zonaBtn").forEach(b => b.onclick = () => {
+    const T = tramo(b.dataset.z), est = estadoTramo(T);
+    if (est === "bloq"){ nota(T.anillo === 2 ? OT("bloqueada_anillo2") : T.leccion ? OT("bloqueada_paso") : OT("bloqueada_anillo1")); return; }
+    if (!mapa.elige){ nota(est === "libre" ? OT("repaso") : ""); return; }
+    mapa.elegida?.(T.id);
+  });
 }
-window.__mapa = () => mapa && {cur: mapa.cur, avanza: mapa.avanza, fin: mapa.fin, pts: mapa.D.pts.length, png: conCapas};
-// Abre el mapa; avanza: el tramo que se acaba de terminar (el trazo va de su parada a la siguiente). Devuelve al tocar el botón.
-function verMapa({avanza = null, boton = "Continuar"} = {}){
+function nota(txt, quien = nombreHada){ $("mapaNota").innerHTML = txt ? `<b>${esc(quien)}:</b> ${esc(txt)}` : ""; }
+window.__mapa = () => mapa && {cur: mapa.cur, avanza: mapa.avanza, fin: mapa.fin, pts: mapa.D.pts.length, png: conCapas, elige: mapa.elige,
+  zonas: Object.fromEntries(TRAMOS.map(T => [T.id, estadoTramo(T)])), nota: $("mapaNota").textContent};
+// Abre el mapa. avanza: 0 al acabar el tutorial (el camino va de la plaza a la pradera). elige: los tramos abiertos se pueden
+// tocar para entrar (devuelve su id); el botón devuelve null. nuevas: los que se acaban de abrir (aparecen poco a poco).
+function verMapa({avanza = null, boton = "Continuar", elige = false, nuevas = []} = {}){
   closeWheel(); hadaCalla();
-  mapa = {D: mapaDatos(), cur: Math.max(0, tramoActual()), avanza: QUIETO ? null : avanza, t0: performance.now(), fin: avanza == null};
+  mapa = {D: mapaDatos(), cur: Math.max(0, tramoActual()), avanza: QUIETO ? null : avanza, t0: performance.now(), fin: avanza == null || QUIETO,
+    elige, nuevas, fz: nuevas.length && !QUIETO ? performance.now() + 300 : null, actual: enCurso ? st.tramo : null};
   $("mapaTit").textContent = HT.mapa?.titulo || HIST_MARCA.mapa.titulo; $("mapaBtn").textContent = boton;
   $("caseEl").classList.remove("enMenu", "enHoja"); $("caseEl").classList.add("enMapa");
-  ponEtiquetas(); pintaMapa();
+  nota(""); pintaAlm();
+  if (elige && socorroSiHace()) nota(OT("socorro"));
+  else if (elige && enCurso && st.tries > 0 && !st.over) nota(OT("abandona"));
+  if (mapa.fin) ponEtiquetas(); else $("mapaEtq").innerHTML = "";
+  pintaMapa();
   const vuelta = () => { if (!mapa) return; pintaMapa(); requestAnimationFrame(vuelta); }; requestAnimationFrame(vuelta);
-  return new Promise(r => { $("mapaBtn").onclick = () => { $("mapaBtn").onclick = null; mapa = null; $("caseEl").classList.remove("enMapa"); r(); }; });
+  return new Promise(r => {
+    const fin = x => { $("mapaBtn").onclick = null; mapa = null; $("caseEl").classList.remove("enMapa"); r(x); };
+    $("mapaBtn").onclick = () => fin(null); mapa.elegida = id => fin(id);
+  });
 }
 
 // ---------- las hojas del menú: libro de cuentos, grimorio y bestiario, sobre el pergamino (assets/ui/pagina.png en 9-slice)
@@ -1745,15 +2010,16 @@ function hojaBestiario(T){
   const vencidos = new Set(partida?.bestiario || []), intro = T.intro || HIST_MARCA.pantallas.bestiario.intro;
   let o = `<p class="hojaIntro">${esc(intro)}</p>`;
   if (!vencidos.size) o += `<p class="hojaVacio">${esc(T.vacio || HIST_MARCA.pantallas.bestiario.vacio)}</p>`;
-  let fase = 0;
-  V.forEach((vi, k) => {
-    const n = vi.num || k + 1, f = faseDe(n);
-    if (f !== fase){ fase = f; o += (k ? "</ul>" : "") + `<p class="grupo">${esc(rellena((TT.cartel || {}).fase || "Fase {n}", {n: f}))} · ${esc((TT.fases || [])[f - 1]?.nombre || "")}</p><ul class="lista">`; }
-    const ok = vencidos.has(vi.id);
-    o += ok ? `<li class="fila bicho"><img src="${IMG[vi.id]}" alt=""><span><span class="num">n.º ${n}</span><b>${esc(vi.n)}</b><small>«${esc(vi.apodo || "")}»</small><p>${esc(vi.nota || vi.look || "")}</p></span></li>`
-      : `<li class="fila bicho no"><img src="${IMG[vi.id]}" alt=""><span><span class="num">n.º ${n}</span><b>???</b></span></li>`;
-  });
-  return o + "</ul>";
+  for (const T of TRAMOS){                                // por tramos, en el orden del mapa
+    o += `<p class="grupo">${esc(nombreTramo(T))}</p><ul class="lista">`;
+    for (const id of T.villanos){
+      const vi = V[VI[id]], n = vi.num || VI[id] + 1, ok = vencidos.has(vi.id);
+      o += ok ? `<li class="fila bicho"><img src="${IMG[vi.id]}" alt=""><span><span class="num">n.º ${n}</span><b>${esc(vi.n)}</b><small>«${esc(vi.apodo || "")}»</small><p>${esc(vi.nota || vi.look || "")}</p></span></li>`
+        : `<li class="fila bicho no"><img src="${IMG[vi.id]}" alt=""><span><span class="num">n.º ${n}</span><b>???</b></span></li>`;
+    }
+    o += "</ul>";
+  }
+  return o;
 }
 
 // ---------- el hada explica el menú (tras el primer tutorial): señala cada botón, tocar en cualquier parte avanza, y
@@ -1771,17 +2037,43 @@ async function guiaMenu(){
   hadaDice(P.at(-1).texto, {donde: "menuHada", foco: "jugarBtn", accion: true});
   miPartida().guia = true; guardaPartida();
 }
-// Consejos del hada al llegar a una lección nueva: una sola vez cada uno (se guardan; al repetir el tutorial, vuelven)
-const CONSEJO = {1: "consejo_elementos", 8: "consejo_alturas", 26: "consejo_tipos"};
+// Consejos del hada la primera vez que aparece cada mecánica, vaya donde vaya (oleadas: el orden de las zonas lo elige el
+// jugador). Se guardan; al repetir el tutorial, vuelven. Los elementos y el almacén, en el primer villano; las alturas, en el
+// primero que tiene altura; las mezclas, en el primero cuya solución es una mezcla (con el «Novedad» del juguete de cuerda y
+// cómo se gastan); los tipos, en el primero con tipo.
+function leccionDe(vi){
+  const L = [];
+  if (vi.id === TRAMOS[0].villanos[0]) L.push("consejo_elementos");
+  if (vi.dir !== "—") L.push("consejo_alturas");
+  if (!BASE.includes(vi.el)) L.push("consejo_mezclas");
+  if (vi.tipo) L.push("consejo_tipos");
+  return L;
+}
 async function consejo(){
   if (modo !== "juego" || !consejosOn) return;
-  const k = CONSEJO[numV()]; if (!k || !P[k]) return;
   const vistos = (lee(LS.consejos) || "").split(",");
-  if (vistos.includes(k)) return;
-  guarda(LS.consejos, vistos.concat(k).filter(Boolean).join(","));
+  const L = leccionDe(v()).filter(k => !vistos.includes(k));
+  if (!L.length) return;
+  guarda(LS.consejos, vistos.concat(L).filter(Boolean).join(","));
   const b = $("goBtn"); b.disabled = true;
-  await hadaDice(P[k]);
+  for (const k of L){
+    const t = k === "consejo_mezclas" ? [V[VI.T04]?.tip, OT(k)] : [P[k] || OT(k)];
+    for (const x of t.filter(Boolean)){ await hadaDice(x); if (modo !== "juego") return; }
+  }
   if (!ocupado) b.disabled = false;
+}
+function consejoUnaVez(k){                               // un consejo suelto, una sola vez (no para el juego: se cierra tocando)
+  const vistos = (lee(LS.consejos) || "").split(","); if (vistos.includes(k)) return;
+  guarda(LS.consejos, vistos.concat(k).filter(Boolean).join(",")); hadaDice(P[k] || OT(k));
+}
+// La nota de lección de cada villano (campo «tip»): la del juguete de cuerda (las mezclas) ya la dice el hada en el primer
+// villano con mezcla; las que hablan de tramos lineales («Desde aquí, el tramo…») ya no valen con las zonas (pedido al
+// cuentacuentos que las cambie).
+function tipDe(vi){
+  const t = vi.tip || "";
+  if (enDev()) return t;
+  if (vi.id === "T04" || /tramo «/.test(t)) return "";
+  return t;
 }
 
 // ---------- tutorial: el hada guía; cae el bastón, se coge, y tres monstruos se vencen con la luz mágica eligiendo solo la altura
@@ -1839,9 +2131,10 @@ async function finTutorial(sigue){
   clearInterval(chispas);
   const J = jaula(), barra = $("barra").offsetHeight;   // de donde estaba su retrato, arriba a la izquierda
   const desde = J ? {x: (6 + J.w / 2) / K, y: (barra + 8 - TOPC + J.h / 2) / K} : null;
-  await desbloqueaHada(0, {plaza: true, desde, extra: P.fin, tras}); if (!sigue()) return;
+  const P_ = miPartida(), primera = !P_.tut, regalo = !P_.alm;  // al liberarse, el hada da el almacén (la primera vez)
+  if (regalo){ P_.alm = {...ECO.inicial}; P_.almT = Date.now(); tut.regalo = true; pintaAlm(); }
+  await desbloqueaHada(0, {plaza: true, desde, extra: lineas(P.fin).concat(regalo ? lineas(OT("almacen_regalo", {n: ECO.inicial.Fuego})) : []), tras}); if (!sigue()) return;
   tut.libre = true;
-  const P_ = miPartida(), primera = !P_.tut;
   P_.tut = true; liberada("ELEMENTOS");
   guarda(LS.visto, "1"); guarda(LS.consejos, null);     // al acabar el tutorial vuelven los consejos de cada lección
   await verMapa({avanza: primera ? 0 : null});
@@ -1934,9 +2227,14 @@ const rellena = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? "");
 function ajusta(el){ el.style.fontSize = ""; let f = parseFloat(getComputedStyle(el).fontSize); while (el.scrollWidth > el.clientWidth + 1 && f > 14){ f -= 0.5; el.style.fontSize = f + "px"; } }
 // El rótulo de fase: al empezar cada tramo (villanos 1, 11, 26, 56) sale el cartel con «Fase N» y el nombre del lugar
 // (datos/tutorial.json, fases[].nombre). Mientras está, el villano espera; al tocarlo se enrolla y el villano aparece.
-function rotuloFase(n){
+// Oleadas: la fase 1 sigue con «Fase 1» y su nombre; las zonas y el paso, con su nombre y por qué villano vas.
+function rotuloTramo(T){
+  if (T.id === "prado") return rotuloFase(1);
+  return rotuloFase(0, nombreTramo(T), `Villano ${st.k + 1} de ${T.villanos.length}`);
+}
+function rotuloFase(n, l1 = null, l2 = null){
   const c = $("cartel"), f = (TT.fases || [])[n - 1] || {}, C = TT.cartel || {};
-  $("cL1").textContent = rellena(C.fase || "Fase {n}", {n}); $("cL2").textContent = rellena(C.nombre || "{nombre}", {nombre: f.nombre || "", n});
+  $("cL1").textContent = l1 ?? rellena(C.fase || "Fase {n}", {n}); $("cL2").textContent = l2 ?? rellena(C.nombre || "{nombre}", {nombre: f.nombre || "", n});
   rotuloOn = true; $("goBtn").disabled = true;
   c.className = "cartel"; void c.offsetWidth; c.classList.add("on");
   ajusta($("cL1")); ajusta($("cL2"));
@@ -1962,7 +2260,8 @@ window.__fondo = n => ponFondo(n);                  // para las pruebas
 window.__tut = () => tut && {k: tut.k, id: tut.m?.id, alt: tut.m?.alt, pos: tut.m?.pos, img: tut.m && vImg() === imgs[tut.m.id + "_b"] ? "b" : "a", baston: tut.baston, caido: !!tut.caido};
 window.__estado = () => ({modo, cargado, num: numV(), fondo: fondo.n, cartel: $("cartel").classList.contains("on"), hada: $("hada").classList.contains("on") ? $("hada").querySelector(".hadaTxt").textContent : null,
   guia: $("menuHada").classList.contains("on") ? $("menuHada").querySelector(".hadaTxt").textContent : null, cine: $("cine").classList.contains("on") ? $("cineTexto").textContent : null,
-  pantalla: ["enMenu", "enMapa", "enHoja"].find(k => $("caseEl").classList.contains(k)) || "juego", intro: !!intro, rotulo: rotuloOn, nombre: $("vName").textContent, revela: $("vBoca").classList.contains("revela")});
+  pantalla: ["enMenu", "enMapa", "enHoja"].find(k => $("caseEl").classList.contains(k)) || "juego", intro: !!intro, rotulo: rotuloOn, nombre: $("vName").textContent, revela: $("vBoca").classList.contains("revela"),
+  tramo: st.tramo, k: st.k, repaso: st.repaso, alturas: hasDir(), alm: enDev() ? (almDev ? {...almDev} : null) : partida?.alm ? {...partida.alm} : null, alMapa: !$("alMapaBtn").hidden});
 window.__partida = () => partida && JSON.parse(JSON.stringify(partida));
 
 // ---------- interfaz
@@ -1987,21 +2286,25 @@ function revela(vi){
   $("vName").textContent = rellena(HT.revelado || HIST_MARCA.revelado, {nombre: nom, n: vi.n}).replace(plural ? /^¡Era\b/ : /^$^/, "¡Eran");   // «¡Eran los Topos autómatas!»
   B.classList.add("revela"); apunta("bestiario", vi.id);
 }
-function show({rotulo = true} = {}){
+function show({rotulo = false, entra = false} = {}){
   if (modo !== "tut"){ tut = null; }
   quitaCartel(); hadaCalla(); $("cogerBtn").classList.remove("on");
   $("caseEl").classList.remove("enTut", "sinVillano", "sinDlg"); $("lblTxt").textContent = "Villano";
   const vi = v(); st.gone=false; an.esc = 1; an.mut = null; entraV = 0;
-  ponFondo(faseDe(numV()), fondo.n === 0 || rotulo);  // al salir de la plaza o al cambiar de fase, funde
-  $("nVill").textContent = vi.num || st.i+1; $("score").textContent = st.score; $("vBoca").classList.remove("revela");
+  const T = tramo(st.tramo) || TRAMO_DE[vi.id].T;
+  if (vi.dir !== "—" && !st.alturas){ st.alturas = true; if (!enDev() && partida){ partida.alturas = true; guardaPartida(); } }   // desde aquí, siempre con altura
+  ponFondo(fondoDe(vi), fondo.n === 0 || entra);  // al salir de la plaza o al entrar en otro tramo, funde
+  $("nVill").textContent = `${st.k + 1}/${T.villanos.length}`; $("score").textContent = st.score; $("vBoca").classList.remove("revela");
   $("vName").textContent = vi.apodo || "¿?"; ponDice(vi.say);       // mientras luchas, el apodo; el nombre real, al vencerlo
-  $("tip").textContent = vi.tip || (st.i === 0 ? "Lee lo que dice y mira cómo es. Cuando sepas su debilidad, pulsa Preparar ataque." : "");
+  $("tip").textContent = tipDe(vi) || (st.i === 0 ? "Lee lo que dice y mira cómo es. Cuando sepas su debilidad, pulsa Preparar ataque." : "");
   $("msg").textContent = ""; setTries(); banner(""); draw();
   $("goBtn").textContent = "Preparar ataque"; $("goBtn").disabled = false; $("goBtn").onclick = openWheel;
-  const f = rotulo && modo === "juego" && INICIO_FASE[numV()];
-  if (f) rotuloFase(f).then(ok => { if (ok) consejo(); }); else consejo();
+  pintaAlm();
+  if (rotulo && modo === "juego") rotuloTramo(T).then(ok => { if (ok) consejo(); }); else consejo();
 }
-const hasDir = () => !!tut || st.i >= 7;    // el anillo de alturas aparece en el villano 8
+// El anillo de alturas: con el villano que la pide (el primero, el Murciélago de escarcha, en la fase 1) y, desde entonces,
+// siempre (a los que les vale cualquier altura, cualquiera vale).
+const hasDir = () => !!tut || (!!v() && v().dir !== "—") || st.alturas;
 // El nombre del hechizo que se va formando. Del 1 al 7, solo el elemento («Aire»). Con alturas sale como disparo:
 // «Disparo de hielo» (Medio no se nombra), «Disparo alto de hielo», «Disparo bajo de hielo». Con tipos, el tipo manda y el
 // adjetivo concuerda con él: explosión y mutación son femeninos («Explosión baja de rayo»), disparo, escudo y golpe,
@@ -2034,7 +2337,7 @@ function nombreHTML(s){
   if (s.el) return `${base} de ${elH}`;
   return base + `<span class="falta">${p.sinDir ? "…" : " de…"}</span>`;
 }
-const hasTipo = () => !tut && (v().num || 0) >= 26;   // el anillo de tipos aparece en el villano 26
+const hasTipo = () => !tut && !!v()?.tipo;   // el anillo de tipos: con los villanos que tienen tipo (del paso de la escarcha en adelante)
 
 // ---------- rueda y haz de luz
 const RT = {c:54, d0:60, d1:150, e1:150};   // la del tutorial: solo el anillo de alturas, grande
@@ -2054,7 +2357,7 @@ function ink(hex){const n=parseInt(hex.slice(1),16);return ((n>>16)*.3+((n>>8)&2
 // Los adornos no reciben toques (clase deco): los radios de toque son los de siempre.
 const TINTA = "#17121f";
 let nClip = 0;
-function seg(d, color, attrs, {on=false, apagado=false, copia=false, label="", lx=0, ly=0, rot=null, fs=12, tcol=null, op=1, gema=null} = {}){
+function seg(d, color, attrs, {on=false, apagado=false, copia=false, label="", lx=0, ly=0, rot=null, fs=12, tcol=null, op=1, gema=null, sub="", sly=0} = {}){
   const id = "sc" + (nClip++), tf = rot===null ? `x="${lx.toFixed(1)}" y="${(ly+4).toFixed(1)}"` : `transform="translate(${lx.toFixed(1)} ${ly.toFixed(1)}) rotate(${rot.toFixed(1)})" y="4"`;
   const fill = tcol || ink(color), halo = fill===TINTA ? "" : `stroke="${TINTA}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`;
   let o = `<g opacity="${op}"><clipPath id="${id}"><path d="${d}"/></clipPath>`;
@@ -2071,6 +2374,7 @@ function seg(d, color, attrs, {on=false, apagado=false, copia=false, label="", l
        + `<path class="pulso" d="M0 -4L3 0L0 4L-3 0Z" fill="${color}" stroke="${TINTA}" stroke-width="1"/></g>`;
   }
   if (label) o += `<text ${tf} text-anchor="middle" font-size="${fs}" fill="${on && fill!==TINTA ? '#fff6c4' : fill}" ${halo} opacity="${apagado?.85:1}">${label}</text>`;
+  if (sub) o += `<text x="${lx.toFixed(1)}" y="${(sly+4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${on && fill!==TINTA ? '#fff6c4' : fill}" ${halo} opacity="${apagado?.85:1}">${sub}</text>`;   // cuántos quedan
   return o + `</g>`;
 }
 const RUNAS = ["M0 -5V5M0 -5L3 -2M0 0L3 3", "M-2 -5V5M-2 -5L2 -1L-2 3", "M0 -5V5M-3 -2L3 2", "M-3 5L0 -5L3 5M-2 1H2", "M-2 -5V5M2 -5V5M-2 0L2 -3"];
@@ -2227,8 +2531,10 @@ function wheelSVG(){
   const alzados = [];                                      // lo elegido se pinta al final, por encima del aro
   els.forEach((el,k)=>{
     const a0=k*step, a1=(k+1)*step, am=(a0+a1)/2, rm=(e0+R.e1)/2, on = sel.el===el, d = arc(e0,R.e1,a0+.012,a1-.012);
-    const o = {label: SHORT[el]||el, lx: rm*Math.sin(am), ly: -rm*Math.cos(am), fs: n>12?10:12};
-    s += seg(d, COL[el], `data-el="${el}"`, {...o, apagado: !!sel.el && !on, op: sinAltura ? .4 : 1});
+    // cuántos te quedan (oleadas): «×6»; sin existencias pero con ingredientes, «mezcla»; sin nada, «×0» y apagado
+    const hay = puede(el), q = cuantos(el), sub = infinito() ? "" : q > 0 ? "×" + q : hay ? "mezcla" : "×0";
+    const o = {label: SHORT[el]||el, lx: rm*Math.sin(am), ly: -rm*Math.cos(am) - (sub ? 5 : 0), fs: n>12?10:12, sub, sly: -rm*Math.cos(am) + 8};
+    s += seg(d, COL[el], `data-el="${el}"`, {...o, apagado: (!!sel.el && !on) || !hay, op: sinAltura ? .4 : hay ? 1 : .55});
     if (on) alzados.push(`<g ${sale(am, 4)}>` + seg(d, COL[el], "", {...o, on:true, copia:true, gema:[R.e1*Math.sin(am), -R.e1*Math.cos(am), am]}) + `</g>`);
   });
   if (hasDir()){
@@ -2303,10 +2609,13 @@ $("wheel").addEventListener("pointerdown", e=>{
   else if (sel.el){
     const key = [sel.el, el].sort().join("+"), mix = RECIPES[key];
     if (mix){
-      if (!st.known.includes(mix)){ st.known.push(mix); apunta("known", mix); $("msg").textContent = "¡Has descubierto " + mix + "!"; nuevo = mix; }
-      sel.el = mix;
-    } else sel.el = el;
-  } else sel.el = el;
+      if (!st.known.includes(mix)){                      // descubrir una mezcla: se queda en la rueda y regala unos cuantos
+        st.known.push(mix); apunta("known", mix); const n = suma(mix, ECO.regalo_mezcla);
+        $("msg").textContent = "¡Has descubierto " + mix + "!"; nuevo = mix + (n ? ` (+${n})` : ""); pintaAlm();
+      }
+      if (puede(mix)) sel.el = mix; else { aviso(OT("falta", {el: mix})); return; }
+    } else if (puede(el)) sel.el = el; else { aviso(OT("sin", {el})); return; }
+  } else if (puede(el)) sel.el = el; else { aviso(OT("sin", {el})); return; }
   wheelSVG();
   if (nuevo) aviso("¡Has descubierto " + nuevo + "!", true);   // la rueda tapa la escena: el aviso va en la rueda
 });
@@ -2339,16 +2648,29 @@ async function cast(){
   const spell = nombreHechizo({dir: sel.dir, el, tipo});
   $("msg").textContent = "¡" + spell + "!";
   apunta("hechizos", [hasDir() ? sel.dir || "-" : "-", el, tipo || "-"].join("|"));   // para el grimorio
+  let extra = "";
+  if (tipo && !enDev() && partida && !partida.tipos.includes(tipo)){     // estrenar un tipo: un cachito de cada básico
+    partida.tipos.push(tipo); for (const b of BASE) suma(b, ECO.regalo_tipo); pintaAlm(); BASE.forEach(b => flota(b, "+" + ECO.regalo_tipo));
+    extra = ` Tipo nuevo: +${ECO.regalo_tipo} de cada básico.`;
+  }
+  gasta(el);                                            // aciertes o falles, el hechizo gasta su elemento
   await animaHechizo(el, dir, tipo, !!kind);
   if (kind){
     revela(vi);                                         // «¡Era …!»: el nombre real, y al bestiario
     await animaVictoria(el, tipo);
     let pts = PTS[kind] + (st.tries===0 ? PTS.primera : 0);
     st.score += pts;
+    // los cachitos: de aquello de lo que está hecho (el jefe de zona da más; repasando una zona libre, menos)
+    const T = tramo(st.tramo), ultimo = st.k >= T.villanos.length - 1;
+    const n = suma(vi.da, st.repaso ? ECO.premio_repaso : ultimo && !T.leccion ? ECO.premio_jefe : ECO.premio);
     banner(kind==="epica" ? "¡VICTORIA ÉPICA!" : kind==="perfecta" ? "¡Solución perfecta!" : "Vencido");
     $("msg").textContent = `${spell}: +${pts} puntos` + (kind==="alternativa" ? ". Funciona, pero había una solución mejor." : kind==="epica" ? ". Has encontrado la combinación secreta." : ".")
-      + (st.tries===0 ? " Extra por acertar a la primera." : "");
-    $("score").textContent = st.score; ocupado = false; $("goBtn").disabled = false; next();
+      + (st.tries===0 ? " Extra por acertar a la primera." : "") + (n ? ` Suelta ${n} de ${vi.da.toLowerCase()}.` : "") + extra;
+    $("score").textContent = st.score;
+    avanzaProg(ultimo);
+    vuelaCachitos(vi.da, n);
+    ocupado = false; $("goBtn").disabled = false; next();
+    if (n && consejosOn) consejoUnaVez("consejo_almacen");   // la primera vez que caen cachitos, el hada lo explica
     return;
   }
   let clue;
@@ -2361,9 +2683,16 @@ async function cast(){
   else if (!dirOK && elOK) clue = frase("roce", "«¡Uf, me ha rozado! Pero por ahí no me das.»");
   else if (vi.dir!=="—" && dirOK) clue = frase("lleno", "«Me has dado de lleno… pero ni cosquillas.»");
   else clue = frase("nada", "«¡Ja! Ni lo he notado.»");
-  $("msg").textContent = spell + ". " + clue;
+  $("msg").textContent = spell + ". " + clue + extra;
   dice(clue);
-  await fail(spell + ". " + clue);
+  await fail(spell + ". " + clue + extra);
+}
+// Tras vencer: por dónde va la zona (o su repaso) y los puntos, guardados; así, al recargar, sigue en el siguiente.
+function avanzaProg(ultimo){
+  if (enDev() || !partida) return;
+  const P = partida, id = st.tramo, k = ultimo ? 0 : st.k + 1;
+  if (st.repaso) P.rep[id] = k; else if (!ultimo) P.zonas[id] = {...(P.zonas[id] || {}), k};
+  P.puntos = st.score; P.known = st.known.filter(x => !BASE.includes(x)); guardaPartida();
 }
 async function timeout(){
   closeWheel(); if (ocupado) return; ocupado = true; $("goBtn").disabled = true;
@@ -2379,53 +2708,91 @@ async function fail(text){
     banner("Te ha alcanzado");
     $("msg").textContent = text + " Su tercer ataque te alcanza.";
     st.over = true; saveBest();
-    $("goBtn").textContent = "Volver al hada";             // la primera, la del tutorial: siempre hay una hada a la que volver
-    $("goBtn").onclick = ()=>{ st.i = st.ckI; st.score = st.ckScore; st.tries = 0; st.over = false; show(); };
+    if (enDev()){                                       // el modo desarrollador: otra vez el villano por el que se empezó
+      $("goBtn").textContent = "Volver al hada";
+      $("goBtn").onclick = ()=>{ ponVillano(st.ckI); st.score = st.ckScore; st.over = false; show(); };
+      return;
+    }
+    // al perder, la zona vuelve a empezar y el almacén se queda como está; la fase 1 y el paso (lineales) vuelven a empezar
+    // directamente, las zonas, desde el mapa (donde están las hadas liberadas)
+    const T = tramo(st.tramo); pierdeTramo();
+    $("goBtn").textContent = T.leccion ? "Volver a empezar" : "Volver al mapa";
+    $("goBtn").onclick = () => { st.over = false; if (T.leccion) entraTramo(T.id); else abreMapa(); };
     return;
   }
   const dodge = ["El villano te ataca… ¡y lo esquivas por los pelos!","El villano te ataca… ¡y lo paras con un escudo de luz!"][st.tries-1];
   $("msg").textContent = text + " " + dodge;
 }
+// pone un villano y su tramo (modo desarrollador y pruebas)
+function ponVillano(i){ const D = TRAMO_DE[V[i].id]; st.i = i; st.tramo = D.T.id; st.k = D.k; st.tries = 0; st.repaso = false; }
 // para las pruebas: lanzar un hechizo concreto contra un villano concreto
 window.__villanos = V;
+window.__zonas = ZONAS; window.__indice = id => VI[id];                                                            // para pruebas/primera_partida.py: los tramos
 window.__recetas = RECIPES;                                                        // para pruebas/primera_partida.py: mezclar como un jugador
 window.__nombre = (s, conDir, conTipo) => nombreHechizo(s, conDir, conTipo);   // para pruebas/orden_y_nombres.py
 window.__sel = () => ({...sel});
-window.__ve = i => { st.i = i; st.tries = 0; show({rotulo: false}); };                          // para pruebas/movil.py: poner un villano
+window.__ve = i => { ponVillano(i); show({rotulo: false}); };                          // para pruebas/movil.py: poner un villano
 window.__fx = {vivos: () => VIVOS, caja: () => vBox(), punto: d => punto(d)};
 window.__cajaV = () => { if (!vVisible()) return null; const c = cajaCss(), r = $("screen").getBoundingClientRect();   // la caja del villano en la página
   return {left: c.left + r.left, top: c.top + r.top, right: c.right + r.left, bottom: c.bottom + r.top}; };   // para pruebas/impactos.py: medir dónde caen los efectos
-window.__remate = (i, el) => { st.i = i; st.tries = 0; show({rotulo: false}); animaVictoria(el); };
+window.__remate = (i, el) => { ponVillano(i); show({rotulo: false}); animaVictoria(el); };
 window.__fallo = (el) => { sel = {dir: "Medio", el, tipo: hasTipo() ? "Disparo" : null}; cast(); };
 window.__probarSol = () => { const x = v(); window.__prueba(st.i, x.el, x.dir === "—" ? "Medio" : x.dir, x.tipo); };
-window.__prueba = (i, el, dir, tipo) => { st.i = i; st.tries = 0; show({rotulo: false}); if (!st.known.includes(el)) st.known.push(el); sel = {dir, el, tipo: tipo || null}; cast(); };
+window.__prueba = (i, el, dir, tipo) => { ponVillano(i); show({rotulo: false}); if (!st.known.includes(el)) st.known.push(el); sel = {dir, el, tipo: tipo || null}; cast(); };
+// el almacén para las pruebas: en el modo desarrollador es infinito; con un objeto, uno de verdad (null: infinito otra vez)
+window.__puede = el => puede(el);                                                  // para pruebas/primera_partida.py: ¿alcanza?
+window.__almacen = o => { if (o !== undefined){ almDev = o ? {...o} : null; pintaAlm(); } return infinito() ? null : {...almObj()}; };
 function saveBest(){ if (st.score > best){ best = st.score; try{localStorage.setItem("mago-proto-best", best)}catch(e){} } }
-// Tras vencer: el villano siguiente o, si cierra un tramo, el orden es hada liberada (cinemática y su texto) → mapa con el
-// camino que avanza → rótulo de la fase nueva → primer villano. La hada es el punto de control: se guarda la partida.
-function next(){
-  const b = $("goBtn"), h = HADA_EN[numV()];
-  if (h !== undefined){ b.textContent = "Continuar"; b.onclick = () => liberaHada(h); return; }
-  if (st.i >= V.length - 1){ finPrototipo(); return; }
-  b.textContent = "Siguiente villano";
-  b.onclick = () => { st.i++; st.tries = 0; show(); };
+// «◂ Mapa»: dejar la zona entre villano y villano (o ante uno nuevo, sin haber fallado) e ir a otra; se sigue luego por el
+// mismo. No en las lecciones (lineales) ni con el jefe ya vencido (primero, «Continuar»: la jaula).
+function puedeIrMapa(){
+  const T = tramo(st.tramo);
+  return modo === "juego" && !enDev() && !tut && !!T && !T.leccion && st.tries === 0 && !ocupado && !st.over && !rotuloOn && !cine && !hadaEspera
+    && !$("wheelBox").classList.contains("on") && !(st.gone && st.k >= T.villanos.length - 1) && !$("caseEl").classList.contains("enMenu");
 }
-async function liberaHada(h){
+function vigilaAlMapa(){ const b = $("alMapaBtn"), no = !puedeIrMapa(); if (b.hidden !== no) b.hidden = no; }
+$("alMapaBtn").onclick = () => { if (puedeIrMapa()) abreMapa(); };
+// Tras vencer: el villano siguiente de la zona o, si era el último, se acaba el tramo.
+function next(){
+  const b = $("goBtn"), T = tramo(st.tramo), ultimo = st.k >= T.villanos.length - 1;
+  if (ultimo){ b.textContent = "Continuar"; b.onclick = () => acabaTramo(T); return; }
+  b.textContent = "Siguiente villano";
+  b.onclick = () => { st.k++; st.i = VI[T.villanos[st.k]]; st.tries = 0; show(); };
+}
+// Al acabar un tramo. Una zona: su jefe ha caído, la jaula se rompe y sale la siguiente hada (en el orden de la historia;
+// en el modo desarrollador, la de la zona), con lo que dice según la zona. Una lección (la fase 1, el paso): el hada cuenta
+// lo que se abre. Después, el mapa con lo nuevo apareciendo, para elegir zona. Repasando una zona libre, al mapa sin más.
+// La hada es el punto de control: se guarda la partida.
+async function acabaTramo(T){
   if (ocupado) return;
-  const C = TT.cartel || TUT_MARCA.cartel, n = faseDe(numV());
-  saveBest();
-  await desbloqueaHada(h, {uno: rellena(C.superada || "¡Fase {n} superada!", {n})});   // el «fase superada» va fundido aquí
-  st.ckI = st.i + 1; st.ckScore = st.score;
-  const P = miPartida(); P.ckScore = st.score; P.known = st.known.filter(x => !BASE.includes(x));
-  liberada(HADAS[h].id);
-  await verMapa({avanza: h});
-  aJuego();
-  if (st.i + 1 >= V.length) return finPrototipo(HADAS[h]);
-  st.i++; st.tries = 0; show();
+  saveBest(); enCurso = false;
+  const P = miPartida(), dev = enDev();
+  if (st.repaso){ if (!dev){ P.rep[T.id] = 0; guardaPartida(); } return abreMapa(); }
+  const antes = TRAMOS.filter(t => abierto(t)).map(t => t.id);
+  if (!dev){ P.zonas[T.id] = {k: 0, hecha: true}; P.puntos = P.ckScore = st.score; P.known = st.known.filter(x => !BASE.includes(x)); guardaPartida(); }
+  let H = null;
+  if (!T.leccion){
+    const h = dev ? (T.hada_dev ?? 1) : HADAS.findIndex((x, k) => k > 0 && !P.hadas.includes(x.id));
+    if (h > 0){ await desbloqueaHada(h, {uno: nombreTramo(T), zona: T.id}); H = HADAS[h]; if (!dev) liberada(H.id); }
+  } else {
+    for (const t of lineas(T.id === "prado" ? OT("zonas_abren") : OT("anillo2"))) await relato({uno: nombreTramo(T), dos: nombreHada, texto: t});
+    $("juego").classList.remove("enCine");
+  }
+  st.ckScore = st.score;
+  if (dev){                                             // modo desarrollador: el mapa y el tramo siguiente, en orden
+    await verMapa({boton: "Continuar"}); aJuego();
+    const sig = TRAMOS[TRAMOS.indexOf(T) + 1]; if (!sig) return finPrototipo(H);
+    ponVillano(VI[sig.villanos[0]]); return show({rotulo: true, entra: true});
+  }
+  if (TRAMOS.every(t => hecho(t.id))){ aJuego(); return finPrototipo(H); }
+  const nuevas = TRAMOS.filter(t => abierto(t) && !hecho(t.id) && !antes.includes(t.id)).map(t => t.id);
+  const id = await verMapa({boton: "Volver al menú", elige: true, nuevas});
+  if (id) entraTramo(id); else aMenu();
 }
 function finPrototipo(H){
   const b = $("goBtn"); st.gone = true; $("vBoca").classList.remove("revela");
   b.textContent = "Volver al menú"; $("msg").textContent = ""; banner("");   // que se lea el final (los avisos salen de uno en uno)
-  $("tip").textContent = H ? `¡Has liberado a ${H.nombre}! Aquí seguiría el tramo de las ruinas, del villano 56 al 105.` : "Fin del prototipo.";
+  $("tip").textContent = H ? `¡Has liberado a ${H.nombre}! Las zonas del prototipo están libres: aquí seguiría el camino hacia la Torre Gris.` : "Fin del prototipo.";
   b.onclick = () => { enCurso = false; aMenu(); };
 }
 // ---------- la escena ocupa toda la pantalla: a todo lo ancho (K px por píxel lógico); si el móvil es más alargado que
@@ -2440,8 +2807,9 @@ function encaja(){
   TOPC = hl >= ALTO ? (hl - ALTO) * K : -(ALTO - hl) / 2 * K;
   const t = Math.round(TOPC * 100) / 100 + "px", h = Math.round(ALTO * K * 100) / 100 + "px";
   if (cv.style.top !== t) cv.style.top = t; if (cv.style.height !== h) cv.style.height = h;
-  const J = $("juego"), barra = $("barra").offsetHeight, go = $("goBtn"), boton = H - go.offsetTop;
-  J.style.setProperty("--barra", barra + "px"); J.style.setProperty("--altoBoton", boton + "px");
+  const J = $("juego"), barra = $("barra").offsetHeight, go = $("goBtn"), alm = $("alm"), boton0 = H - go.offsetTop;
+  const boton = boton0 + (alm.offsetHeight ? alm.offsetHeight + 6 : 0);   // con el almacén a la vista, lo de abajo sube encima de él
+  J.style.setProperty("--barra", barra + "px"); J.style.setProperty("--altoGo", (boton0 + 4) + "px"); J.style.setProperty("--altoBoton", boton + "px");
   colocaBocadillo(); colocaCoger(); colocaHada();
 }
 const vVisible = () => modo !== "menu" && !cine && !rotuloOn && !st.gone && !!v() && !(tut && (tut.vacio || !tut.m));
@@ -2492,7 +2860,7 @@ function colocaCoger(){
   const hB = imgs.BASTON.height / den(imgs.BASTON), p = aCss(CAIDO.x, CAIDO.y - hB - 3);
   cb.style.left = p.x + "px"; cb.style.top = p.y + "px";
 }
-if (window.ResizeObserver){ const ro = new ResizeObserver(encaja); ro.observe($("screen")); ro.observe($("caseEl")); }
+if (window.ResizeObserver){ const ro = new ResizeObserver(encaja); ro.observe($("screen")); ro.observe($("caseEl")); ro.observe($("alm")); }
 addEventListener("resize", encaja); addEventListener("orientationchange", encaja);
 
 // ---------- precarga: nada empieza (portada, tutorial ni juego) hasta que todas las imágenes están decodificadas. Así no se

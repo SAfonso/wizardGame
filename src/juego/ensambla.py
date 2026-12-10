@@ -14,6 +14,13 @@ for r in reglas:
     if t is None: raise SystemExit(f"Falta el texto del villano {r['id']} en datos/villanos_textos.json")
     v = {k: x for k, x in r.items() if x is not None}; v.update(t); V.append(v)
 s = s.replace("__VILLANOS__", json.dumps(V, ensure_ascii=False))
+# oleadas por regiones: los tramos del mapa (fase 1, zonas, lección de tipos) y la economía de elementos (src/juego/zonas.json)
+Z = json.loads((rutas.JUEGO / "zonas.json").read_text()); Z.pop("como", None)
+ids = {r["id"] for r in reglas}; vistos = [x for T in Z["tramos"] for x in T["villanos"]]
+if sorted(vistos) != sorted(ids): raise SystemExit(f"zonas.json: cada villano tiene que estar en un tramo, una sola vez (faltan {ids - set(vistos)}, sobran {set(vistos) - ids})")
+for r in reglas:
+    if not r.get("da"): raise SystemExit(f"Falta «da» (lo que suelta al vencerle) en el villano {r['id']} de datos/villanos_reglas.json")
+s = s.replace("__ZONAS__", json.dumps(Z, ensure_ascii=False))
 ks = [v["id"] for v in V]
 fuentes = {k: k for k in ks}; fuentes["MAGO"] = "MAGO_ESPALDA"; fuentes["BOLA"] = "BOLA_BARRO"
 for h in ["ELEMENTOS", "AMOR", "HELADA", "SABORES", "SOMBRAS", "MANTIUM"]:
@@ -77,4 +84,5 @@ s = s.replace("__TUTORIAL__", json.dumps(json.loads(tut.read_text()), ensure_asc
 rutas.BUILD.mkdir(exist_ok=True)
 (rutas.BUILD / "index.html").write_text(s.replace("__UI__", json.dumps(UI)).replace("__IMGS__", json.dumps(d)).replace("__HDK__", json.dumps(hd)))
 shutil.copy(rutas.FX_JS, rutas.BUILD / "pfx.js")
+print(f"zonas: {', '.join(f'{T['id']} ({len(T['villanos'])})' for T in Z['tramos'])}")
 print(f"build/index.html montado; a doble resolución: {len(hd)} imágenes; interfaz: {len(UI)} piezas; tutorial: {'datos/tutorial.json' if tut.exists() else 'marcadores'}; historia/libro/grimorio: {'/'.join('sí' if x else 'provisional' for x in (HIST, LIBRO, GRIM))}; mapa: {'sí' if MAPA else 'reserva'}; fondos animados: {len([k for k in FA['datos'] if k[0] in 'FV'])}; verticales: {len([k for k in hd if k[0] == 'V' and k[1:].isdigit()])}")

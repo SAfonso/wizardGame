@@ -1,8 +1,8 @@
-# Fondos por fase y rótulo de fase.
-# - Cada villano sale con el fondo de su fase: 1–10 F1, 11–25 F2, 26–55 F3 (56+ F4).
-# - Al vencer al 10 y al 25 ya no sale el cartel de «fase superada» (va fundido en la cinemática del hada): «Continuar» →
-#   hada liberada (con «¡Fase N superada!» encima de su nombre) → mapa → rótulo de la fase nueva («Fase N» y su nombre), ya
-#   con el fondo nuevo; al tocarlo se enrolla y aparece el primer villano. Con otro villano no sale nada de eso.
+# Fondos por tramo y rótulo (con las oleadas por regiones, 10-dic).
+# - Cada villano sale con el fondo de su tramo (src/juego/zonas.json, «fondo»).
+# - Al vencer al jefe de una zona (modo desarrollador): «Continuar» → hada liberada (con el nombre de la zona encima del suyo)
+#   → mapa → rótulo del tramo siguiente (su nombre y «Villano 1 de N»), ya con su fondo; al tocarlo se enrolla y aparece su
+#   primer villano. Con otro villano no sale nada de eso. Nunca sale el cartel de «fase superada».
 # Saca build/revision/fases.png: los fondos en juego (con villanos voladores y un efecto encima) y el cartel animándose.
 import rutas
 import asyncio, io, json
@@ -15,7 +15,6 @@ def comprueba(ok, que):
     if not ok: malos.append(que)
 
 TW, TH = 200, 410                                   # cada foto de la tira (la pantalla vertical de 420×860)
-fase = lambda n: 1 if n <= 10 else 2 if n <= 25 else 3 if n <= 55 else 4
 
 async def lienzo(pg):
     return Image.open(io.BytesIO(await pg.locator("#screen").screenshot())).convert("RGB").resize((TW, TH), Image.LANCZOS)
@@ -34,6 +33,10 @@ async def main():
         await pg.goto((rutas.BUILD / "index.html").as_uri() + "#dev"); await pg.wait_for_timeout(700)
         V = await pg.evaluate("window.__villanos.map((x, k) => [x.num || k + 1, x.id, x.pos])")
         T = await pg.evaluate("window.__textos()")
+        Z = (await pg.evaluate("window.__zonas"))["tramos"]
+        FONDO = {vid: t["fondo"] for t in Z for vid in t["villanos"]}
+        TR = {vid: (t, k) for t in Z for k, vid in enumerate(t["villanos"])}
+        fase = lambda n: FONDO[V[[x[0] for x in V].index(n)][1]]
         mal = []
         for i, (n, vid, pos) in enumerate(V):
             await elige(pg, i)
@@ -56,10 +59,12 @@ async def main():
             fondos.append((f"{V[i][0]} {V[i][1]}: {sol[0]} {sol[1]} en vuelo", await lienzo(pg)))
             await pg.wait_for_timeout(6000)
 
-        # el rótulo: sale al empezar cada fase, tras el hada y el mapa; con los demás villanos, nada
+        # el rótulo: sale al empezar cada tramo, tras el hada y el mapa; con los demás villanos, nada
         cartel = []
-        for i in (9, 24, 10):
-            n = V[i][0]; fin = n in (10, 25)
+        idx = {x[1]: i for i, x in enumerate(V)}
+        for i in (idx["B_GIGANTE"], idx["J01"], idx["T10"]):
+            n = V[i][0]; t, kk = TR[V[i][1]]; fin = kk == len(t["villanos"]) - 1
+            sig = Z[Z.index(t) + 1] if fin else None
             await elige(pg, i); await pg.evaluate("window.__probarSol()")
             for _ in range(80):
                 await pg.wait_for_timeout(150)
@@ -69,13 +74,13 @@ async def main():
             boton = await pg.inner_text("#goBtn")
             if not fin:
                 comprueba(boton == "Siguiente villano", f"tras el {n}, «Siguiente villano» ({boton})"); continue
-            k = {10: 1, 25: 2}[n]
             comprueba(boton == "Continuar", f"tras el {n}, «Continuar» hacia el hada ({boton})")
             await pg.click("#goBtn")
             await pg.wait_for_function("window.__estado().cine !== null", timeout=15000)
             uno = await pg.inner_text("#cine1")
-            comprueba(uno == T["cartel"]["superada"].replace("{n}", str(k)), f"  la cinemática dice «{uno}»")
-            if n == 10: cartel.append(("hada: fase superada", await pantalla(pg), 0))
+            comprueba(uno == t["nombre"], f"  la cinemática dice «{uno}» (el nombre de la zona)")
+            primero = cartel == []
+            if primero: cartel.append((f"hada: {t['nombre']}", await pantalla(pg), 0))
             for _ in range(60):
                 if (await pg.evaluate("window.__estado()"))["pantalla"] == "enMapa": break
                 if await pg.evaluate("window.__estado().cine !== null"): await pg.wait_for_timeout(350); await pg.click("#cineBtn")
@@ -85,23 +90,24 @@ async def main():
             await pg.wait_for_function("window.__estado().rotulo", timeout=8000)
             e = await pg.evaluate("window.__estado()")
             l1, l2 = await pg.inner_text("#cL1"), await pg.inner_text("#cL2")
-            comprueba(l1 == f"Fase {k + 1}" and l2 == T["fases"][k]["nombre"], f"  rótulo: «{l1}» / «{l2}»")
-            comprueba(e["fondo"] == k + 1, f"  con el fondo nuevo F{k + 1} (es F{e['fondo']})")
+            comprueba(l1 == sig["nombre"] and l2 == f"Villano 1 de {len(sig['villanos'])}", f"  rótulo: «{l1}» / «{l2}»")
+            comprueba(e["fondo"] == sig["fondo"], f"  con el fondo de {sig['nombre']}: {sig['fondo']} (es {e['fondo']})")
             comprueba(await pg.evaluate("document.getElementById('goBtn').disabled"), f"  con el rótulo, el botón espera ({n})")
             caben = await pg.evaluate("['cL1','cL2'].every(id => { const e = document.getElementById(id); return e.scrollWidth <= e.clientWidth + 1; })")
             comprueba(caben, f"  el texto cabe en su caja ({n})")
-            if n == 10:
-                for t in (0, 350, 500, 900, 1250, 2000):
-                    await pg.wait_for_timeout(t - (cartel[-1][2] if cartel else 0))
-                    cartel.append((f"rótulo {t} ms", await pantalla(pg), t))
+            if primero:
+                for ms in (0, 350, 500, 900, 1250, 2000):
+                    await pg.wait_for_timeout(ms - (cartel[-1][2] if cartel else 0))
+                    cartel.append((f"rótulo {ms} ms", await pantalla(pg), ms))
             else: await pg.wait_for_timeout(1700)
             await pg.click("#cartel")
-            if n == 10:
+            if primero:
                 await pg.wait_for_timeout(250); cartel.append(("se enrolla", await pantalla(pg), 0))
             await pg.wait_for_timeout(1300)
             e = await pg.evaluate("window.__estado()")
-            comprueba(not e["cartel"] and e["num"] == n + 1, f"  al tocar se cierra y sale el villano {n + 1} (es el {e['num']})")
-            if n == 10: cartel.append(("villano 11 (F2)", await pantalla(pg), 0))
+            n1 = V[idx[sig["villanos"][0]]][0]
+            comprueba(not e["cartel"] and e["num"] == n1, f"  al tocar se cierra y sale el villano {n1} (es el {e['num']})")
+            if primero: cartel.append((f"villano {n1} ({sig['nombre']})", await pantalla(pg), 0))
             comprueba(not await pg.evaluate("document.getElementById('goBtn').disabled"), f"  el botón sigue: «{await pg.inner_text('#goBtn')}»")
         print("errores:", errs[:10])
         if errs: malos.append("errores de consola")

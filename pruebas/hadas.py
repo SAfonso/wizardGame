@@ -1,4 +1,5 @@
-# Las hadas liberadas al cerrar un tramo (modo desarrollador): tras el 25, El Hada Helada; tras el 55, El Hado de los Sabores.
+# Las hadas liberadas al vencer al jefe de una zona (modo desarrollador, con la hada de cada zona): el Gigante de piedra
+# (Valle de Fuego) y la Hidra de cristal (Cumbres de Cristal).
 # Imprime lo que se ve en cada paso (cinemática con su texto, mapa, rótulo y lo que sigue).
 import rutas
 import asyncio
@@ -8,7 +9,8 @@ async def main():
         b = await p.chromium.launch(); pg = await b.new_page(viewport={"width": 420, "height": 860})
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto((rutas.BUILD / "index.html").as_uri() + "#dev"); await pg.wait_for_timeout(600)
-        for idx in (24, 54):
+        for vid in ("B_GIGANTE", "B_HIDRA"):
+            idx = await pg.evaluate(f"window.__indice('{vid}')")
             await pg.select_option("#devSel", str(idx)); await pg.click("#devGo"); await pg.wait_for_timeout(200)
             await pg.evaluate("window.__probarSol()"); await pg.wait_for_timeout(7000)
             print(await pg.inner_text("#nVill"), await pg.inner_text("#msg"), "| botón:", await pg.inner_text("#goBtn"))

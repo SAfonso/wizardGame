@@ -32,19 +32,19 @@ async def main():
         await pg.evaluate("localStorage.setItem('mago-tutorial-visto', '1')")
         await pg.goto((rutas.BUILD / "index.html").as_uri() + "?j"); await pg.wait_for_function("window.__estado().cargado")
         await pg.click("#jugarBtn"); await pg.wait_for_function("window.__estado().rotulo"); await pg.wait_for_timeout(700); await pg.click("#cartel"); await pg.wait_for_timeout(900)
-        if await pg.evaluate("window.__estado().hada") is not None:
+        while await pg.evaluate("window.__estado().hada") is not None:   # puede haber dos consejos seguidos (alturas y tipos)
             await pg.mouse.click(W * 0.75, H * 0.6); await pg.wait_for_timeout(400)
         await guarda("villano con su bocadillo")
         # rueda abierta con los tres anillos (villano 26), algo elegido
         await pg.evaluate("window.__ve(25)"); await pg.wait_for_timeout(300)
-        if await pg.evaluate("window.__estado().hada") is not None:
+        while await pg.evaluate("window.__estado().hada") is not None:   # puede haber dos consejos seguidos (alturas y tipos)
             await pg.mouse.click(W * 0.75, H * 0.6); await pg.wait_for_timeout(400)
         await pg.click("#goBtn"); await pg.wait_for_timeout(200)
         await pg.evaluate(TOCA, ["dir", "Alto"]); await pg.evaluate(TOCA, ["el", "Fuego"]); await pg.wait_for_timeout(2500)
         await guarda("rueda abierta"); await pg.click("#cancelBtn")
         # acierto (villano 8, con su solución) y cartel de fase (al vencer al 10)
         await pg.evaluate("window.__ve(7)"); await pg.wait_for_timeout(300)
-        if await pg.evaluate("window.__estado().hada") is not None:
+        while await pg.evaluate("window.__estado().hada") is not None:   # puede haber dos consejos seguidos (alturas y tipos)
             await pg.mouse.click(W * 0.75, H * 0.6); await pg.wait_for_timeout(400)
         await pg.evaluate("() => { window.__probarSol(); }")
         await pg.wait_for_function("document.getElementById('msg').textContent.includes('puntos')", timeout=15000)
