@@ -253,11 +253,16 @@ function draw(){
   }
 }
 const tintes = new Map();
-function tinte(im, color){            // silueta de un color, para el destello de golpe
+// Lo opaco es el cuerpo; lo semitransparente (sombra de contacto en el suelo, vapor) no es cuerpo:
+// no destella, no se convierte en otro material y no entra en la silueta de los efectos.
+const CUERPO = 255;
+function tinte(im, color){            // silueta de un color, para el destello de golpe (la sombra y el vapor se quedan como están)
   const k = (im.src ? im.src.slice(-40) : im.dataset.k) + color; if (tintes.has(k)) return tintes.get(k);
   const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
-  c.hd = im.hd; const g = c.getContext("2d"); g.drawImage(im, 0, 0); g.globalCompositeOperation = "source-atop"; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
-  tintes.set(k, c); return c;
+  c.hd = im.hd; const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), px = d.data, n = parseInt(color.slice(1), 16), rgb = [n >> 16, (n >> 8) & 255, n & 255];
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] >= CUERPO){ px[i] = rgb[0]; px[i + 1] = rgb[1]; px[i + 2] = rgb[2]; }
+  g.putImageData(d, 0, 0); tintes.set(k, c); return c;
 }
 const escalas = new Map();
 function vImg(){                      // el sprite del villano, estirado si la mutación lo deforma, o convertido en otro material
@@ -298,7 +303,7 @@ function actorDe(im){                                  // la silueta y los color
   const w = im.width, h = im.height, c = document.createElement("canvas"); c.width = w; c.height = h;
   const g = c.getContext("2d"); g.drawImage(im, 0, 0);
   const d = g.getImageData(0, 0, w, h), px32 = new Uint32Array(d.data.buffer), mask = new Uint8Array(w * h), pixels = new Uint32Array(w * h);
-  for (let i = 0; i < w * h; i++) if (d.data[i * 4 + 3] > 0){ mask[i] = 1; pixels[i] = (px32[i] | 0xff000000) >>> 0; }
+  for (let i = 0; i < w * h; i++) if (d.data[i * 4 + 3] >= CUERPO){ mask[i] = 1; pixels[i] = px32[i] >>> 0; }   // solo el cuerpo: la sombra del suelo no es silueta
   const a = {mask: {w, h, data: mask}, pixels, x: -Math.floor(w / 2), y: -h, w, h, k: 2, head: [0, -h], chest: [0, -Math.round(h * 0.55)]};
   actores.set(im, a); return a;
 }
@@ -580,14 +585,15 @@ const MATERIA = {
   "Arenas movedizas": {pal:"arena", fin:"charco"}, Tormenta: {pal:"rayo", fin:"chispa"}, "Imán": {pal:"iman", fin:"rompe"},
   "Géiser": {pal:"vapor", fin:"viento"}, Luz: {pal:null, fin:"chispa"},
 };
-function convierte(im, pal){                           // repinta el sprite con la paleta del material, por brillo, sin tocar la tinta
+function convierte(im, pal){                           // repinta el sprite con la paleta del material, por brillo, sin tocar la tinta ni la sombra del suelo
   const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
   const g = c.getContext("2d"); g.drawImage(im, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height), px = d.data, cols = pal.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
   let lo = 255, hi = 0; const L = i => px[i] * .3 + px[i + 1] * .59 + px[i + 2] * .11, tinta = i => px[i] === 0x17 && px[i + 1] === 0x12 && px[i + 2] === 0x1f;
-  for (let i = 0; i < px.length; i += 4) if (px[i + 3] && !tinta(i)){ const l = L(i); lo = Math.min(lo, l); hi = Math.max(hi, l); }
+  const cuerpo = i => px[i + 3] >= CUERPO && !tinta(i);
+  for (let i = 0; i < px.length; i += 4) if (cuerpo(i)){ const l = L(i); lo = Math.min(lo, l); hi = Math.max(hi, l); }
   for (let i = 0; i < px.length; i += 4){
-    if (!px[i + 3] || tinta(i)) continue;
+    if (!cuerpo(i)) continue;
     const t = (L(i) - lo) / Math.max(1, hi - lo), k = Math.min(cols.length - 1, Math.max(1, Math.round(1 + t * (cols.length - 2))));
     [px[i], px[i + 1], px[i + 2]] = cols[k];
   }
@@ -950,6 +956,7 @@ function pon(m){
   if (m !== "combate" && m !== "celebra") $("score").textContent = part.puntos;
   $("best").textContent = best;
   if (m !== "combate" && m !== "celebra") VIVOS = [];
+  if (m !== "historia") raptorIntro = null;
   if (m !== "mapa" && avance?.t0 != null) avance = null;   // si se sale del mapa a medio avance, ya se ha visto
   draw();
 }
@@ -966,13 +973,45 @@ function arranca(){                                     // con partida, el menú
   if (p && p.hadas.length){ part = p; menu(); } else { part = p || partidaNueva(); primeraVez(); }
 }
 async function primeraVez(){
-  const tk = ++flujo; st.dev = false; pon("historia");
-  const vs = HIST.intro || [];
+  const tk = ++flujo; st.dev = false; pon("historia"); raptorIntro = null;
+  const vs = HIST.intro || [], kR = vinetaRaptor(vs);
   for (let k = 0; k < vs.length; k++){
+    if (k === kR) entraRaptor();
     await panel(`<div class="texto"><p>${esc(vs[k])}</p></div>${puntitos(k, vs.length)}`, [{t: k < vs.length - 1 ? "Siguiente" : "Empezar", v: 1, cls: "prin"}]);
     if (tk !== flujo) return;
+    if (k === kR){ $("pBtns").querySelectorAll("button").forEach(b => b.disabled = true); await saleRaptor(); if (tk !== flujo) return; }
   }
   empiezaFase(0);
+}
+// Grisaldo en la intro: en la viñeta que lo nombra, sale de la oscuridad entre humo; al pasar de viñeta se apaga y se va.
+// Si no hay dibujo (assets/sprites/hd/RAPTOR.png) o ninguna viñeta lo nombra, la intro sigue como siempre, con el mago.
+let raptorIntro = null;                                 // {t0: cuándo empieza a salir, t1: cuándo empieza a irse}
+const R_ENTRA = 1.1, R_SALE = 0.7;
+function vinetaRaptor(vs){
+  if (!imgs.RAPTOR) return -1;
+  const quien = String(HIST.raptor?.nombre || "Grisaldo").split(" ")[0];
+  return vs.findIndex(t => t.includes(quien));
+}
+function entraRaptor(){
+  raptorIntro = {t0: performance.now(), t1: null};
+  lanza("poisonCloud", {x: 80, y: 132, palette: PAL.ceniza, spread: 0.8}, 1.6);   // humo gris, como su barba de ceniza
+}
+async function saleRaptor(){
+  if (!raptorIntro) return;
+  raptorIntro.t1 = performance.now();
+  lanza("poisonCloud", {x: 80, y: 132, palette: PAL.ceniza, spread: 0.8}, 0.9);
+  await wait(R_SALE * 1000 + 150); raptorIntro = null;
+}
+function drawRaptor(g){                                 // 0 → silueta oscura que aparece → sus colores; al irse, al revés
+  const im = imgs.RAPTOR; if (!im?.complete || !im.width) return;
+  const w = im.width / den(im), h = im.height / den(im), x = Math.round(80 - w / 2), y = 128 - h, ahora = performance.now();
+  const entra = t => Math.min(1, (t - raptorIntro.t0) / 1000 / R_ENTRA);   // si pasas de viñeta antes de que acabe de salir, se va desde donde estaba
+  const k = raptorIntro.t1 == null ? entra(ahora) : entra(raptorIntro.t1) * Math.max(0, 1 - (ahora - raptorIntro.t1) / 1000 / R_SALE);
+  const sombra = Math.min(1, k * 2), color = Math.max(0, k * 2 - 1);   // primera mitad, la silueta; segunda, el color
+  if (sombra <= 0) return;
+  g.globalAlpha = sombra; dib(g, tinte(im, "#17121f"), x, y);
+  if (color > 0){ g.globalAlpha = color; dib(g, im, x, y); }
+  g.globalAlpha = 1;
 }
 async function rotulo(F_){                              // «Fase N», nombre y lema, unos 2,5 s
   pon("rotulo"); rotuloFase = F_;
@@ -1115,17 +1154,18 @@ function bestiario(){
 // lo que se ve arriba fuera del combate
 const terreno = F_ => String(F_?.terreno || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(" ")[0];   // «montaña helada» → montana
 const TERRENO = {aldea: "#3a3060", bosque: "#1f4030", paramo: "#5a4a32", cienaga: "#2a3a2a", montana: "#5a6a90", desierto: "#8a7040", guarida: "#3a1828"};
-function drawNoche(g, cerro){
+function drawNoche(g, cerro, sinLuna){
   const t = performance.now() / 1000;
   ["#07060d","#0c0a18","#110e22","#161230","#1b1638","#201a40"].forEach((c,k) => { g.fillStyle = c; g.fillRect(0, k * 24, 160, 24); });
   for (const [x, y, f] of ESTRELLAS){ g.fillStyle = Math.sin(t * 2 + f) > 0.7 ? "#e8e4f8" : "#3a3458"; g.fillRect(x, y, 1, 1); }
-  g.fillStyle = "#e8e4f8"; g.fillRect(124, 14, 9, 9); g.fillStyle = "#bcb8cc"; g.fillRect(130, 14, 3, 9); g.fillRect(124, 21, 9, 2);
+  if (!sinLuna){ g.fillStyle = "#e8e4f8"; g.fillRect(124, 14, 9, 9); g.fillStyle = "#bcb8cc"; g.fillRect(130, 14, 3, 9); g.fillRect(124, 21, 9, 2); }
   g.fillStyle = cerro || "#2f2956"; for (let x = 0; x < 160; x++){ const h = 22 + Math.round(6 * Math.sin(x / 17) + 3 * Math.sin(x / 7)); g.fillRect(x, 144 - h - 18, 1, h + 18); }
   g.fillStyle = "#17121f"; g.fillRect(0, 126, 160, 18);
 }
 function drawPantalla(g){
   if (modo === "mapa") return drawMapa(g);
   if (modo === "rotulo") return drawNoche(g, TERRENO[terreno(rotuloFase)] || "#2f2956");
+  if (raptorIntro){ drawNoche(g, null, true); return drawRaptor(g); }   // «una noche sin luna llegó Grisaldo»
   drawNoche(g);
   const m = imgs.MAGO_FRENTE?.complete ? imgs.MAGO_FRENTE : imgs.MAGO;   // de frente si el artista ya lo ha hecho; si no, de espaldas mirando el cielo
   if (m?.complete){ const w = m.width / den(m), h = m.height / den(m), sube = Math.round(Math.sin(performance.now() / 600));
@@ -1152,6 +1192,38 @@ function fondoMapa(){                                   // PROVISIONAL: regiones
   };
   P.forEach(([x, y], k) => deco[terreno(HIST.fases[k])]?.(x, y));
   return (mapaFondo = c);
+}
+// Grisaldo en pequeño junto a la última fase (su torre): el dibujo a un cuarto, cada bloque de 4x4 con su color más
+// repetido, y rodeado de tinta. Se calcula del propio RAPTOR.png; si no existe, el mapa sale sin él.
+let raptorPeq = null;
+function raptorMini(){
+  const im = imgs.RAPTOR; if (!im?.complete || !im.width) return null;
+  if (raptorPeq) return raptorPeq;
+  const f = 4, w = Math.floor(im.width / f), h = Math.floor(im.height / f);
+  const a = document.createElement("canvas"); a.width = im.width; a.height = im.height; const ga = a.getContext("2d"); ga.drawImage(im, 0, 0);
+  const src = new Uint32Array(ga.getImageData(0, 0, a.width, a.height).data.buffer);
+  const c = document.createElement("canvas"); c.width = w + 2; c.height = h + 2; const g = c.getContext("2d");
+  const d = g.createImageData(c.width, c.height), out = new Uint32Array(d.data.buffer), TINTA = 0xff1f1217;   // #17121f en little-endian
+  for (let by = 0; by < h; by++) for (let bx = 0; bx < w; bx++){
+    const cuenta = new Map(); let n = 0;
+    for (let j = 0; j < f; j++) for (let i = 0; i < f; i++){ const p = src[(by * f + j) * a.width + bx * f + i]; if (p >>> 24 === 255){ n++; cuenta.set(p, (cuenta.get(p) || 0) + 1); } }
+    if (n * 2 < f * f) continue;                        // medio bloque vacío: fuera
+    let mejor = 0, veces = 0; cuenta.forEach((v, p) => { if (v > veces){ veces = v; mejor = p; } });
+    out[(by + 1) * c.width + bx + 1] = mejor;
+  }
+  const lleno = out.slice();
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++){     // borde de tinta alrededor
+    if (lleno[y * c.width + x]) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const X = x + dx, Y = y + dy;
+      if (X >= 0 && Y >= 0 && X < c.width && Y < c.height && lleno[Y * c.width + X]){ out[y * c.width + x] = TINTA; break; } }
+  }
+  g.putImageData(d, 0, 0); c.hd = true; return (raptorPeq = c);
+}
+window.__raptor = () => !!raptorIntro; window.__raptorMapa = () => !!raptorPeq;   // para las pruebas
+function drawRaptorMapa(g, P){
+  const f = P.length - 1, mini = raptorMini(); if (!mini || estadoFase(f) === "hecha") return;   // vencido, ya no está
+  const [x, y] = P[f], w = mini.width / 2, h = mini.height / 2, lado = x < 80 ? 1 : -1;
+  dib(g, mini, Math.round(lado > 0 ? x + 6 : x - 6 - w), Math.round(y + 4 - h));   // al lado del punto, de pie a su altura
 }
 // El camino entre fase y fase: con el mapa dibujado, los «tramos» de mapa.json (siguen el sendero pintado);
 // sin él, en línea recta. Cada tramo se convierte en pasos cada 4 px (en la escena de 160x144) para pintar el progreso.
@@ -1200,6 +1272,7 @@ function drawMapa(g){
     else if (k < part.fase) pasos.forEach(([x, y]) => pasoCamino(g, x, y, "#ffd84a"));
     else if (!dibujo) pasos.forEach(([x, y]) => { g.fillStyle = "#8a84a8"; g.fillRect(x - 1, y - 1, 2, 2); });
   });
+  drawRaptorMapa(g, P);
   P.forEach(([x, y], f) => {
     x = Math.round(x); y = Math.round(y); let e = estadoFase(f);
     if (f === llega) e = jugable(f) ? "cerrada" : "pronto";   // aún no ha llegado el camino

@@ -24,7 +24,8 @@ for k, f in fuentes.items():
     if rutas.sprite_hd(k).exists(): d[k] = b64(rutas.sprite_hd(k)); hd.append(k)
     else: d[k] = b64(rutas.sprite_1x(f))
 # opcionales: si aún no existen, el juego usa lo provisional (el mago de espaldas, el mapa dibujado en el canvas)
-if rutas.sprite_hd("MAGO_FRENTE").exists(): d["MAGO_FRENTE"] = b64(rutas.sprite_hd("MAGO_FRENTE")); hd.append("MAGO_FRENTE")
+for k in ["MAGO_FRENTE", "RAPTOR"]:   # RAPTOR: Grisaldo, en la intro y junto a la última fase del mapa
+    if rutas.sprite_hd(k).exists(): d[k] = b64(rutas.sprite_hd(k)); hd.append(k)
 UI = rutas.RAIZ / "assets" / "ui"
 if (UI / "MAPA.png").exists(): d["MAPA"] = b64(UI / "MAPA.png"); hd.append("MAPA")   # 320x288: a doble resolución
 

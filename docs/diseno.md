@@ -14,13 +14,15 @@ El documento completo y vivo está en https://claude.ai/artifact/LjPKjN9aw5YANWN
 
 ## Flujo de la app
 
-1. **Primera vez** (sin partida guardada): viñetas de la historia → rótulo de la fase 1 → tutorial (villanos 1–10), sin menú.
+1. **Primera vez** (sin partida guardada): viñetas de la historia → rótulo de la fase 1 → tutorial (villanos 1–10), sin menú. En la viñeta que nombra a Grisaldo, él sale de la oscuridad entre humo gris (noche sin luna) y se apaga al pasar de viñeta; en el resto, el mago.
 2. **Fin del tutorial:** fuegos y chispas con el mago celebrando → El Hada de los Elementos «¡Liberada!» → texto del final del tutorial → explicación guiada del menú, botón a botón → mapa.
 3. **Al volver a abrir:** menú principal con Continuar (→ mapa), Grimorio, Libro de cuentos y Bestiario.
-4. **Mapa:** un punto por fase; las terminadas marcadas, la actual destacada, las que no están en el prototipo como «Próximamente». Al elegir una: rótulo animado (Fase N, nombre, lema) y su primer villano.
+4. **Mapa:** un punto por fase; las terminadas marcadas, la actual destacada, las que no están en el prototipo como «Próximamente». Grisaldo, en pequeño, espera junto a la última (La Torre de los Farolillos) hasta que se termine. Al elegir una: rótulo animado (Fase N, nombre, lema) y su primer villano.
 5. **Fin de fase:** su hada se libera, la partida se guarda y se vuelve al mapa. Si pierdes, vuelves al inicio de la fase.
 6. **Partida guardada:** hadas liberadas y fase alcanzada (se guardan en el hada); elementos descubiertos, hechizos acertados y bestiario (se apuntan al momento).
 7. **Grimorio:** los elementos conocidos con su línea y la silueta de los que faltan; los hechizos con nombre que ya has lanzado con éxito, el resto «???». **Libro:** los cuentos de las hadas liberadas. **Bestiario:** villanos vencidos con su dibujo, nombre real, apodo y descripción.
 8. **Modo desarrollador** (abajo, para pruebas): empezar en cualquier villano directo al combate, ver las hadas y borrar la partida.
+
+En los sprites, solo lo opaco es cuerpo: lo semitransparente (sombra de contacto, vapor) no destella al golpear, no se convierte con la mutación y no entra en la silueta ni en el borde de los efectos.
 
 Los datos de cada villano: reglas en `datos/villanos_reglas.json` (jugabilidad) y textos en `datos/villanos_textos.json` (cuentacuentos); `src/juego/ensambla.py` los junta con la historia, los cuentos y el grimorio en `build/index.html`.

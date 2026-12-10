@@ -32,11 +32,24 @@ async def main():
 
         # historia
         comprueba(await modo() == "historia", "sin partida, empieza con la historia")
-        await foto("01_historia")
+        # una captura por viñeta; en la de Grisaldo, también cuando sale del humo y cuando se apaga al pasar
+        intro = json.loads((rutas.DATOS / "historia.json").read_text()).get("intro", [])
+        hay_raptor = (rutas.SPRITES_HD / "RAPTOR.png").exists()
         n = 0
         while await modo() == "historia":
-            await pg.click("#pBtns button"); n += 1; await pg.wait_for_timeout(250)
-        comprueba(n >= 1, f"viñetas de la intro: {n}")
+            texto = await pg.inner_text("#pCab")
+            if hay_raptor and "Grisaldo" in texto:
+                await pg.wait_for_timeout(400); await foto(f"01_historia_{n + 1}a_grisaldo_entra")
+                comprueba(await pg.evaluate("window.__raptor()"), "Grisaldo sale en su viñeta")
+                await pg.wait_for_timeout(1200); await foto(f"01_historia_{n + 1}")
+                await pg.click("#pBtns button"); await pg.wait_for_timeout(350); await foto(f"01_historia_{n + 1}b_grisaldo_sale")
+                await pg.wait_for_timeout(700)
+                comprueba(not await pg.evaluate("window.__raptor()"), "y se va al pasar de viñeta")
+            else:
+                await pg.wait_for_timeout(300); await foto(f"01_historia_{n + 1}")
+                await pg.click("#pBtns button"); await pg.wait_for_timeout(250)
+            n += 1
+        comprueba(n == len(intro), f"viñetas de la intro: {n}")
 
         # rótulo de la fase 1
         comprueba(await modo() == "rotulo", "rótulo antes del villano 1")
@@ -88,6 +101,7 @@ async def main():
         comprueba(await modo() == "mapa", "la guía termina en el mapa")
         await pg.wait_for_timeout(1300); await foto("09a_mapa_avanza")      # el camino avanza por el tramo hasta la fase 2
         await pg.wait_for_timeout(2600); await foto("09_mapa")
+        if (rutas.SPRITES_HD / "RAPTOR.png").exists(): comprueba(await pg.evaluate("window.__raptorMapa()"), "Grisaldo, en pequeño junto a la última fase del mapa")
         oro = await pg.evaluate(TRAMOS_EN_ORO, json.loads((rutas.RAIZ / "assets/ui/mapa.json").read_text())["tramos"])
         print("    pasos dorados junto a cada tramo:", oro)
         comprueba(oro[0] >= 0.75 and all(x == 0 for x in oro[1:]), "el camino dorado sigue el tramo 1 → 2 y solo ese")
