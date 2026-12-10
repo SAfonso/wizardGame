@@ -297,7 +297,7 @@ button.fila{width:100%;text-align:left;font:inherit;color:inherit;min-height:48p
 .mapaNota{flex:none;margin:0;width:min(560px,100%);padding:6px 10px;font-size:15px;line-height:1.3;color:#2a1c10;background:#fff6dc;border:3px solid var(--line);box-shadow:0 3px 0 var(--line)}
 .mapaNota:empty{display:none}.mapaNota b{color:#7a3aa0}
 .zonaBtn{position:absolute;transform:translate(-50%,-50%);min-height:44px;min-width:44px;padding:2px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  font:600 14px/1.05 "Pixelify Sans",sans-serif;color:#3a1c0c;background:rgba(255,246,220,.86);border:2px solid #4a2e18;border-radius:3px;box-shadow:0 2px 0 rgba(74,46,24,.6);cursor:pointer;max-width:34%}
+  font:600 14px/1.05 "Pixelify Sans",sans-serif;color:#3a1c0c;background:rgba(255,246,220,.86);border:2px solid #4a2e18;border-radius:3px;box-shadow:0 2px 0 rgba(74,46,24,.6);cursor:pointer;width:max-content;max-width:38%;text-align:center;text-wrap:balance}
 .zonaBtn small{font:400 14px/1.05 "Pixelify Sans",sans-serif;color:#7a5a3a}
 .zonaBtn.bloq{color:#8a7a68;background:rgba(236,226,200,.7);border-style:dashed;cursor:default}
 .zonaBtn.libre{background:rgba(255,236,170,.9)}
@@ -499,7 +499,7 @@ const HIST_MARCA = {   // PROVISIONAL
     {id: "SABORES", libera: 55, texto: ["¡Qué alegría! Toma, un cuento que sabe a miel."]},
     {id: "SOMBRAS", libera: 105, texto: ["Gracias. Mi cuento es de sombras, léelo con luz."]},
     {id: "MANTIUM", libera: 165, texto: ["¡Libre al fin! Este es el último cuento."]}],
-  mapa: {titulo: "El camino de las hadas", paradas: ["La plaza", "La pradera", "El bosque", "El paso helado", "Las ruinas", "¿?", "¿?"]},
+  mapa: {titulo: "El camino de las hadas"},
   pantallas: {
     grimorio: {titulo: "Grimorio", intro: "Los hechizos que has lanzado, con su nombre."},
     libro: {titulo: "Libro de cuentos", intro: "Cada hada liberada trae un cuento."},
@@ -507,28 +507,12 @@ const HIST_MARCA = {   // PROVISIONAL
   revelado: "¡Era {nombre}!",
 };
 const HT = mezcla(HIST_MARCA, HISTORIA);
-// Textos de las oleadas: lo que dice El Hada de los Elementos del almacén y del mapa de zonas, y los nombres de las zonas.
-// PROVISIONALES (de jugabilidad) hasta que el cuentacuentos los escriba en datos/historia.json: «oleadas» (estas claves),
-// «zonas» ({id: {nombre}}) y, en cada hada, «zonas» ({id de la zona: [texto]}) si cambia lo que dice según dónde se libera.
-const OLEADA_MARCA = {   // PROVISIONAL
-  almacen_regalo: "Y toma esto: {n} cachitos de cada elemento. Cada hechizo gasta uno, aciertes o falles. Las llevas abajo, en tus barritas, junto al botón.",
-  consejo_almacen: "¡Mira, cachitos! Al vencer, cada villano suelta cachitos de aquello de lo que está hecho. Van a tus barritas, junto al botón.",
-  consejo_mezclas: "Las mezclas también se guardan. Si su barrita está vacía, se gasta un cachito de cada ingrediente.",
-  zonas_abren: ["¡Has cruzado el prado! Desde aquí el camino se abre: tú eliges por dónde seguir.",
-    "Cada zona tiene sus criaturas: en el Valle de Fuego, fuego, piedra y metal; en el Prado Verde, plantas, agua y niebla. Al final de cada una hay una jaula.",
-    "Si te falta un elemento, ve donde viven las criaturas hechas de él. Fuego, Agua, Tierra y Aire, además, vuelven solos… muy despacito."],
-  anillo2: ["Más allá del paso se abren tres zonas nuevas. Sus criaturas son de algo y también hacen algo: acuérdate de los cuentos."],
-  socorro: "¡Te has quedado sin nada! Toma, un puñado de cada elemento. Que no se entere Cerrojo.",
-  sin: "No te queda {el}",
-  falta: "No te alcanza para {el}",
-  repaso: "Esta zona ya está libre. Puedes volver: sus criaturas sueltan menos cachitos.",
-  abandona: "Si dejas esta pelea a medias, la zona vuelve a empezar.",
-  bloqueada_anillo1: "Se abre al cruzar El Prado de los Elementos.",
-  bloqueada_paso: "Se abre al liberar dos hadas.",
-  bloqueada_anillo2: "Se abre al cruzar El Paso de la Escarcha.",
-};
-const OT = (k, o = {}) => { const x = HISTORIA?.oleadas?.[k] ?? OLEADA_MARCA[k]; return Array.isArray(x) ? x.map(t => rellena(t, o)) : rellena(x || "", o); };
-const nombreTramo = T => HISTORIA?.zonas?.[T.id]?.nombre || (T.id === "prado" && TT.fases?.[0]?.nombre) || T.nombre;
+// Textos de las oleadas (lo que dice El Hada de los Elementos del almacén y del mapa de zonas) y nombres de las zonas: del
+// cuentacuentos, en datos/historia.json («oleadas» y «zonas»). ensambla.py no monta sin ellos y pone el nombre de cada zona
+// en su tramo (T.nombre), así que el juego, el mapa, el rótulo y la cinemática dicen lo mismo. En cada hada, «zonas» ({id de
+// la zona: [texto]}) es lo que dice según dónde se la libera.
+const OT = (k, o = {}) => { const x = HISTORIA?.oleadas?.[k]; return Array.isArray(x) ? x.map(t => rellena(t, o)) : rellena(x || "", o); };
+const nombreTramo = T => T.nombre;
 const lineas = x => (Array.isArray(x) ? x : x ? [x] : []).filter(Boolean);
 const TIPOS = ["Disparo","Explosión","Escudo","Golpe","Mutación"];
 const COLT = {Disparo:"#4a5aa0",Explosión:"#a04050",Escudo:"#3a7a90",Golpe:"#8a6038",Mutación:"#4f8a4a"};
@@ -1916,6 +1900,12 @@ function ponEtiquetas(){
     const pie = est === "libre" ? (T.leccion ? "Cruzado" : "Libre") : est === "bloq" ? "Cerrada" : z?.k ? `${z.k} de ${n}` : `${n} villanos`;
     return `<button class="zonaBtn ${est}" data-z="${T.id}" style="left:${(x / D.W * 100).toFixed(2)}%;top:${((y + 31) / D.H * 100).toFixed(2)}%">${esc(nombreTramo(T))}<small>${pie}</small></button>`;
   }).join("");
+  // los nombres largos («El Prado de los Elementos», 25 letras) van en dos líneas: el cartel es tan ancho como su texto
+  // (hasta un 38 % del mapa) y, si se sale por un lado, se arrima hacia dentro
+  const caja = $("mapaBox").getBoundingClientRect();
+  if (caja.width) E.querySelectorAll(".zonaBtn").forEach(b => { const r = b.getBoundingClientRect(), m = 4;
+    const dx = r.left < caja.left + m ? caja.left + m - r.left : r.right > caja.right - m ? caja.right - m - r.right : 0;
+    if (dx) b.style.left = `calc(${b.style.left} + ${dx.toFixed(1)}px)`; });
   E.querySelectorAll(".zonaBtn").forEach(b => b.onclick = () => {
     const T = tramo(b.dataset.z), est = estadoTramo(T);
     if (est === "bloq"){ nota(T.anillo === 2 ? OT("bloqueada_anillo2") : T.leccion ? OT("bloqueada_paso") : OT("bloqueada_anillo1")); return; }
@@ -2067,13 +2057,11 @@ function consejoUnaVez(k){                               // un consejo suelto, u
   guarda(LS.consejos, vistos.concat(k).filter(Boolean).join(",")); hadaDice(P[k] || OT(k));
 }
 // La nota de lección de cada villano (campo «tip»): la del juguete de cuerda (las mezclas) ya la dice el hada en el primer
-// villano con mezcla; las que hablan de tramos lineales («Desde aquí, el tramo…») ya no valen con las zonas (pedido al
-// cuentacuentos que las cambie).
+// villano con mezcla.
 function tipDe(vi){
   const t = vi.tip || "";
   if (enDev()) return t;
-  if (vi.id === "T04" || /tramo «/.test(t)) return "";
-  return t;
+  return vi.id === "T04" ? "" : t;
 }
 
 // ---------- tutorial: el hada guía; cae el bastón, se coge, y tres monstruos se vencen con la luz mágica eligiendo solo la altura
@@ -2229,7 +2217,7 @@ function ajusta(el){ el.style.fontSize = ""; let f = parseFloat(getComputedStyle
 // (datos/tutorial.json, fases[].nombre). Mientras está, el villano espera; al tocarlo se enrolla y el villano aparece.
 // Oleadas: la fase 1 sigue con «Fase 1» y su nombre; las zonas y el paso, con su nombre y por qué villano vas.
 function rotuloTramo(T){
-  if (T.id === "prado") return rotuloFase(1);
+  if (T.id === "prado") return rotuloFase(1, null, nombreTramo(T));
   return rotuloFase(0, nombreTramo(T), `Villano ${st.k + 1} de ${T.villanos.length}`);
 }
 function rotuloFase(n, l1 = null, l2 = null){

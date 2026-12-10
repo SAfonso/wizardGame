@@ -1,4 +1,5 @@
 # Fondos por tramo y rótulo (con las oleadas por regiones, 10-dic).
+# - Los nombres de las zonas salen de datos/historia.json («zonas»), como en el juego.
 # - Cada villano sale con el fondo de su tramo (src/juego/zonas.json, «fondo»).
 # - Al vencer al jefe de una zona (modo desarrollador): «Continuar» → hada liberada (con el nombre de la zona encima del suyo)
 #   → mapa → rótulo del tramo siguiente (su nombre y «Villano 1 de N»), ya con su fondo; al tocarlo se enrolla y aparece su
@@ -34,6 +35,9 @@ async def main():
         V = await pg.evaluate("window.__villanos.map((x, k) => [x.num || k + 1, x.id, x.pos])")
         T = await pg.evaluate("window.__textos()")
         Z = (await pg.evaluate("window.__zonas"))["tramos"]
+        # los nombres de las zonas, de la misma fuente que el juego: datos/historia.json («zonas», del cuentacuentos)
+        NOMBRE = {k: z["nombre"] for k, z in json.loads((rutas.DATOS / "historia.json").read_text())["zonas"].items()}
+        comprueba(all(t["nombre"] == NOMBRE[t["id"]] for t in Z), "el juego nombra cada zona como datos/historia.json")
         FONDO = {vid: t["fondo"] for t in Z for vid in t["villanos"]}
         TR = {vid: (t, k) for t in Z for k, vid in enumerate(t["villanos"])}
         fase = lambda n: FONDO[V[[x[0] for x in V].index(n)][1]]
@@ -78,7 +82,7 @@ async def main():
             await pg.click("#goBtn")
             await pg.wait_for_function("window.__estado().cine !== null", timeout=15000)
             uno = await pg.inner_text("#cine1")
-            comprueba(uno == t["nombre"], f"  la cinemática dice «{uno}» (el nombre de la zona)")
+            comprueba(uno == NOMBRE[t["id"]], f"  la cinemática dice «{uno}» (el nombre de la zona)")
             primero = cartel == []
             if primero: cartel.append((f"hada: {t['nombre']}", await pantalla(pg), 0))
             for _ in range(60):
@@ -90,7 +94,7 @@ async def main():
             await pg.wait_for_function("window.__estado().rotulo", timeout=8000)
             e = await pg.evaluate("window.__estado()")
             l1, l2 = await pg.inner_text("#cL1"), await pg.inner_text("#cL2")
-            comprueba(l1 == sig["nombre"] and l2 == f"Villano 1 de {len(sig['villanos'])}", f"  rótulo: «{l1}» / «{l2}»")
+            comprueba(l1 == NOMBRE[sig["id"]] and l2 == f"Villano 1 de {len(sig['villanos'])}", f"  rótulo: «{l1}» / «{l2}»")
             comprueba(e["fondo"] == sig["fondo"], f"  con el fondo de {sig['nombre']}: {sig['fondo']} (es {e['fondo']})")
             comprueba(await pg.evaluate("document.getElementById('goBtn').disabled"), f"  con el rótulo, el botón espera ({n})")
             caben = await pg.evaluate("['cL1','cL2'].every(id => { const e = document.getElementById(id); return e.scrollWidth <= e.clientWidth + 1; })")

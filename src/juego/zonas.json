@@ -1,5 +1,5 @@
 {
-  "como": "Oleadas por regiones (Sergio, 10-dic). Lo usa src/juego/plantilla.html (lo mete ensambla.py) y pruebas/economia.py. «tramos»: en el orden del mapa; «leccion»: tramo lineal y obligatorio, sin hada; «abre»: los tramos que hay que tener hechos para que se abra; «hadas»: cuántas hadas hay que haber liberado (además de El Hada de los Elementos). Cada zona que no es lección acaba en su jefe y en la jaula de la siguiente hada, en el orden de la historia. «fondo»: V1–V4 (provisional, hasta que haya uno por zona). «xy»: dónde va la mancha en el pergamino (píxeles de mapa_base.png, 288×400). «hada_dev»: la hada que se ve en el modo desarrollador al vencer al jefe. Los nombres son provisionales hasta que los dé el cuentacuentos (datos/historia.json, «zonas»). Economía: lo que da cada villano es su campo «da» de datos/villanos_reglas.json.",
+  "como": "Oleadas por regiones (Sergio, 10-dic). Lo usa src/juego/plantilla.html (lo mete ensambla.py) y pruebas/economia.py. «tramos»: en el orden del mapa; «leccion»: tramo lineal y obligatorio, sin hada; «abre»: los tramos que hay que tener hechos para que se abra; «hadas»: cuántas hadas hay que haber liberado (además de El Hada de los Elementos). Cada zona que no es lección acaba en su jefe y en la jaula de la siguiente hada, en el orden de la historia. «fondo»: V1–V4 (provisional, hasta que haya uno por zona). «xy»: dónde va la mancha en el pergamino (píxeles de mapa_base.png, 288×400). «hada_dev»: la hada que se ve en el modo desarrollador al vencer al jefe. «nombre»: copia de datos/historia.json («zonas», del cuentacuentos), que es la que manda: ensambla.py la mete en el juego y avisa si no coinciden. Economía: lo que da cada villano es su campo «da» de datos/villanos_reglas.json.",
   "economia": {
     "inicial": {"Fuego": 4, "Agua": 4, "Tierra": 4, "Aire": 4},
     "premio": 3,
@@ -15,17 +15,17 @@
   "tramos": [
     {"id": "prado", "nombre": "El Prado de los Elementos", "leccion": true, "abre": [], "fondo": 1, "xy": [222, 286], "icono": "lomas",
      "villanos": ["T01", "T02", "T03", "T08", "B_ANGUILA"]},
-    {"id": "valle", "nombre": "El Valle de Fuego", "anillo": 1, "abre": ["prado"], "fondo": 4, "xy": [232, 228], "icono": "volcan", "hada_dev": 1,
+    {"id": "valle", "nombre": "El Valle de la Ceniza", "anillo": 1, "abre": ["prado"], "fondo": 4, "xy": [232, 228], "icono": "volcan", "hada_dev": 1,
      "villanos": ["T05", "T04", "T07", "V_MURC_BRASAS", "T12", "B_TOPO", "B_OJO", "V_ESC_CRISTAL", "V_CAZO_COBRE", "B_GIGANTE"]},
-    {"id": "verde", "nombre": "El Prado Verde", "anillo": 1, "abre": ["prado"], "fondo": 2, "xy": [70, 244], "icono": "arbol", "hada_dev": 2,
+    {"id": "verde", "nombre": "La Arboleda del Rocío", "anillo": 1, "abre": ["prado"], "fondo": 2, "xy": [70, 244], "icono": "arbol", "hada_dev": 2,
      "villanos": ["T06", "T10", "T11", "B_POLILLA", "B_SETA", "B_CICLOPE", "B_MEDUSA", "V_CUBITO", "V_LIMO", "J01"]},
     {"id": "paso", "nombre": "El Paso de la Escarcha", "leccion": true, "abre": ["valle", "verde"], "fondo": 3, "xy": [210, 180], "icono": "picos",
      "villanos": ["C26", "C27", "C28", "C29", "C30"]},
-    {"id": "cumbres", "nombre": "Las Cumbres de Cristal", "anillo": 2, "abre": ["paso"], "fondo": 3, "xy": [222, 88], "icono": "cristal", "hada_dev": 3,
+    {"id": "cumbres", "nombre": "Las Cumbres del Espejo", "anillo": 2, "abre": ["paso"], "fondo": 3, "xy": [222, 88], "icono": "cristal", "hada_dev": 3,
      "villanos": ["V_CANON_HIELO", "V_ESC_HIELO", "V_CICLOPE_HONDA", "V_OJO_PRESUMIDO", "B_TORRE", "B_MIMO", "V_CANON_CRISTAL", "B_HIDRA"]},
-    {"id": "taller", "nombre": "El Taller de Hojalata", "anillo": 2, "abre": ["paso"], "fondo": 4, "xy": [66, 130], "icono": "engranaje", "hada_dev": 4,
+    {"id": "taller", "nombre": "El Taller del Tictac", "anillo": 2, "abre": ["paso"], "fondo": 4, "xy": [66, 130], "icono": "engranaje", "hada_dev": 4,
      "villanos": ["V_AVISPAS", "V_CARACOL_HOJ", "V_MOSCAS", "V_SAPO_BRASAS", "V_MURC_HOJALATA", "V_TROPA", "V_TOPOS", "B_TORTUGA"]},
-    {"id": "cienaga", "nombre": "La Ciénaga de las Tormentas", "anillo": 2, "abre": ["paso"], "fondo": 2, "xy": [90, 54], "icono": "nube", "hada_dev": 5,
+    {"id": "cienaga", "nombre": "La Ciénaga del Trueno", "anillo": 2, "abre": ["paso"], "fondo": 2, "xy": [90, 54], "icono": "nube", "hada_dev": 5,
      "villanos": ["V_SAPO_GEL", "V_VIGIA_GEL", "V_SETAS", "B_CANGREJO", "V_VIGIA_PIEDRA", "V_ANGUILA_R", "V_BANDIDO_ARENA", "V_MEDUSA_CH", "B_NUBE"]}
   ]
 }

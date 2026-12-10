@@ -20,6 +20,18 @@ ids = {r["id"] for r in reglas}; vistos = [x for T in Z["tramos"] for x in T["vi
 if sorted(vistos) != sorted(ids): raise SystemExit(f"zonas.json: cada villano tiene que estar en un tramo, una sola vez (faltan {ids - set(vistos)}, sobran {set(vistos) - ids})")
 for r in reglas:
     if not r.get("da"): raise SystemExit(f"Falta «da» (lo que suelta al vencerle) en el villano {r['id']} de datos/villanos_reglas.json")
+# los nombres de las zonas y los textos de las oleadas son del cuentacuentos (datos/historia.json, «zonas» y «oleadas»):
+# mandan sobre la copia de zonas.json, y sin ellos no se monta (ya no hay textos provisionales para las oleadas)
+try: H0 = json.loads((rutas.DATOS / "historia.json").read_text())
+except (FileNotFoundError, json.JSONDecodeError) as e: raise SystemExit(f"datos/historia.json hace falta para las oleadas ({e})")
+OLEADAS = ["almacen_regalo", "consejo_almacen", "consejo_mezclas", "zonas_abren", "anillo2", "socorro", "sin", "falta", "repaso",
+           "abandona", "bloqueada_anillo1", "bloqueada_paso", "bloqueada_anillo2"]
+if faltan := [k for k in OLEADAS if not (H0.get("oleadas") or {}).get(k)]: raise SystemExit(f"datos/historia.json: faltan los textos de las oleadas {faltan}")
+for T in Z["tramos"]:
+    n = ((H0.get("zonas") or {}).get(T["id"]) or {}).get("nombre")
+    if not n: raise SystemExit(f"datos/historia.json: falta el nombre de la zona «{T['id']}» (zonas.{T['id']}.nombre)")
+    if n != T["nombre"]: print(f"AVISO: zonas.json dice «{T['nombre']}» para «{T['id']}»; se usa el de historia.json, «{n}»")
+    T["nombre"] = n
 s = s.replace("__ZONAS__", json.dumps(Z, ensure_ascii=False))
 ks = [v["id"] for v in V]
 fuentes = {k: k for k in ks}; fuentes["MAGO"] = "MAGO_ESPALDA"; fuentes["BOLA"] = "BOLA_BARRO"
