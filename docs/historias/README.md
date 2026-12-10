@@ -5,8 +5,11 @@ Dominio del cuentacuentos (`.claude/agents/cuentacuentos.md`): todo lo que el ju
 ## Qué hay y dónde
 
 - **Frases, nombres y aspecto de cada villano:** `datos/villanos_textos.json`. Las soluciones están en `datos/villanos_reglas.json` (de jugabilidad; aquí solo se leen).
-- **Libro de cuentos y leyendas:** `docs/historias/cuentos.md` (por escribir).
-- **Grimorio:** `docs/historias/grimorio.md` (por escribir).
+- **Historia** (raptor, intro, hadas liberadas, guía del menú, mapa, pantallas): `datos/historia.json`; copia legible en `docs/historias/historia.md`.
+- **Libro de cuentos y leyendas:** `datos/libro.json`; copia legible en `docs/historias/cuentos.md`.
+- **Grimorio:** `datos/grimorio.json`; copia legible en `docs/historias/grimorio.md`.
+- **Tutorial:** `datos/tutorial.json` (textos del hada, monstruos, fases, cartel).
+- **Acertijos de los villanos 1–55:** `docs/historias/acertijos.md`.
 
 ## Lo que ya está decidido (del documento de diseño)
 

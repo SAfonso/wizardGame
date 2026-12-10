@@ -1,0 +1,67 @@
+{
+  "raptor": {
+    "nombre": "Cerrojo",
+    "quien": "Un brujo medio urraca que colecciona todo lo que brilla y se ha llevado a las seis hadas a su Torre Gris."
+  },
+  "intro": [
+    "Seis hadas cuidaban del reino: que el agua corriera, que el fuego calentara y que el pan supiera a pan.",
+    "En una torre gris vivía Cerrojo, un brujo medio urraca que coleccionaba todo lo que brilla.",
+    "Botones, llaves, cucharillas… Hasta que pensó que nada brilla tanto como un hada. Y salió de caza con sus jaulas.",
+    "En una sola noche se las llevó a las seis. Sin ellas, la magia se revolvió y las criaturas despertaron de muy mal humor.",
+    "A la mañana siguiente, en la plaza del pueblo, una jaula colgaba en el aire. Y desde dentro, alguien te llamaba…"
+  ],
+  "tutorial_fin": [
+    "¡Tres de tres! La magia oscura de la jaula se queda sin fuerza… ¿Oyes cómo cruje?",
+    "¡Crac! Los barrotes saltan por los aires y El Hada de los Elementos sale volando, libre por fin."
+  ],
+  "menu_guia": [
+    {"boton": "jugar", "texto": "Jugar: seguimos el camino. Cada criatura que venzas nos acerca a la próxima jaula."},
+    {"boton": "mapa", "texto": "El mapa: aquí ves dónde estamos y cuánto falta. Cada hada que liberes hará avanzar el camino."},
+    {"boton": "grimorio", "texto": "El grimorio es tu libro de hechizos. Cada hechizo que lances se queda escrito aquí con su nombre, y los que aún no conoces esperan en sombra. Ábrelo para recordar tus mezclas y ver cuántos te faltan."},
+    {"boton": "libro", "texto": "Y este es el libro de cuentos, el más importante. Las criaturas no te dirán qué les hace daño, pero estos cuentos viejos sí, si los lees con atención. Léelos antes de seguir: cada hada que liberes traerá cuentos nuevos."},
+    {"boton": "bestiario", "texto": "El bestiario: aquí se queda cada criatura que vences, con su nombre de verdad y un poco de su historia."},
+    {"boton": "tutorial", "texto": "Y si un día quieres repasar lo básico, aquí puedes volver a practicar conmigo en la plaza."}
+  ],
+  "hadas": [
+    {"id": "ELEMENTOS", "libera": "tutorial", "texto": [
+      "¡Libre! Gracias, joven mago. Cerrojo nos ha encerrado a las seis hadas, cada una en su jaula, camino de su Torre Gris.",
+      "Sin nosotras, la magia se revuelve y las criaturas se vuelven gruñonas. ¡Hay que liberar a las demás!",
+      "Toma, el libro de cuentos: diez cuentos viejos, y cada uno esconde cómo se vence a alguna criatura."
+    ]},
+    {"id": "AMOR", "libera": 10, "texto": [
+      "¡Libre otra vez! Gracias, mago. Ese Cerrojo me tenía en una jaula con forma de corazón, el muy cursi.",
+      "¿Sabes qué me contó? Que nos guarda para que su torre no esté nunca a oscuras… ni tan sola.",
+      "Te traigo dos cuentos para tu libro. Uno es sobre él."
+    ]},
+    {"id": "HELADA", "libera": 25, "texto": [
+      "¡Brrr, qué gusto volver a moverme! Gracias, mago. Llevo tanto tiempo quieta que se me habían dormido las alas.",
+      "Pasado el bosque empieza el paso helado, mi casa. Allí las criaturas no solo son de algo: también hacen algo.",
+      "Te traigo cuentos nuevos. Léelos antes de seguir: los vas a necesitar."
+    ]},
+    {"id": "SABORES", "libera": 55, "texto": [
+      "¡Por fin! Gracias, mago. ¿Sabes lo aburrido que es estar en una jaula sin probar ni una galleta?",
+      "Cerrojo ya sabe que vienes. Dicen que ha enseñado a algunas criaturas a mentir… pero a los mentirosos se les nota en la boca.",
+      "Te traigo cuentos nuevos para tu libro. ¡Hay uno sobre lenguas muy raras!"
+    ]},
+    {"id": "SOMBRAS", "libera": 105, "texto": [
+      "Gracias, mago. No te asustes de mi capa: lo oscuro no es lo malo, y yo cuido de que todos duerman tranquilos.",
+      "Bajo la luna roja, Cerrojo me encerró con su magia más negra. Su torre ya no está lejos: detrás de la niebla.",
+      "Te dejo cuentos nuevos en el libro. Léelos con la luz encendida."
+    ]},
+    {"id": "MANTIUM", "libera": 165, "texto": [
+      "¡Clinc! ¡Libre! Gracias, mago. Cerrojo me tenía entre sus llaves y sus cucharillas, como un cachivache más.",
+      "Ya solo queda él, solo en su Torre Gris, rodeado de cosas que brillan y de nadie que le hable.",
+      "Te traigo los últimos cuentos. Quizá alguno te diga qué hacer con un brujo que solo quería compañía."
+    ]}
+  ],
+  "mapa": {
+    "titulo": "El camino de las hadas",
+    "paradas": ["la plaza", "la pradera", "el bosque viejo", "el paso helado", "las ruinas", "¿?", "la Torre Gris"]
+  },
+  "pantallas": {
+    "grimorio": {"titulo": "Grimorio", "intro": "Tus hechizos. Cada uno que lanzas queda escrito aquí; los que aún no conoces esperan en sombra."},
+    "libro": {"titulo": "Libro de cuentos y leyendas", "intro": "Cuentos viejos del reino. Quien los lee con atención sabe cómo se vence a cada criatura."},
+    "bestiario": {"titulo": "Bestiario", "intro": "Las criaturas que has vencido, con su nombre de verdad.", "vacio": "Aún no has vencido a ninguna criatura. ¡Ve a por la primera!"}
+  },
+  "revelado": "¡Era {nombre}!"
+}

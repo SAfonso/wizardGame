@@ -1,25 +1,25 @@
 {
   "hada": "El Hada de los Elementos",
   "pasos": {
-    "hola": "¡Hola, joven mago! El Hada de los Elementos, a tu servicio. ¡Vienen monstruos y te voy a ayudar!",
-    "baston": "¡Rápido, coge el bastón! Pulsa Coger.",
+    "hola": "¡Psst! ¡Aquí arriba, en la jaula! Soy El Hada de los Elementos. Cerrojo me ha encerrado… ¡y vienen monstruos!",
+    "baston": "¡Toma, te lanzo un bastón entre los barrotes! Rápido, cógelo: pulsa Coger.",
     "baston_cogido": "¡Bien! Con el bastón lanzas la luz mágica. No quema ni moja: solo tienes que apuntar bien.",
     "rueda": "Abre la rueda y elige por dónde atacar: Alto, Medio o Bajo. Después, pulsa Lanzar.",
-    "lee": "¡Ahí viene uno! Lee lo que dice: cada monstruo se delata y te da una pista de cómo vencerle.",
+    "lee": "¡Ahí viene uno! Lee lo que dice y fíjate en dónde está: sin querer, se delata.",
     "m1": "Ese va por el aire, muy por encima de ti. ¡Apunta hacia arriba!",
     "m2": "Este te mira a la cara. ¿De verdad hace falta apuntar arriba o abajo?",
     "m3": "¿Y este? Escucha lo que dice y fíjate en dónde está. ¡Tú ya sabes hacerlo!",
     "acierto": [
-      "¡Bravo! Uno menos.",
-      "¡Eso es! Ya le vas cogiendo el truco.",
+      "¡Bravo! Uno menos. ¿Has oído? Los barrotes han crujido.",
+      "¡Eso es! La jaula se afloja: ya le vas cogiendo el truco.",
       "¡Lo has descubierto tú solo! Eso es pensar como un mago."
     ],
     "fallo": "¡Casi! Fíjate en cómo reacciona: te dice si te has acercado. Prueba otra vez.",
     "tiempo": "¿Ves la luz que corre alrededor de la rueda? Es tu tiempo: elige antes de que se acabe.",
-    "fin": "La luz mágica se apaga. Ahora mandan Fuego, Agua, Tierra y Aire. ¡Cada villano te dice qué le hace daño!",
-    "consejo_elementos": "Mira cómo es y escucha lo que dice: ¿de qué está hecho? Piensa qué elemento le hace daño.",
+    "fin": "La luz mágica se apaga: ahora mandan Fuego, Agua, Tierra y Aire. Los monstruos no te dirán qué les hace daño… pero el libro de cuentos, sí.",
+    "consejo_elementos": "Mira bien cómo es y escucha lo que dice: ¿de qué está hecho? Piensa qué elemento le hace daño.",
     "consejo_alturas": "¡Vuelven las alturas! Primero elige por dónde atacar y después el elemento.",
-    "consejo_tipos": "Tras el elemento, elige el tipo: disparo, explosión, escudo, golpe o mutación. ¡Mira cómo se comporta!"
+    "consejo_tipos": "Tras el elemento, elige el tipo: disparo, explosión, escudo, golpe o mutación. ¡Mira cómo se comporta y acuérdate de los cuentos!"
   },
   "monstruos": [
     {
