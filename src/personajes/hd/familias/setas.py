@@ -17,7 +17,7 @@ BABA = tonos(["#f4fcc8", "#cfe07e", "#9cb04c", "#647430", "#3a4a1c"], 7)
 IRIS = ["#fff4b0", "#ffd65a", "#f0a030", "#b8601a", "#6a2c0c"]
 PIEDRA = tonos(["#b8b0a4", "#8a8276", "#625c54", "#403c38"], 6)
 HIERBA = tonos(["#c4e87c", "#8cc04c", "#5a9034", "#346026", "#1c3a18"], 8)
-VELO = tonos(["#ffffff", "#f2efe8", "#d2cbc0", "#9a9086"], 6)                  # restos del velo de las setas jóvenes
+VELO = tonos(["#fff8e8", "#f2e4c8", "#d8c4a0", "#a88e6c", "#6e5640"], 7)       # restos del velo de las setas jóvenes, crema
 AGUA = ["#ffffff", "#d8ecf4", "#9cc4d4", "#5a8496", "#2e4c5a"]
 
 
@@ -105,14 +105,28 @@ def mata(C, x, y, rnd, n=None, alto=(4, 11)):
 
 
 def micelio(C, cx, base, e, rnd, hacia=None):
-    """Hilos blancos del micelio que corren por la tierra desde el pie (y, si se da, hacia otra seta)."""
+    """Hilos del micelio que asoman de la tierra al pie de la seta: finos, curvos y ramificados, que se pierden en la tierra."""
     destinos = hacia or [(cx + rnd.uniform(-22, 22) * e, base + rnd.uniform(0, 3)) for _ in range(4)]
+    sol = C.dueno >= 0
+    def hilo(pts, fuerza):
+        for k, (x, y) in enumerate(pts):
+            f = fuerza * (1 - k / len(pts)) ** 0.7                                 # se adelgaza y se hunde en la tierra
+            xi, yi = int(round(x)), int(round(y))
+            if 0 <= xi < C.w and 0 <= yi < C.h and sol[yi, xi]:
+                C.tinte(C.elipse(xi, yi, 0.5, 0.5), "#e4d8c0", f)
+                if k % 2 == 0 and yi + 1 < C.h and sol[yi + 1, xi]: C.oscurece(C.elipse(xi, yi + 1, 0.5, 0.5), 1 - 0.18 * f)
     for (x1, y1) in destinos:
-        pts = curva([(cx, base + 1), ((cx + x1) / 2 + rnd.uniform(-3, 3), (base + y1) / 2 + rnd.uniform(1, 3)), (x1, y1)], 8, cerrada=False)
-        sol = C.dueno >= 0
-        C.trazo(pts, "#cfc4b0", solo=sol)
-        C.trazo([(x, y + 1) for x, y in pts[::3]], "#5a4430", solo=sol)
-        for x, y in pts[2::5]: C.px([(x, y - 1)], "#f4ecdc")
+        L = math.hypot(x1 - cx, y1 - base) + 1e-9; nx, ny = -(y1 - base) / L, (x1 - cx) / L
+        pts = curva([(cx, base + 1)] + [(cx + (x1 - cx) * t + nx * rnd.uniform(-2.5, 2.5), base + 1 + (y1 - base - 1) * t + rnd.uniform(-0.6, 1.4))
+                                         for t in (0.3, 0.6)] + [(x1, y1)], 6, cerrada=False)
+        pts = pts[:int(len(pts) * rnd.uniform(0.6, 0.85))]                         # el hilo se mete en la tierra antes de llegar
+        hilo(pts, 0.6)
+        for j in range(2):                                                          # ramitas que salen del hilo
+            i0 = rnd.randrange(len(pts) // 4, max(len(pts) // 4 + 1, len(pts) - 2)); x0, y0 = pts[i0]
+            a = math.atan2(y1 - base, x1 - cx) + rnd.choice((-1, 1)) * rnd.uniform(0.5, 1.1); l = rnd.uniform(3, 6)
+            br = curva([(x0, y0), (x0 + math.cos(a) * l * 0.5, y0 + math.sin(a) * l * 0.5 + rnd.uniform(-0.6, 0.6)),
+                        (x0 + math.cos(a) * l, y0 + math.sin(a) * l * 0.6)], 4, cerrada=False)
+            hilo(br, 0.45)
 
 
 def gota(C, x, y, L, e, rnd):
@@ -150,18 +164,23 @@ def seta_en(C, cx, base, e, rnd, somb=SOMBRERO, grietas=1.0, alto=1.0, tierra=No
     lam_pts = [(-34.4, -37.6), (-30, -40.2), (-22, -43.2), (-12, -45.4), (0, -46.2), (12, -45.4), (22, -43.2), (30, -40.2), (34.4, -37.6),
                (30.5, -35.4), (22, -33.8), (11, -32.8), (0, -32.4), (-11, -32.8), (-22, -33.8), (-30.5, -35.4)]
     lam = C.poly(curva([P(x, y) for x, y in lam_pts], 8))
-    gx, gy = P(0, -39.0)                                                           # donde convergen: el arranque del pie
-    ang = np.arctan2((C.yy - gy) * 4.2, C.xx - gx)
-    rr = np.clip(np.hypot((C.xx - gx) / (34 * e), (C.yy - gy) / (6 * e)), 0, 1)
-    raya = np.sin(ang * 34)
+    # las láminas convergen hacia el eje del pie (escondido dentro del pie): cada una, una placa fina con su canto
+    # claro del lado de la luz y el surco oscuro al lado; junto al pie y bajo el labio, lo más hondo
+    gx, gy = P(0, -33.0)
+    ang = np.arctan2((C.yy - gy) * 1.35, C.xx - gx)
+    rr = np.clip(np.hypot((C.xx - gx) / (34 * e), (C.yy - gy) / (9 * e)), 0, 1)
+    q = (ang * 24 / (2 * math.pi)) % 1.0
     col_y = np.where(lam, C.yy, np.nan)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         ytop = np.nanmin(col_y, axis=0); ybot = np.nanmax(col_y, axis=0)
     fv = np.clip((C.yy - ytop) / np.maximum(1, ybot - ytop), 0, 1)                 # 0 junto al canto de delante, 1 en el de detrás
-    I = 0.2 + 0.32 * fv + 0.22 * rr ** 1.2 - 0.26 * (raya < -0.3) + 0.18 * ((raya > 0.7) & (fv > 0.2))
-    I = I - 0.14 * np.clip((C.xx - gx) / (34 * e), 0, 1) - 0.12 * (fv < 0.2)       # bajo el canto de delante, lo más hondo
-    C.pieza(lam, C.color(np.clip(np.nan_to_num(I), 0, 1), LAMINA, dither=0.2), perfil=LAMINA[7])
+    nitido = np.clip((rr - 0.3) / 0.3, 0, 1)                                        # junto al pie las láminas se juntan en la sombra
+    lado_luz = C.xx < gx + 6 * e
+    I = 0.14 + 0.36 * rr ** 0.9 + 0.1 * fv - 0.12 * np.clip((C.xx - gx) / (34 * e), 0, 1)
+    I = I - 0.26 * (q < 0.3) * nitido + np.where(lado_luz, 0.16, 0.07) * ((q >= 0.3) & (q < 0.45)) * nitido
+    I = I - 0.12 * (fv < 0.18)                                                      # la sombra del labio sobre las láminas
+    C.pieza(lam, C.color(np.clip(np.nan_to_num(I), 0, 1), LAMINA, dither=0.08), perfil=LAMINA[7])
     canto_det = lam & ~np.roll(lam, -1, 0)                                         # el canto de detrás, con su grosor
     C.rgb[canto_det] = rgb(somb[5]); C.rgb[lam & np.roll(canto_det, -1, 0)] = rgb(somb[7])
     # ---- pie: columna que se ensancha hacia la base, carne fibrosa; arranca de las láminas
@@ -169,43 +188,74 @@ def seta_en(C, cx, base, e, rnd, somb=SOMBRERO, grietas=1.0, alto=1.0, tierra=No
                P(-11.6, 1), P(-12.4, -6), P(-8.8, -14), P(-7.4, -24), P(-7.9, -32)]
     pie = C.poly(curva(pie_pts, 8))
     Ip = I_columna(C, pie, spec=0.12)
-    C.pieza(pie, C.color(Ip, PIE, dither=0.35), perfil=PIE[8])
-    for k in range(int(34 * e)):                                                  # fibras a lo largo del pie
-        x0 = rnd.uniform(-8, 8); y0 = rnd.uniform(-36, -4); L = rnd.uniform(3, 8)
-        x1 = x0 * (1 + L * 0.012)
-        c = PIE[1] if x0 < -2 else (PIE[4] if x0 > 3 else PIE[3])
-        C.trazo([P(x0, y0), P(x1, y0 + L)], c, solo=pie)
-    pb = pie & (C.yy > P(0, -12)[1])                                              # la base, manchada de tierra y magulladuras
-    fb = np.clip((C.yy - P(0, -12)[1]) / (12 * e), 0, 1)[pb] * 0.45
-    C.rgb[pb] = (C.rgb[pb] * (1 - fb[:, None]) + np.array(rgb("#7a5838")) * fb[:, None]).astype(np.uint8)
-    for k in range(int(8 * e)):                                                   # granitos de tierra pegados
-        C.px([P(rnd.uniform(-10, 10), rnd.uniform(-6, 0))], rnd.choice([TIERRA_H[4], TIERRA_H[6]]))
+    C.pieza(pie, C.color(Ip, PIE, dither=0.2), perfil=PIE[8])
+    filas = np.where(pie.any(axis=1))[0]
+    cen = {y: (np.where(pie[y])[0][0] + np.where(pie[y])[0][-1] + 1) / 2 for y in filas}
+    hw_ = {y: (np.where(pie[y])[0][-1] + 1 - np.where(pie[y])[0][0]) / 2 for y in filas}
+    def en_pie(sx, y):                                                             # un punto del cilindro: sx de -1 a 1 de un lado al otro
+        y = int(round(y))
+        if y not in cen: return None
+        return int(round(cen[y] + sx * (hw_[y] - 0.6))), y
+    nf = int(5 + 2 * e)
+    columnas = np.linspace(-0.82, 0.82, nf) + np.array([rnd.uniform(-0.11, 0.11) for _ in range(nf)])
+    for sx0 in columnas:                                                           # fibras que siguen el cilindro: surco y su canto claro
+        y = rnd.uniform(-38, -30)
+        while y < -1:
+            L = rnd.uniform(4, 11); sx = sx0 + rnd.uniform(-0.05, 0.05)
+            for yy in np.arange(P(0, y)[1], P(0, min(-0.5, y + L))[1]):
+                sx += rnd.uniform(-0.012, 0.012)
+                q = en_pie(sx, yy)
+                if q is None or not pie[q[1], q[0]]: continue
+                x, yi = q
+                C.rgb[yi, x] = (C.rgb[yi, x] * (0.8 if sx < 0.2 else 0.78)).astype(np.uint8)
+                if sx < 0.45 and pie[yi, x - 1]:
+                    C.rgb[yi, x - 1] = (C.rgb[yi, x - 1] * 1.1).clip(0, 255).astype(np.uint8)
+            y += L + rnd.uniform(2.5, 7)                                           # la fibra se corta y sigue un poco más abajo
+    for k in range(int(6 * e)):                                                    # escamas levantadas: canto claro arriba, sombra debajo
+        sx = rnd.uniform(-0.8, 0.75); y = P(0, rnd.uniform(-14, -3))[1]
+        q = en_pie(sx, y)
+        if q is None: continue
+        x, yy = q; w = rnd.choice((2, 2, 3))
+        for dx in range(w):
+            if pie[yy, x + dx]: C.rgb[yy, x + dx] = (C.rgb[yy, x + dx] * (1.12 if sx < 0.3 else 1.04)).clip(0, 255).astype(np.uint8)
+            if pie[yy + 1, x + dx + 1]: C.rgb[yy + 1, x + dx + 1] = (C.rgb[yy + 1, x + dx + 1] * 0.72).astype(np.uint8)
+    # la base, sucia de tierra que sube de forma irregular, con salpicaduras y granitos pegados
+    lim = P(0, -7.5)[1] + np.sin(C.xx * 0.55 + 1.3) * 1.6 * e + np.sin(C.xx * 1.7) * 0.8
+    pb = pie & (C.yy > lim - 2)
+    fb = (np.clip((C.yy - lim) / (8 * e), 0, 1) ** 0.8 * 0.5)[pb]
+    C.rgb[pb] = (C.rgb[pb] * (1 - fb[:, None]) + np.array(rgb("#6e4e30")) * fb[:, None]).astype(np.uint8)
+    for k in range(int(4 * e)):                                                    # granitos de tierra pegados, con su luz
+        q = en_pie(rnd.uniform(-0.85, 0.85), P(0, rnd.uniform(-4, 0))[1])
+        if q is None: continue
+        C.px([q], TIERRA_H[3]); C.px([(q[0] + 1, q[1] + 1)], TIERRA_H[6]); C.px([(q[0] - 0.2, q[1] - 0.6)], TIERRA_H[1])
     ys0 = P(0, -39)[1]; ys1 = P(0, -24)[1]                                         # la sombra que echa el sombrero sobre el pie
     f = np.clip((C.yy - ys0) / (ys1 - ys0), 0, 1)
     sel = pie & (C.yy < ys1)
     C.rgb[sel] = (C.rgb[sel] * (0.42 + 0.58 * f[sel])[:, None]).astype(np.uint8)
     # ---- anillo: membrana que cuelga del pie, con pliegues que se abren hacia abajo y el borde rasgado
     ay = -20.5
-    an_pts = [P(x, ay - 3.0 + 0.9 * (1 - (x / 8.0) ** 2)) for x in np.linspace(-7.7, 8.1, 5)]
-    an_pts += [P(10.4, ay - 0.4), P(12.6, ay + 2.6)]
-    xs_b = np.linspace(12.4, -12.0, 12)
+    an_pts = [P(-6.8, ay - 3.4), P(-3.5, ay - 3.9), P(0, ay - 4.1), P(3.5, ay - 3.9), P(7.0, ay - 3.4),    # nace de dentro del pie
+              P(8.6, ay - 1.8), P(9.9, ay + 0.8), P(10.7, ay + 3.2)]                                # y cae como una falda
+    xs_b = np.linspace(10.6, -10.4, 15)
     for k, x in enumerate(xs_b):
-        y = ay + 3.8 + 1.4 * (1 - (x / 12.3) ** 2) + (0.9 if k % 3 == 1 else 0) + rnd.uniform(-0.4, 0.6)   # festón irregular
+        hondo = math.sqrt(max(0.0, 1 - (x / 11.2) ** 2))                           # el borde de abajo es media elipse: cuelga hacia delante
+        y = ay + 3.4 + 2.8 * hondo
+        y += (1.0 * math.sin(2 * math.pi * x / 5.6 + 0.7) + rnd.uniform(-0.45, 0.45)) * min(1.0, hondo * 1.6)   # ondulado, más en el centro
         an_pts.append(P(x, y))
-        if k == 3: an_pts += [P(x - 0.5, y - 2.4), P(x - 1.2, y - 0.2)]          # un desgarrón que sube
-        if k == 8: an_pts += [P(x - 0.4, y + 1.8)]                                 # un jirón que cuelga más
-    an_pts += [P(-12.2, ay + 2.4), P(-10.0, ay - 0.6)]
+        if k == 5: an_pts += [P(x - 0.4, y - 2.8), P(x - 1.0, y - 0.4)]          # un desgarrón que sube
+        if k == 10: an_pts += [P(x - 0.5, y + 2.0), P(x - 1.0, y + 0.3)]          # un jirón que cuelga más
+    an_pts += [P(-10.5, ay + 3.0), P(-9.6, ay + 0.6), P(-8.4, ay - 1.8)]
     an = C.poly(curva(an_pts, 5))
-    ytp = P(0, ay - 3.0)[1]; vf = np.clip((C.yy - ytp) / (8 * e), 0, 1)
-    t = np.clip((C.xx - cx - 0.3 * e) / ((8.0 + 4.4 * vf) * e), -1, 1)
+    ytp = P(0, ay - 4.0)[1]; vf = np.clip((C.yy - ytp) / (8.5 * e), 0, 1)
+    t = np.clip((C.xx - cx - 0.3 * e) / ((8.2 + 3.6 * vf) * e), -1, 1)
     u = (C.xx - cx) / (1 + 0.55 * vf)                                              # los pliegues se abren en abanico
     pl = np.sin(2 * math.pi * u / (3.6 * e) + 0.7) * 0.6 + np.sin(2 * math.pi * u / (6.1 * e) + 2.1) * 0.3
-    Ia = C._I(t + pl * vf ** 0.5, -0.1 + 0.45 * vf, np.sqrt(np.clip(1 - t * t, 0.05, 1)), spec=0.12)
+    Ia = C._I(t + pl * vf ** 0.5, -0.25 + 0.6 * vf, np.sqrt(np.clip(1 - t * t, 0.05, 1)), spec=0.12)
     Ia = Ia - 0.18 * (pl < -0.45) * vf                                             # el fondo de cada pliegue
-    C.pieza(an, C.color(np.clip(Ia, 0, 1), PIE, dither=0.3), perfil=PIE[7])
-    C.trazo([P(-7.4, ay - 2.6), P(-4, ay - 2.1), P(1, ay - 2.0)], PIE[0], solo=an)  # canto de arriba, plegado, a la luz
-    C.rgb[an & ~np.roll(an, -1, 0)] = rgb(PIE[6])                                  # el filo rasgado, fino y en sombra
-    C.oscurece(an & (C.yy < P(0, ay - 1.2)[1]) & (C.xx > cx + 2 * e), 0.82)
+    C.pieza(an, C.color(np.clip(Ia, 0, 1), PIE, dither=0.25))                      # sin perfil: sale del pie, no está pegado
+    filo = an & ~np.roll(an, -1, 0) & (C.yy > P(0, ay + 1)[1])                      # el filo rasgado: se ve su grosor, más oscuro a la derecha
+    fl = np.clip((C.xx - cx) / (11 * e), -1, 1)
+    C.rgb[filo] = (C.rgb[filo] * (0.8 - 0.14 * (fl[filo] + 1) / 2)[:, None]).astype(np.uint8)
     for k in range(1, 5):                                                          # sombra de contacto del anillo sobre el pie
         sh = np.roll(np.roll(an, k, 0), (k + 1) // 2, 1)
         sel = pie & ~an & sh
@@ -242,18 +292,21 @@ def seta_en(C, cx, base, e, rnd, somb=SOMBRERO, grietas=1.0, alto=1.0, tierra=No
     sp = [(x, y if y > -45 else -44 + (y + 44) * h) for x, y in sp]
     cap = C.poly(curva([P(x, y) for x, y in sp], 10))
     Ic = C.I_esfera(*P(-5 + brillo_dx, -55), 40 * e, 31 * e * h, spec=0.38, brillo=9)
-    C.pieza(cap, C.color(np.clip(Ic, 0, 1), somb, dither=0.4), perfil=somb[7])
-    # el canto: el borde se enrolla hacia abajo y se ve su grosor (labio claro arriba, vuelta oscura debajo)
-    zona_b = cap & (C.yy > P(0, -48)[1])
-    b1 = zona_b & ~np.roll(cap, -1, 0)
-    b2 = zona_b & np.roll(cap, -1, 0) & ~np.roll(cap, -2, 0)
-    b3 = zona_b & np.roll(cap, -2, 0) & ~np.roll(cap, -3, 0)
-    b4 = zona_b & np.roll(cap, -3, 0) & ~np.roll(cap, -4, 0)
+    fina = tonos(somb, 18)                                                         # rampa fina: el tramado funde sin cuadrícula
+    C.pieza(cap, C.color(np.clip(Ic, 0, 1), fina, dither=0.22), perfil=somb[7])
+    # el labio: el borde se enrolla hacia abajo y se ve su grosor, más grueso delante (cerca) y fino a los lados;
+    # su cara mira al frente: arriba coge luz, abajo se mete en sombra; un surco lo separa de la cúpula
+    cy_ = np.where(cap, C.yy, -1).max(axis=0).astype(float)                       # el canto de abajo, columna a columna
+    xr = (C.xx[0] - cx) / (36 * e)
+    th = (1.5 + 1.6 * np.clip(1 - xr ** 2, 0, 1)) * e + 0.6
+    v = (C.yy - (cy_ - th)[None, :]) / th[None, :]
+    labio = cap & (v > 0) & (np.abs(xr) < 1.0)[None, :]
     izq = np.clip(1 - (C.xx - cx + 30 * e) / (70 * e), 0, 1)                        # más luz cuanto más a la izquierda
-    C.rgb[b1] = (C.rgb[b1] * 0.62).astype(np.uint8)
-    C.rgb[b2] = (C.rgb[b2] * (0.85 + 0.2 * izq[b2])[:, None]).clip(0, 255).astype(np.uint8)
-    C.rgb[b3] = (C.rgb[b3] * (1.08 + 0.3 * izq[b3])[:, None]).clip(0, 255).astype(np.uint8)
-    C.rgb[b4] = (C.rgb[b4] * 0.82).astype(np.uint8)                                 # el surco por encima del labio
+    Il = (0.86 - 0.62 * np.clip(v, 0, 1) ** 0.9) * (0.62 + 0.45 * izq)
+    C.rgb[labio] = C.color(np.clip(Il, 0, 1), fina, dither=0.12)[labio]
+    surco = cap & (v > -1.0) & (v <= 0) & (np.abs(xr) < 0.97)[None, :]
+    C.oscurece(surco, 0.74)
+    C.rgb[labio & (v > 0) & (v < 0.36) & (izq > 0.45)] = (C.rgb[labio & (v > 0) & (v < 0.36) & (izq > 0.45)] * 1.12).clip(0, 255).astype(np.uint8)
     # cutícula agrietada: placas con la arista de arriba clara y, en las grietas, la carne pálida
     if grietas > 0:
         n = int(30 * grietas)
@@ -272,7 +325,7 @@ def seta_en(C, cx, base, e, rnd, somb=SOMBRERO, grietas=1.0, alto=1.0, tierra=No
         zona = cap & ndimage.binary_erosion(cap, iterations=int(3 * e) + 1) & (C.yy < P(0, -48)[1])
         grieta = zona & ((ds[..., 1] - ds[..., 0]) < 0.75)
         abomb = np.clip((ds[..., 1] - ds[..., 0]) / (5 * e), 0, 1)
-        C.rgb[zona & ~grieta] = C.color(np.clip(Ic * (0.8 + 0.25 * abomb), 0, 1), somb, dither=0.4)[zona & ~grieta]
+        C.rgb[zona & ~grieta] = C.color(np.clip(Ic * (0.8 + 0.25 * abomb), 0, 1), fina, dither=0.22)[zona & ~grieta]
         for k in range(n):                                                         # cada placa, un poco distinta
             C.tinte(zona & (cel == k) & ~grieta, rnd.choice([somb[1], somb[5], somb[3]]), rnd.uniform(0.04, 0.14))
         sombra = zona & np.roll(grieta, -1, 0) & ~grieta                          # canto de abajo de la placa de encima
@@ -341,12 +394,17 @@ def velo(C, cap, libre, cx, cy, rx, ry, rnd, n):
         if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 > 1 or not libre[int(y), int(x)]: continue
         if any(math.hypot(x - a, y - b) < 5 for a, b in puestos): continue
         puestos.append((x, y))
-        r = rnd.uniform(1.6, 2.7); pts = [(x + r * math.cos(a) * rnd.uniform(0.6, 1.15), y + r * 0.75 * math.sin(a) * rnd.uniform(0.6, 1.15)) for a in np.linspace(0, 2 * math.pi, 7, endpoint=False)]
+        r = rnd.uniform(1.9, 3.0)
+        pts = [(x + r * math.cos(a) * rnd.uniform(0.55, 1.2), y + r * 0.88 * math.sin(a) * rnd.uniform(0.55, 1.2))
+               for a in np.linspace(0, 2 * math.pi, 9, endpoint=False) + rnd.uniform(0, 0.6)]
         m = C.poly(pts) & cap
-        if m.sum() < 2: continue
-        C.oscurece(np.roll(np.roll(m, 1, 0), 1, 1) & ~m & cap, 0.7)               # sombra del copo sobre el sombrero
-        C.rgb[m] = C.color(np.clip(C.I_esfera(x - 0.6, y - 0.7, r * 1.3, r, spec=0.1) * 0.9 + 0.1, 0, 1), VELO, dither=0.2)[m]
-        C.rgb[m & ~np.roll(m, -1, 0)] = rgb(VELO[4])                          # el canto del copo, levantado
+        if m.sum() < 3: continue
+        sh1 = np.roll(np.roll(m, 1, 0), 1, 1) & ~m & cap; sh2 = np.roll(np.roll(m, 2, 0), 2, 1) & ~m & cap & ~sh1
+        C.oscurece(sh1, 0.62); C.oscurece(sh2, 0.82)                               # sombra del copo sobre el sombrero, abajo a la derecha
+        Iv = C.I_esfera(x - 0.8, y - 0.8, r * 1.2, r, spec=0.1) * 0.62 + 0.12
+        C.rgb[m] = C.color(np.clip(Iv, 0, 1), VELO, dither=0.1)[m]
+        C.rgb[m & ~np.roll(np.roll(m, -1, 0), -1, 1)] = rgb(VELO[5])               # el canto de abajo a la derecha, levantado y en sombra
+        C.rgb[m & ~np.roll(np.roll(m, 1, 0), 1, 1) & np.roll(np.roll(m, -1, 0), -1, 1)] = rgb(VELO[0])   # el de arriba a la izquierda coge luz
         hechos += 1
 
 
@@ -375,14 +433,18 @@ def corro():
     C = Comp(128, 100); rnd = random.Random(440)
     tierra = suelo(C, 64, 90, 62, rnd, [(31, 3.6, 16), (64, 4.5, 20), (98, 3.4, 14)], ry=7.5)
     micelio(C, 64, 91, 1.0, rnd, hacia=[(98, 90), (31, 91), (8, 93), (120, 92)])
-    d = seta_en(C, 98, 89, 0.72, rnd, somb=SOMB_JOVEN, grietas=0.3, alto=1.12, tierra=tierra, brillo_dx=9, gotas=[(30, 3)])
+    d = seta_en(C, 98, 89, 0.72, rnd, somb=SOMB_JOVEN, grietas=0.3, alto=1.12, tierra=tierra, brillo_dx=24, gotas=[(30, 3)])
     i = seta_en(C, 31, 90, 0.8, rnd, somb=SOMB_JOVEN, grietas=0.5, alto=1.06, tierra=tierra, gotas=[(-28, 3.5)])
     c = seta_en(C, 64, 91, 1.0, rnd, tierra=tierra, gotas=[(-24, 4.5), (13, 3.6), (32.5, 5.0)])
     # el sombrero grande tapa la luz al de la derecha: su lado pegado al grande queda en sombra
     dist = ndimage.distance_transform_edt(~c["cap"])
     der = (C.dueno >= d["i0"]) & (C.dueno < d["i1"]) & d["cap"] & ~c["cap"]
-    sel = der & (dist < 9)
-    C.rgb[sel] = (C.rgb[sel] * (0.45 + 0.55 * (dist[sel] / 9) ** 0.8)[:, None]).astype(np.uint8)
+    proy = np.zeros_like(der)                                                       # la sombra que proyecta, hacia abajo a la derecha
+    for k in range(1, 9): proy |= np.roll(np.roll(c["cap"], k, 1), int(k * 0.7), 0)
+    f = 0.34 + 0.66 * np.clip(dist / 20, 0, 1) ** 0.9
+    f = np.where(proy, np.minimum(f, 0.4 + 0.035 * dist), f)
+    sel = der & (f < 1)
+    C.rgb[sel] = (C.rgb[sel] * f[sel][:, None]).astype(np.uint8)
     izq = (C.dueno >= i["i0"]) & (C.dueno < i["i1"]) & i["cap"] & ~c["cap"]
     sel = izq & (dist < 4)
     C.rgb[sel] = (C.rgb[sel] * (0.7 + 0.3 * dist[sel] / 4)[:, None]).astype(np.uint8)
@@ -390,7 +452,7 @@ def corro():
     zona = lambda s_: s_["cap"] & ndimage.binary_erosion(s_["cap"], iterations=2) & ~ndimage.binary_dilation(c["cap"], iterations=3) & (C.dueno >= s_["i0"]) & (C.dueno < s_["i1"])
     velo(C, d["cap"], zona(d), 106, 89 - 56 * 0.72, 15, 10, rnd, 6)
     velo(C, i["cap"], zona(i), 24, 90 - 56 * 0.8, 17, 11, rnd, 6)
-    rocio(C, zona(i), [(14, 49), (21, 42), (33, 37), (11, 43)])
+    # (sin rocío: sus gotitas azuladas se confundían con los copos)
     collar(C, 98, 89, 0.72, rnd); collar(C, 31, 90, 0.8, rnd); collar(C, 64, 91, 1.0, rnd)     # cada pie se hunde en la tierra
     musgo(C, 47, 93, 6, rnd); musgo(C, 84, 92.5, 5, rnd); musgo(C, 10, 93.5, 5, rnd)
     for x, y in [(5, 94), (17, 93), (44, 93.5), (80, 93), (116, 93.5), (60, 95)]:

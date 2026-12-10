@@ -17,26 +17,35 @@ PATA = tonos(["#b4a494", "#867868", "#5e5250", "#3e3438", "#241e24"], 8)        
 OJO_P = ["#ffe6a0", "#e0a048", "#a86426", "#6a3814", "#2e160a"]                    # ojo compuesto, ámbar
 
 
-def borde_roto(pts, rotos, rnd, n=10, prof=2.4):
-    """Contorno de una hoja: curva suave, y en los tramos rotos, mordiscos irregulares hacia dentro."""
+def borde_roto(pts, rotos, rnd, n=10, prof=2.4, desgaste=0.8, muescas=()):
+    """Contorno de una hoja: curva suave gastada por todo el borde (nunca un tramo limpio); en los tramos rotos,
+    mordiscos irregulares hacia dentro; y muescas en V (desgarrones) en los sitios que se den (tramo, hondura, anchura)."""
     dens = curva(pts, n)
     cx = sum(p[0] for p in pts) / len(pts); cy = sum(p[1] for p in pts) / len(pts)
+    N = len(dens)
+    suave = np.array([rnd.uniform(-1, 1) for _ in dens])
+    suave = np.convolve(np.r_[suave[-3:], suave, suave[:3]], [0.1, 0.15, 0.2, 0.2, 0.2, 0.15, 0.1], "same")[3:-3] * 1.6
     ruido = np.array([rnd.uniform(0, 1) for _ in dens])
-    ruido = np.convolve(np.r_[ruido[-2:], ruido, ruido[:2]], [0.2, 0.25, 0.3, 0.25, 0.2], "same")[2:-2] / 1.2
+    ruido = np.convolve(np.r_[ruido[-1:], ruido, ruido[:1]], [0.3, 0.45, 0.3], "same")[1:-1] / 1.05
     out, tramo_roto = [], []
     for i, (x, y) in enumerate(dens):
+        dx, dy = cx - x, cy - y; L = math.hypot(dx, dy) + 1e-9
         roto = (i // n) in rotos
+        d = 0.35 + suave[i] * desgaste                                              # el borde gastado, siempre algo irregular
         if roto:
-            dx, dy = cx - x, cy - y; L = math.hypot(dx, dy) + 1e-9
-            d = ruido[i] * prof + (1.4 if rnd.random() < 0.12 else 0)          # algún desgarrón más hondo
-            x, y = x + dx / L * d, y + dy / L * d
-        out.append((x, y)); tramo_roto.append(roto)
+            d += ruido[i] * prof + (1.6 if rnd.random() < 0.14 else 0)             # papel roto: dientes y algún desgarrón más hondo
+        for (seg, hond, anch) in muescas:                                           # desgarrones en V
+            k = abs(i - seg * n)
+            if k < anch:
+                d += hond * (1 - k / anch) ** 1.3; roto = True
+        out.append((x + dx / L * d, y + dy / L * d)); tramo_roto.append(roto)
     return out, tramo_roto
 
 
-def hoja_papel(C, pts, rotos, raiz, punta, ancho, rnd, ang_texto, doblez=None, mancha=None, arrugas=(), paso=3.0, comba=0.0):
+def hoja_papel(C, pts, rotos, raiz, punta, ancho, rnd, ang_texto, doblez=None, mancha=None, arrugas=(), paso=3.0, comba=0.0,
+               luz_max=1.0, muescas=()):
     """Una página arrancada que hace de ala: curvada, con un pliegue a lo largo, texto impreso y bordes gastados."""
-    contorno, roto = borde_roto(pts, rotos, rnd)
+    contorno, roto = borde_roto(pts, rotos, rnd, muescas=muescas)
     m = C.poly(contorno)
     ax, ay = raiz; bx, by = punta; dx, dy = bx - ax, by - ay; L = math.hypot(dx, dy)
     ux, uy = dx / L, dy / L; px_, py_ = -uy, ux
@@ -47,7 +56,7 @@ def hoja_papel(C, pts, rotos, raiz, punta, ancho, rnd, ang_texto, doblez=None, m
     nx = px_ * (k * 0.45 + lado) + ux * (t - 0.4) * 0.35                          # y la punta se curva un poco hacia arriba
     ny = py_ * (k * 0.45 + lado) + uy * (t - 0.4) * 0.35
     I = C._I(nx, ny, np.ones_like(nx), spec=0.06) * 0.8 + C.I_borde(m) * 0.25
-    I = np.clip(0.22 + 0.78 * I, 0, 1)
+    I = np.clip(0.22 + (luz_max - 0.22) * I, 0, 1)                               # las alas de debajo nunca llegan al blanco
     # la esquina doblada: la parte que queda más allá de la línea del doblez se dobla encima
     esquina = None
     if doblez:
@@ -68,7 +77,12 @@ def hoja_papel(C, pts, rotos, raiz, punta, ancho, rnd, ang_texto, doblez=None, m
         luz_lado = ((-ly) * -0.62 + lx * -0.78) > 0
         I = np.where(en, I + np.sign(dc) * (0.07 if luz_lado else -0.07) * np.clip(np.abs(dc) / 3, 0, 1), I)
         cortes.append((dc, en, luz_lado, q0, q1, (-ly, lx)))
-    I = np.clip(I, 0, 1)
+    # el margen del papel se comba: donde el borde mira a la luz se aclara un poco; donde no, cae a la sombra
+    sm0 = ndimage.gaussian_filter(m.astype(float), 1.6); gy0, gx0 = np.gradient(sm0)
+    nn0 = np.hypot(gx0, gy0) + 1e-9; luz0 = (-gx0 / nn0) * -0.62 + (-gy0 / nn0) * -0.78
+    cerca = np.clip(1 - ndimage.distance_transform_edt(m) / 5.0, 0, 1)
+    I = I + cerca * np.where(luz0 < 0, 0.42 * luz0, 0.08 * luz0)
+    I = np.clip(I, 0, luz_max)
     col = C.color(I, PAPEL, dither=0.3)
     C.pieza(m, col, perfil=PAPEL[8])
     vis = m.copy()
@@ -91,12 +105,14 @@ def hoja_papel(C, pts, rotos, raiz, punta, ancho, rnd, ang_texto, doblez=None, m
         on = np.zeros(400, bool); x = r2.randint(0, 3) if r2.random() < 0.85 else r2.randint(4, 7)   # sangría de párrafo
         largo = 400 if r2.random() > 0.15 else r2.randint(180, 215)               # alguna línea acaba antes: fin de párrafo
         while x < largo:
-            w = r2.randint(1, 6) if paso < 3 else r2.randint(2, 7); on[x:x + w] = True; x += w + r2.choice((1, 1, 2))
+            w = r2.choice((1, 2, 2, 3, 3, 4, 5, 6, 7, 9)); on[x:x + w] = True; x += w + r2.choice((1, 1, 1, 2))
         sel = renglon & (fila == f)
         texto[sel] = on[np.clip(ui[sel] + 200, 0, 399)]
     texto &= (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] < 0.9)          # trazo de letra irregular
-    a_t = (0.12 + 0.5 * I)[texto][:, None]                                         # en la sombra la letra casi se pierde
-    C.rgb[texto] = (C.rgb[texto] * (1 - a_t) + np.array(rgb("#2e2620")) * a_t).astype(np.uint8)
+    a_t = np.clip((I - 0.26) * 1.1, 0.03, 0.5)[texto][:, None]                     # en la sombra la letra casi se pierde
+    base_t = C.rgb[texto].astype(float)
+    letra = base_t * 0.38 + np.array(rgb("#3a2c20"), float) * 0.3                # tinta parda que se embebe en el papel
+    C.rgb[texto] = (base_t * (1 - a_t / 0.5) + letra * (a_t / 0.5)).clip(0, 255).astype(np.uint8)
     for (dc, en, luz_lado, q0, q1, (nx_, ny_)) in cortes:                           # la arruga: arista clara y surco oscuro
         o = 1 if luz_lado else -1
         C.trazo([q0, q1], PAPEL[2], solo=m)
@@ -173,22 +189,23 @@ def polilla():
     C = Comp(128, 104); rnd = random.Random(113)
     # ---- alas: las de atrás primero; las de delante las tapan en la raíz
     alas_inf = [(70, 44), (86, 46), (102, 52), (113, 62), (115, 73), (109, 84), (97, 91), (85, 90), (77, 80), (71, 64)]
-    alas_sup = [(70, 40), (76, 26), (88, 13), (104, 5), (117, 7), (124, 15), (122, 28), (115, 37), (103, 46), (87, 51), (72, 51)]
+    alas_sup = [(70, 40), (74, 30), (82, 19), (93, 10), (105, 5), (115, 4.6), (122, 8.6), (126, 16), (126.4, 24), (122.6, 32), (115, 39),
+                (104, 46), (88, 51), (72, 51)]
     espejo = lambda pts: [(128 - x, y) for x, y in pts]
     n0 = len(C.piezas)
-    hoja_papel(C, espejo(alas_inf), {3, 4, 5, 6}, (58, 50), (26, 84), 13, rnd, -0.85, paso=3.4, comba=1.0,
-               arrugas=[((36, 58), (44, 86))])
-    hoja_papel(C, alas_inf, {3, 4, 5, 6}, (70, 50), (102, 84), 13, rnd, 0.62, paso=2.8, comba=-1.2,
-               arrugas=[((96, 52), (82, 80)), ((104, 66), (112, 78))])
+    hoja_papel(C, espejo(alas_inf), {3, 4, 5, 6}, (58, 50), (26, 84), 13, rnd, -0.14, paso=3.4, comba=1.6,
+               arrugas=[((36, 58), (44, 86))], luz_max=0.7, muescas=[(4.4, 2.6, 4)])
+    hoja_papel(C, alas_inf, {3, 4, 5, 6}, (70, 50), (102, 84), 13, rnd, 0.12, paso=3.0, comba=-1.8,
+               arrugas=[((96, 52), (82, 80))], luz_max=0.7, muescas=[(5.5, 2.2, 3)])
     n1 = len(C.piezas)
-    ala_si = hoja_papel(C, espejo(alas_sup), {5, 6, 7}, (58, 44), (8, 12), 15, rnd, 0.42, mancha=(30, 26, 5.6),
-                        doblez=((3, 25), (23, 5)), paso=3.2, comba=1.4, arrugas=[((44, 22), (30, 46))])
-    ala_sd = hoja_papel(C, alas_sup, {5, 6, 7}, (70, 44), (120, 12), 15, rnd, -0.5, mancha=(98, 26, 5.6), paso=3.0, comba=-0.8,
-                        arrugas=[((86, 18), (106, 40)), ((112, 10), (118, 30))])
+    # alas de delante: una con la punta arrancada; la otra, con un desgarrón en el margen
+    ala_si = hoja_papel(C, espejo(alas_sup), {9, 10, 11, 12}, (58, 44), (8, 12), 15, rnd, 0.13, mancha=(30, 26, 5.6),
+                        paso=3.2, comba=2.0, arrugas=[((44, 22), (30, 46))], muescas=[(6.2, 3.4, 9), (8.3, 1.6, 3), (10.4, 3.0, 4)])
+    ala_sd = hoja_papel(C, alas_sup, {9, 10, 11, 12}, (70, 44), (120, 12), 15, rnd, -0.11, mancha=(98, 26, 5.6), paso=3.0, comba=-1.6,
+                        arrugas=[((86, 18), (106, 40))], muescas=[(8.6, 3.8, 5), (4.6, 1.4, 3), (11.6, 2.4, 4)])
     # sombra de contacto: las alas de arriba tapan la luz a las de abajo en una franja bajo su borde
     inf = (C.dueno >= n0) & (C.dueno < n1)
     sup = (C.dueno >= n1)
-    C.rgb[inf] = (C.rgb[inf] * 0.9).astype(np.uint8)                              # las de atrás, un punto más apagadas
     hecho = np.zeros_like(inf)
     for k, f in enumerate(np.linspace(0.5, 0.97, 16) ** 0.9):
         sh = ndimage.shift(sup.astype(float), (k + 1, (k + 1) * 0.55), order=0) > 0
