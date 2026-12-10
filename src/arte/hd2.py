@@ -398,7 +398,9 @@ def dedos(C, base, puntas, r, ramp, perfil, una="#e8c8b0"):
         C.px([b], una)
 
 
-def ciclope():
+def ciclope(agarre=None):
+    """agarre: función que dibuja lo que sujeta la mano derecha en vez del cayado (variantes); se llama
+    después de la palma y antes de los dedos, para que los dedos se cierren por encima."""
     C = Comp(112, 128); rnd = random.Random(103)
     PH, PF = PIELH, PIELH[9]
     # ---- pelo greñudo por detrás de la cabeza: mechones
@@ -488,15 +490,17 @@ def ciclope():
     for x in (13, 15, 18, 20): C.px([(x, 93)], PH[1])
     # la otra agarra el cayado: palma, el palo por delante, los dedos cerrados por encima
     C.pieza(C.elipse(95, 78, 6, 6.4), C.color(C.I_esfera(94, 77, 6, 6.4), PH), perfil=PF)
-    for a, b in [((97, 126), (97, 26)), ((97, 26), (100, 14)), ((100, 14), (106, 10)), ((106, 10), (110, 15))]:
-        C.pieza(C.capsula(a, b, 2.4), C.color(C.I_cil(a, b, 2.4, spec=0.3), MADERA), perfil=MADERA[6])
-    for y in range(30, 124, 5): C.px([(96 + (y // 5) % 2, y), (96 + (y // 5) % 2, y + 1)], MADERA[4])   # veta
-    for y in (50, 104):
-        C.pieza(C.elipse(97, y, 3.2, 1.6), C.color(C.I_esfera(97, y - 0.5, 3.2, 1.6, spec=0.3), MADERA, dither=0), perfil=MADERA[6])
-    for a, b in [((97, 24), (99.5, 17)), ((99.5, 17), (104, 12))]:                                 # tira de cuero en el gancho
-        for k in range(4):
-            t0 = k / 4; p = (a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0)
-            C.pieza(C.elipse(p[0], p[1], 2.8, 1.2, rot=0.4), C.color(C.I_esfera(p[0], p[1] - 0.4, 2.8, 1.2, spec=0.3), CUERO, dither=0), perfil=CUERO[5])
+    if agarre is not None: agarre(C)
+    else:
+        for a, b in [((97, 126), (97, 26)), ((97, 26), (100, 14)), ((100, 14), (106, 10)), ((106, 10), (110, 15))]:
+            C.pieza(C.capsula(a, b, 2.4), C.color(C.I_cil(a, b, 2.4, spec=0.3), MADERA), perfil=MADERA[6])
+        for y in range(30, 124, 5): C.px([(96 + (y // 5) % 2, y), (96 + (y // 5) % 2, y + 1)], MADERA[4])   # veta
+        for y in (50, 104):
+            C.pieza(C.elipse(97, y, 3.2, 1.6), C.color(C.I_esfera(97, y - 0.5, 3.2, 1.6, spec=0.3), MADERA, dither=0), perfil=MADERA[6])
+        for a, b in [((97, 24), (99.5, 17)), ((99.5, 17), (104, 12))]:                                 # tira de cuero en el gancho
+            for k in range(4):
+                t0 = k / 4; p = (a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0)
+                C.pieza(C.elipse(p[0], p[1], 2.8, 1.2, rot=0.4), C.color(C.I_esfera(p[0], p[1] - 0.4, 2.8, 1.2, spec=0.3), CUERO, dither=0), perfil=CUERO[5])
     for y in (73.5, 76.5, 79.5, 82.5):
         a, b = (91.5, y), (100.5, y + 0.6)
         C.pieza(C.capsula(a, b, 1.7), C.color(C.I_cil(a, b, 1.7, spec=0.15), PH), perfil=PF)
@@ -567,6 +571,26 @@ def ciclope():
     for x, y in zip(xs, ys):
         if rnd.random() < dens[y, x] and BAYER[y % 4, x % 4] < 0.7: C.px([(x, y)], rnd.choice([PELAJE[3], PELAJE[4], PH[6]]))
     return C
+
+
+class CompLuz(Comp):
+    """Comp con una capa que se pinta después de la tinta: rayos, lluvia, chispas o hilos de humo sueltos.
+    No son piezas, así que no llevan contorno. Solo caen sobre el fondo y, si se pide, también sobre la tinta
+    (para que un rayo nazca de la silueta sin una raya negra en medio)."""
+    def __init__(self, w, h):
+        super().__init__(w, h); self.luces = []
+
+    def luz(self, pts, color, tinta=False):
+        for x, y in pts: self.luces.append((int(round(x)), int(round(y)), color, tinta))
+
+    def final(self, sombras=True):
+        img = super().final(sombras)
+        es_tinta = (img[..., 3] == 255) & np.all(img[..., :3] == np.array(INK, np.uint8), axis=2)
+        libre = img[..., 3] == 0
+        for x, y, col, t in self.luces:
+            if 0 <= x < self.w and 0 <= y < self.h and (libre[y, x] or (t and es_tinta[y, x])):
+                img[y, x, :3] = rgb(col); img[y, x, 3] = 255
+        return img
 
 
 HD2 = {"C28": canon, "B_TORTUGA": tortuga, "B_CICLOPE": ciclope}

@@ -36,85 +36,187 @@ MAD_M = tonos(["#ecbc7c", "#c08646", "#966232", "#6c4420", "#40280e"], 8)
 
 def mago():
     C = Comp(112, 144); rnd = random.Random(21)
-    # la capa: tela pesada con pliegues, que se abre hacia abajo
-    capa = C.poly([(28, 66), (84, 66), (92, 104), (98, 144), (12, 144), (18, 104)])
-    base = C.I_borde(capa)
-    C.pieza(capa, tela(C, capa, CAPA, 20, 13, amp=0.65, base=base), perfil=CAPA[9])
-    for x in range(16, 96, 3): C.px([(x, 139 + (x // 3) % 2)], CAPA[2])                    # puntadas del dobladillo
-    rem = C.poly([(55, 108), (68, 107), (69, 119), (56, 120)])                            # remiendo cosido
-    C.pieza(rem, C.color(C.I_borde(rem, spec=0.05) * 0.95, tonos(["#7a6a8a", "#5a4c6a", "#3c324a", "#241c30"], 7)), perfil="#1c1626")
-    for k in range(0, 14, 2):
-        C.px([(55 + k, 107), (56 + k, 121)], "#c8b890"); C.px([(54, 108 + k), (69, 107 + k)], "#c8b890")
-    # hombros de la túnica gris asomando por el cuello de la capa
-    hom_m, hom_I = union_I(C, [(40, 70, 13, 8), (72, 70, 13, 8)], spec=0.1)
-    C.pieza(hom_m, C.color(hom_I, GRIS), perfil=GRIS[9])
-    # cordón de la capa: dos vueltas de cuerda trenzada sobre los hombros
-    for x in range(30, 84):
-        y = 68 + 0.0035 * (x - 56) ** 2
-        C.px([(x, y)], CUERO[0] if (x // 2) % 2 else CUERO[2]); C.px([(x, y + 1)], CUERO[3])
-    # el antebrazo sale por la abertura de la capa hacia el bastón: manga con pliegues y puño vuelto
-    brazo_m, brazo_I = union_I(C, [(80, 84, 7, 6.5), (85, 90, 6, 5.6)], spec=0.1)
-    C.pieza(brazo_m, C.color(brazo_I, GRIS), perfil=GRIS[9])
-    for pts in [[(78, 84), (83, 88)], [(82, 82), (86, 85)]]: C.trazo(pts, GRIS[7], solo=brazo_m)
-    puno = C.elipse(87, 91, 5, 3.6, rot=0.6)
-    C.pieza(puno, C.color(C.I_esfera(86, 90, 5, 3.6, spec=0.15), GRIS), perfil=GRIS[9])
-    # la mano en el bastón, vista desde atrás: dorso con nudillos y los dedos rodeando el palo por delante
-    C.pieza(C.elipse(90, 96, 6, 6.4), C.color(C.I_esfera(89, 95, 6, 6.4), PIELM), perfil=PIELM[7])
-    palo_I = lambda a, b: C.color(C.I_cil(a, b, 3, spec=0.3), MAD_M)
-    C.pieza(C.capsula((92, 144), (92, 26), 3), palo_I((92, 144), (92, 26)), perfil=MAD_M[7])
-    for y in range(30, 144, 4): C.px([(91 + (y // 4) % 2, y), (91 + (y // 4) % 2, y + 1)], MAD_M[5])   # veta
-    for y in (56, 122):
-        C.pieza(C.elipse(92, y, 4, 2), C.color(C.I_esfera(92, y - 0.6, 4, 2, spec=0.3), MAD_M, dither=0), perfil=MAD_M[7])
-    dorso = C.elipse(89, 96, 5.6, 6)
-    C.pieza(dorso, C.color(C.I_esfera(88, 94, 5.6, 6, spec=0.15), PIELM), perfil=PIELM[7])
-    for k, y in enumerate((92.5, 95.5, 98.5, 101.5)):                                     # los dedos rodean el palo
-        a, b = (90, y), (96, y + 0.4)
-        C.pieza(C.capsula(a, b, 1.6), C.color(C.I_cil(a, b, 1.6, spec=0.15), PIELM), perfil=PIELM[7])
-        C.px([(95, round(y) - 1)], PIELM[1])
-    C.trazo([(85, 93), (87, 98)], PIELM[5], solo=dorso)                                    # tendones del dorso
-    C.trazo([(87, 92), (89, 97)], PIELM[5], solo=dorso)
-    C.pieza(C.capsula((86, 92), (89, 90), 1.8), C.color(C.I_cil((86, 92), (89, 90), 1.8), PIELM), perfil=PIELM[7])   # pulgar por encima
-    # pomo del bastón: madera retorcida con una piedra engastada
-    pomo = C.poly([(84, 28), (98, 28), (100, 20), (96, 10), (90, 7), (84, 11), (86, 19)])
-    C.pieza(pomo, C.color(C.I_borde(pomo, spec=0.3), MAD_M), perfil=MAD_M[7])
-    for pts in [[(86, 12), (90, 18), (94, 24)], [(92, 9), (96, 16)], [(88, 22), (92, 27)]]: C.trazo(pts, MAD_M[6], solo=pomo)
-    C.pieza(C.elipse(92, 16, 3, 3.4), C.color(C.I_esfera(91, 15, 3, 3.4, spec=0.8), tonos(["#e8f8ff", "#9bdcff", "#3a8ad0", "#1e4f8c"], 6), dither=0), perfil="#14284a")
-    # pelo largo y blanco: una melena con volumen y, encima, mechones que caen ondulados
-    pts = [(34, 52), (78, 52), (80, 64)]
-    for k in range(12):
-        x = 80 - k * 4; pts.append((x - 2, 74 + 6 * math.sin(k * 1.3) + (k % 2) * 4))
-    pts += [(32, 64)]
-    melena = C.poly(pts)
-    Im = C.I_borde(melena, spec=0.15) * 0.6 + C.I_esfera(56, 56, 26, 22, spec=0.1) * 0.45
-    C.pieza(melena, C.color(np.clip(Im, 0, 1), PELO), perfil=PELO[7])
-    for k in range(16):
-        x = 36 + k * 2.7 + rnd.uniform(-0.6, 0.6)
-        largo = 14 + 8 * abs(math.sin(k * 0.9)) + rnd.uniform(0, 6)
-        mechon(C, x, 53, math.pi / 2 + (x - 56) * 0.006 + rnd.uniform(-0.08, 0.08), largo, 2.4, PELO, PELO[6], solo=melena)
-    # sombrero: ala ancha vista desde atrás y algo de arriba, con grosor en el canto
-    ala = C.elipse(56, 50, 45, 9)
-    C.pieza(ala, C.color(C.I_esfera(52, 46, 47, 12, spec=0.15) * 0.95, GRIS), perfil=GRIS[9])
-    canto = ala & ~C.elipse(56, 49, 44, 8)
-    C.oscurece(canto & (C.yy > 50), 0.75)
-    for x in range(14, 98, 3): C.px([(x, 51 + 7 * math.sqrt(max(0, 1 - ((x - 56) / 45) ** 2)) * 0.9)], GRIS[8])   # costura del ala
-    # cono de tela con arrugas, la punta doblada hacia atrás
-    cono = C.poly([(30, 47), (82, 47), (76, 30), (68, 16), (60, 8), (50, 2), (40, 3), (44, 12), (40, 26)])
-    Icono = C.I_borde(cono, spec=0.1) * 0.55 + C.I_esfera(52, 30, 26, 24, spec=0.1) * 0.5
-    C.pieza(cono, C.color(np.clip(Icono, 0, 1), GRIS), perfil=GRIS[9])
-    for pts in [[(60, 30), (64, 36), (62, 42)], [(48, 20), (52, 28)], [(68, 38), (72, 44)], [(42, 32), (44, 40)], [(56, 14), (58, 20)]]:
-        C.trazo(pts, GRIS[7], solo=cono); C.trazo([(x - 1, y) for x, y in pts], GRIS[1], solo=cono)
-    # cinta del sombrero, con la costura y el nudo por detrás (la hebilla va delante y no se ve)
-    cinta = cono & (C.yy >= 39) & (C.yy <= 46)
-    yb = np.clip((C.yy - 42.5) / 4, -1, 1)
-    C.pieza(cinta, C.color(C._I(np.zeros_like(yb) - 0.2, yb, np.sqrt(1 - yb * yb), spec=0.2), tonos(["#6c6c7c", "#42424f", "#22222c", "#121218"], 8)), perfil="#121218")
-    for x in range(33, 80, 3): C.px([(x, 40)], "#7c7c8c")
-    C.pieza(C.elipse(66, 43, 3, 2.6), C.color(C.I_esfera(65, 42, 3, 2.6, spec=0.2), tonos(["#6c6c7c", "#42424f", "#22222c"], 6), dither=0), perfil="#121218")   # nudo
-    for a, b in [((66, 45), (64, 52)), ((67, 45), (70, 52))]:                                  # cabos del nudo
-        C.pieza(C.capsula(a, b, 1.3, 1), C.color(C.I_cil(a, b, 1.3), tonos(["#6c6c7c", "#42424f", "#22222c"], 6), dither=0), perfil="#121218")
-    C.trazo([(42, 12), (44, 8), (47, 5)], GRIS[0])                                             # luz en la arista del cono
+    REM = tonos(["#8a7a9c", "#6a5c7c", "#4e4262", "#362c48", "#201a2e", "#140f1e"], 9)
+    # ---- la capa: hombros redondeados, pliegues que nacen arriba y se abren hacia abajo, bajo ondulado
+    fase = lambda x, y: 50 * (x - 56) / np.maximum(y - 30, 8) + 1.3 * np.sin(19 * (x - 56) / np.maximum(y - 30, 8) + 0.6)
+    xs = np.arange(100, 11, -2.0)
+    bajo = [(x, 138.6 + 2.6 * math.cos(float(fase(x, 139))) + 0.6 * math.sin(x * 0.7)) for x in xs]
+    contorno = [(44, 58), (56, 57), (68, 58), (80, 60), (88, 64), (91.4, 71), (89.6, 78), (87, 83), (88.6, 92), (92, 106), (96, 122), (99, 134)]
+    contorno += bajo + [(13, 134), (15.6, 120), (18.6, 104), (20.4, 90), (19.4, 79), (20.6, 70), (25, 63.6), (33, 59.6)]
+    capa = C.poly(curva(contorno, 4))
+    I_capa = _tela_capa(C, fase)
+    C.pieza(capa, C.color(I_capa, CAPA, dither=0.3), perfil=CAPA[9])
+    dobl = capa & ~np.roll(capa, -2, axis=0)                                         # grosor del dobladillo
+    C.oscurece(dobl, 0.78)
+    # ---- el remiendo: esquinas gastadas, sigue los pliegues y la costura va justo por su borde
+    rem = C.poly(curva([(54, 106.4), (59, 105.2), (66.4, 105.6), (68.2, 108), (67.6, 113), (68.4, 118.4), (61, 119.8), (54.6, 119.2), (52.8, 116.6), (53.4, 111.4), (52.6, 108.4)], 6))
+    C.pieza(rem, C.color(np.clip(I_capa * 1.4 - 0.22, 0, 1), REM, dither=0.3))           # sin perfil: el borde es la costura
+    borde = rem & ~ndimage.binary_erosion(rem)
+    ys_, xs_ = np.where(borde); ang = np.arctan2(ys_ - 112, xs_ - 60); orden = np.argsort(ang)
+    for k, i in enumerate(orden):
+        if k % 3 != 2:
+            x, y = xs_[i], ys_[i]
+            C.px([(x, y)], "#c8b890" if I_capa[y, x] > 0.42 else "#8a7c60")
+    C.px([(67, 105), (68, 104)], "#9a8a6c"); C.px([(52, 119)], "#9a8a6c")              # hilos sueltos en las esquinas
+    # ---- el brazo sale de debajo de la capa: manga de tela gris con dos pliegues y el puño vuelto
+    manga = _tubo(C, curva([(86, 68), (88.6, 77), (90.8, 85), (92.4, 91)], 4, cerrada=False), [5.0, 5.4, 6.0, 6.4], GRIS, spec=0.06, perfil=GRIS[9], dither=0.3)
+    for cam_ in ([(83.8, 79.6), (88.6, 79), (94, 76.4)], [(85.4, 87.4), (90.6, 86.4), (96.6, 83.4)]):     # pliegues: surco y loma
+        pts_ = curva(cam_, 4, cerrada=False)
+        for a, b in zip(pts_, pts_[1:]):
+            C.oscurece(C.capsula(a, b, 0.8) & manga, 0.72)
+            C.tinte(C.capsula((a[0] - 0.4, a[1] - 1.5), (b[0] - 0.4, b[1] - 1.5), 0.7) & manga & ~C.capsula(a, b, 0.8), GRIS[1], 0.35)
+    sol = C.poly(curva([(76, 60), (88, 64), (91.4, 71), (90, 75), (86.6, 77), (82.6, 75.6), (79, 70)], 6))   # la capa tapa el arranque del brazo
+    C.pieza(sol & capa, C.color(I_capa, CAPA, dither=0.3), perfil=CAPA[9])
+    hueco = C.elipse(93.6, 93.6, 5.4, 2.6, rot=-0.3)                                        # la boca de la manga, en sombra
+    C.pieza(hueco, C.color(np.clip(C.I_esfera(96, 95, 6, 3) * 0.3, 0, 1), GRIS, dither=0.1))
+    # ---- el bastón: madera algo torcida con veta larga, nudos y dos collarines tallados
+    xc = lambda y: 100 + 0.7 * math.sin(y / 21) + 0.4 * math.sin(y / 7.5)
+    ys_b = np.arange(142, 26, -8.0)
+    palo = _tubo(C, [(xc(y), y) for y in ys_b], [3.1 + 0.3 * math.sin(y / 11) for y in ys_b], MAD_M, spec=0.2, perfil=MAD_M[7], dither=0.15)
+    for dx, y0, y1, tono in [(-1.6, 32, 66, 0.86), (-0.2, 40, 74, 0.88), (1.2, 30, 58, 0.86), (1.0, 60, 92, 0.86), (-1.4, 74, 114, 0.86), (0.4, 96, 140, 0.86), (-0.8, 116, 142, 0.88), (1.6, 104, 136, 0.86)]:
+        pts_ = [(xc(y) + dx * (1 - 0.25 * math.sin((y - y0) / (y1 - y0) * math.pi)), y) for y in np.arange(y0, y1, 3.0)]   # la veta se abre y se cierra
+        for a, b in zip(pts_, pts_[1:]):
+            C.oscurece(C.capsula(a, b, 0.55) & palo, tono - 0.07)
+            if dx < 0: C.tinte(C.capsula((a[0] - 0.9, a[1]), (b[0] - 0.9, b[1]), 0.4) & palo & ~C.capsula(a, b, 0.55), MAD_M[0], 0.25)
+    for y0, r in ((70, 1.8), (118, 1.5)):                                              # nudos: bulto con anillo
+        x0 = xc(y0) + 0.4
+        C.pieza(C.elipse(x0, y0, r * 1.2, r * 1.5), C.color(C.I_esfera(x0 - 0.5, y0 - 0.6, r * 1.2, r * 1.5, spec=0.3), MAD_M, dither=0), perfil=MAD_M[7])
+        C.oscurece(C.elipse(x0 + 0.2, y0 + 0.3, r * 0.6, r * 0.8) & ~C.elipse(x0 + 0.2, y0 + 0.3, r * 0.3, r * 0.4), 0.72)   # anillo del nudo
+    for y in (56, 124):
+        x0 = xc(y)
+        C.pieza(C.elipse(x0, y, 4.4, 2.2), C.color(C.I_esfera(x0 - 1, y - 0.8, 4.4, 2.4, spec=0.3), MAD_M, dither=0), perfil=MAD_M[7])
+        C.oscurece(C.elipse(x0 + 0.6, y + 1.6, 3.6, 0.8) & palo, 0.7)
+    # ---- la mano en el bastón, desde atrás: dorso con nudillos, los dedos se pierden por detrás del palo
+    xp = xc(99)
+    mun = _tubo(C, [(93.4, 93.4), (95.8, 97.6)], [3.3, 3.6], PIELM, spec=0.15, perfil=PIELM[7], dither=0.2)
+    C.oscurece(mun & (C.yy < 95.6), 0.7)                                                   # sombra de la manga sobre la muñeca
+    nud = ((95.6, 1.9), (98.8, 2.0), (101.9, 1.9), (104.8, 1.6))
+    masas = [(96.0, 99.6, 4.6, 5.6)] + [(xp - 0.6, y, r, r * 0.9) for y, r in nud] + [(xp + 1.1, y + 0.3, r * 0.95, r * 0.8) for y, r in nud]
+    mano_m, mano_I = union_I(C, masas, spec=0.2, mezcla=0.55)                         # dorso, nudillos y falanges: una sola pieza
+    C.pieza(mano_m, C.color(np.clip(mano_I * 1.05, 0, 1), PIELM, dither=0.15), perfil=PIELM[7])
+    for a_, b_ in [((92.6, 97.4), (97.6, 96)), ((93, 99.8), (97.8, 99.2)), ((93.2, 102), (97.6, 102.4))]:   # tendones
+        C.oscurece(C.capsula(a_, b_, 0.5) & mano_m, 0.86)
+        C.tinte(C.capsula((a_[0], a_[1] - 0.8), (b_[0], b_[1] - 0.8), 0.45) & mano_m, PIELM[0], 0.3)
+    for y, r in nud:
+        C.oscurece(C.capsula((xp - 0.2, y + r * 0.9), (xp + 2.4, y + r * 0.9 + 0.2), 0.45) & mano_m, 0.82)  # pliegue entre dedos
+        C.px([(xp - 1.2, y - 0.8)], PIELM[0])                                              # brillo del nudillo
+        C.oscurece(C.elipse(xp + 2.8, y + 0.3, 1.1, r * 0.8) & mano_m, 0.72)              # el dedo se va por detrás del palo
+    pul = _tubo(C, [(94, 95), (96.5, 92.6), (99.2, 92.2)], [2.2, 2, 1.6], PIELM, spec=0.2, perfil=PIELM[7], dither=0)   # pulgar por encima
+    C.oscurece(C.elipse(100, 92.2, 1, 1.4) & pul, 0.8)
+    # el puño vuelto de la manga: un aro de tela que rodea la muñeca
+    for a, b in (((86.8, 92.6), (98.4, 88.8)),):
+        puno = _tubo(C, [a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.8), b], [2.0, 2.3, 2.0], GRIS, spec=0.1, perfil=GRIS[9], dither=0.2)
+    # ---- el pomo: madera retorcida con garras que sujetan una piedra azul
+    pomo = C.poly(curva([(94, 31), (92.4, 24), (93.6, 15.6), (97.6, 9.6), (103.4, 9.2), (107.8, 14), (108.2, 22), (105.6, 29), (102.6, 32)], 6))
+    nxp = (C.xx - 100.5) / 9; nyp = (C.yy - 20) / 13
+    Ip = C._I(nxp + 0.35 * np.sin((C.yy - 20) * 0.55 + (C.xx - 100) * 0.3), nyp, np.sqrt(np.clip(1 - nxp * nxp - nyp * nyp, 0.05, 1)), spec=0.2)
+    C.pieza(pomo, C.color(Ip, MAD_M, dither=0.15), perfil=MAD_M[7])
+    for cam_ in ([(95, 28), (96.5, 22), (99, 14), (102, 11)], [(104.4, 30), (106, 24), (106.4, 17)], [(99.4, 31), (100.6, 26)]):   # veta retorcida
+        pts_ = curva(cam_, 5, cerrada=False)
+        for a, b in zip(pts_, pts_[1:]):
+            C.oscurece(C.capsula(a, b, 0.55) & pomo, 0.75)
+            C.tinte(C.capsula((a[0] - 0.9, a[1] - 0.6), (b[0] - 0.9, b[1] - 0.6), 0.45) & pomo & ~C.capsula(a, b, 0.55), MAD_M[0], 0.35)
+    C.oscurece(C.elipse(101, 18.4, 4.6, 5), 0.55)                                        # el engaste
+    GEMA = tonos(["#f4fcff", "#9bdcff", "#3a8ad0", "#1e4f8c", "#102a50"], 8)
+    Ig = np.clip(C.I_esfera(99.8, 17.2, 3.6, 4, spec=0.9, brillo=16) * 0.8 + 0.25 * (np.abs(C.xx - C.yy * 0.3 - 95) < 0.8), 0, 1)
+    C.pieza(C.elipse(101, 18, 3.6, 4), C.color(Ig, GEMA, dither=0), perfil="#14284a")
+    C.px([(99.6, 15.8), (100.4, 15.2)], "#ffffff")
+    for a, m_, b in [((96.4, 21.6), (97, 17), (99.4, 14.2)), ((105.8, 22), (105.4, 17.4), (103, 14.4))]:   # garras de madera
+        _tubo(C, [a, m_, b], [1.6, 1.3, 0.6], MAD_M, spec=0.25, perfil=MAD_M[7], dither=0)
+    # ---- el pelo: mechones largos que salen de debajo del ala y caen sobre la capa
+    melena = C.poly(curva([(34, 50), (78, 50), (80, 62), (77, 74), (68, 80), (56, 82), (45, 80), (37, 73), (33, 62)], 6))
+    C.pieza(melena, C.color(np.clip(C.I_esfera(52, 56, 30, 30, spec=0.05) * 0.5 + 0.3, 0, 1), PELO, dither=0.3), perfil=PELO[6])
+    mech = []
+    for k in range(15):
+        x = 35 + k * 3.1 + rnd.uniform(-0.8, 0.8)
+        largo = 40 - abs(x - 57) ** 1.5 * 0.08 + rnd.uniform(-3.5, 3.5) + (3 if k % 4 == 1 else 0)
+        mech.append((x, largo))
+    for x, largo in sorted(mech, key=lambda m: -m[0]):                                   # de derecha a izquierda: el de la izquierda tapa
+        sx = (x - 57) / 22
+        onda = rnd.uniform(-1.6, 1.6)
+        cam_ = curva([(x, 48), (x + sx * 4, 48 + largo * 0.35), (x + sx * 7.5 + onda, 48 + largo * 0.7), (x + sx * 8.5 - onda, 48 + largo)], 5, cerrada=False)
+        _tubo(C, cam_, lambda t: 3.4 * (1 - t ** 2.6) + 0.6, PELO, spec=0.25, perfil=PELO[5], dither=0.2)
+        pts_ = [(p[0] - 1.2, p[1]) for p in cam_[len(cam_) // 3:len(cam_) * 3 // 4]]
+        for a_, b_ in zip(pts_, pts_[1:]):
+            C.tinte(C.capsula(a_, b_, 0.45), PELO[0], 0.5)                             # hebra clara en cada mechón
+    for x, largo, giro in ((44, 30, -2.5), (53, 36, 1.8), (63, 33, -1.6), (71, 27, 2.6)):     # mechones de encima, ondulados
+        cam_ = curva([(x, 50), (x + giro * 0.6, 50 + largo * 0.3), (x - giro * 0.6 + (x - 57) * 0.12, 50 + largo * 0.65), (x + giro + (x - 57) * 0.2, 50 + largo)], 5, cerrada=False)
+        _tubo(C, cam_, lambda t: 2.8 * (1 - t ** 2.2) + 0.5, PELO, spec=0.3, perfil=PELO[5], dither=0.2)
+        pts_ = [(p[0] - 1, p[1]) for p in cam_[len(cam_) // 3:len(cam_) * 2 // 3]]
+        for a_, b_ in zip(pts_, pts_[1:]):
+            C.tinte(C.capsula(a_, b_, 0.4), PELO[0], 0.6)
+    # sombra del ala sobre el pelo y los hombros
+    for dy, f in ((6.5, 0.86), (4, 0.78)):
+        som = _ala_mask(C, 56, 50 + dy, 44, 8.5) & ~_ala_mask(C, 56, 50, 46, 9)
+        C.oscurece(som, f)
+    # ---- el sombrero. Ala: cara de abajo en sombra, canto con grosor y cara de arriba con su caída
+    C.pieza(_ala_mask(C, 56, 53, 45.6, 9), C.color(np.clip(C.I_esfera(50, 46, 50, 10) * 0.3, 0, 1), GRIS, dither=0.2), perfil=GRIS[9])
+    canto = _ala_mask(C, 56, 51.6, 46, 9)
+    C.pieza(canto, C.color(np.clip(C.I_cil_h(52, 2.5) * 0.55 + 0.1, 0, 1), GRIS, dither=0.2), perfil=GRIS[9])
+    ala = _ala_mask(C, 56, 50, 46, 9)
+    na = (C.xx - 56) / 50; nb = (C.yy - 50) / 12
+    Ia = C._I(na * 0.5, nb * 0.4 - 0.45, np.ones_like(na), spec=0.1)
+    C.pieza(ala, C.color(np.clip(Ia * 0.95, 0, 1), GRIS, dither=0.25), perfil=GRIS[9])
+    C.oscurece(ala & C.elipse(70, 49, 22, 5.6), 0.82)                                    # sombra del cono sobre el ala
+    C.oscurece(ala & C.elipse(66, 48.6, 16, 4.4), 0.88)
+    # cono de fieltro, la punta doblada a un lado, con arrugas curvas
+    cono = C.poly(curva([(31, 47.6), (34, 38), (38.6, 27), (43.4, 17), (44.6, 10), (41.4, 4.4), (38.6, 1.8), (45, 1.6), (52.4, 5.6), (60, 13.4), (68, 23.6), (75.4, 35), (80.4, 47.6), (56, 51.4)], 6))
+    Ic = _cono_I(C, cono)
+    C.pieza(cono, C.color(Ic, GRIS, dither=0.25), perfil=GRIS[9])
+    for cam_, f in (([(37, 31), (46, 34.6), (57, 35.2), (67, 32.6)], 0.8), ([(43, 19), (51, 22.6), (59, 22.4)], 0.82), ([(52, 30), (60, 28.8), (70, 30.6)], 0.88),
+                    ([(44.6, 9.6), (47.6, 12.6), (51, 13.4)], 0.8), ([(42, 4.6), (45.4, 6.4), (48.4, 9.6)], 0.86)):
+        pts_ = curva(cam_, 6, cerrada=False)
+        for a, b in zip(pts_, pts_[1:]):
+            C.oscurece(C.capsula(a, b, 0.8) & cono, f)
+            C.tinte(C.capsula((a[0] - 0.3, a[1] - 1.5), (b[0] - 0.3, b[1] - 1.5), 0.7) & cono & ~C.capsula(a, b, 0.8), GRIS[0], 0.32)
+    # cinta: rodea el cono (más baja en el centro, que es lo que está más cerca), con el nudo por detrás
+    yt = lambda x: 39.6 + 2.2 * np.sqrt(np.clip(1 - ((x - 56) / 25) ** 2, 0, 1))
+    yb = lambda x: 46.4 + 2.8 * np.sqrt(np.clip(1 - ((x - 56) / 26) ** 2, 0, 1))
+    cinta = cono & (C.yy >= yt(C.xx)) & (C.yy <= yb(C.xx))
+    v = np.clip((C.yy - (yt(C.xx) + yb(C.xx)) / 2) / 3.6, -1, 1); u = np.clip((C.xx - 56) / 25, -1, 1)
+    CINTA = tonos(["#7c7c8c", "#52525f", "#34343f", "#22222c", "#121218"], 8)
+    C.pieza(cinta, C.color(C._I(u * 0.8, v * 0.7, np.sqrt(np.clip(1 - u * u * 0.64, 0.05, 1)), spec=0.25), CINTA, dither=0.15), perfil="#121218")
+    for a, b in [((65.6, 46.4), (63.6, 54.4)), ((67.4, 46.4), (71, 53.4))]:                 # cabos del nudo con el corte en uve
+        _tubo(C, curva([a, ((a[0] + b[0]) / 2 + 0.6, (a[1] + b[1]) / 2), b], 4, cerrada=False), [1.8, 1.6, 1.5], CINTA, spec=0.2, perfil="#121218", dither=0)
+        C.px([b], CINTA[7])
+    nudo_m, nudo_I = union_I(C, [(66.4, 45, 3.2, 2.8), (63.4, 44.2, 2.4, 2.2), (69.4, 44.4, 2.4, 2.2)], spec=0.25)
+    C.pieza(nudo_m, C.color(nudo_I, CINTA, dither=0), perfil="#121218")
+    C.oscurece(C.elipse(66.6, 45.4, 1, 1.4), 0.6)
     return C
 
 
+def _tela_capa(C, fase):
+    """Luz de la capa: espalda redonda, hombros que miran arriba y pliegues que se abren hacia abajo y se marcan más al caer."""
+    ph = fase(C.xx, C.yy)
+    amp = 0.12 + 0.62 * np.clip((C.yy - 70) / 60, 0, 1)
+    nx = np.clip((C.xx - 56) / 48, -1, 1) * 0.7 + np.sin(ph) * amp
+    hombro = np.clip((80 - C.yy) / 18, 0, 1)
+    ny = -0.15 - hombro * 0.75
+    for hx, hy in ((28, 70), (84, 70)):                                             # cada hombro, una masa redonda
+        qx, qy = (C.xx - hx) / 14, (C.yy - hy) / 12; w = np.clip(1 - qx * qx - qy * qy, 0, 1)
+        nx = nx * (1 - w) + qx * w * 1.1; ny = ny * (1 - w) + (qy * 1.1 - 0.2) * w
+    return np.clip(C._I(nx, ny, np.ones_like(nx), spec=0.06) * (0.92 + 0.12 * np.cos(ph) * amp), 0, 1)
+
+
+def _ala_mask(C, cx, cy, rx, ry):
+    """Ala del sombrero vista desde atrás y algo de arriba: elipse cuyas puntas caen un poco (fieltro blando)."""
+    th = np.linspace(0, 2 * math.pi, 64, endpoint=False)
+    pts = [(cx + rx * math.cos(t), cy + ry * math.sin(t) + 2.6 * math.cos(t) ** 2) for t in th]
+    return C.poly(pts)
+
+
+def _cono_I(C, m):
+    """Luz de un cono de fieltro: por cada fila, la normal gira de izquierda a derecha según el ancho del cono en esa fila."""
+    I = np.zeros(m.shape)
+    nx = np.zeros(m.shape); nz = np.ones(m.shape)
+    for y in range(C.h):
+        xs = np.where(m[y])[0]
+        if len(xs) < 2: continue
+        c = (xs[0] + xs[-1]) / 2 + 0.5; hw = (xs[-1] - xs[0]) / 2 + 1
+        u = np.clip((np.arange(C.w) + 0.5 - c) / hw, -1, 1)
+        nx[y] = u * 0.95; nz[y] = np.sqrt(np.clip(1 - u * u * 0.9, 0.05, 1))
+    ny = np.zeros(m.shape) - 0.35
+    return np.clip(C._I(nx, ny, nz, spec=0.12) * 0.75 + C.I_borde(m) * 0.25, 0, 1)
 
 # ---------------------------------------------------------------- utilidades comunes
 def plano_color(C, color):
@@ -278,55 +380,145 @@ def cazo():
 
 # ---------------------------------------------------------------- T12 escarabajo de hojalata (128x96)
 HOJA = tonos(["#ffffff", "#dce4f0", "#aab6c8", "#7c889e", "#566078", "#3a4256", "#22283a"], 10)
+ACERO = tonos(["#e8eef8", "#aab6c8", "#7c889e", "#566078", "#3a4256", "#262c3e", "#161a26"], 10)
 
 
 def escarabajo():
     C = Comp(128, 96); rnd = random.Random(12)
-    # patas articuladas: muslo, rodilla y tarso con uña; las de atrás más oscuras
-    def pata(base, rod, pie, f):
-        for a, b, r in [(base, rod, 3.4), (rod, pie, 2.6)]:
-            C.pieza(C.capsula(a, b, r, r * 0.8), C.color(C.I_cil(a, b, r, spec=0.5) * f, HOJA), perfil=HOJA[9])
-        C.pieza(C.elipse(rod[0], rod[1], 2.6, 2.6), C.color(C.I_esfera(rod[0] - 0.5, rod[1] - 0.5, 2.6, 2.6, spec=0.6) * f, HOJA, dither=0), perfil=HOJA[9])
-        C.px([pie], HOJA[1])
+    LATON = tonos(R["oro"] + ["#5a3808"], 9)
+    # patas: fémur, tibia y tarso con garra; nacen tapadas por el cuerpo y las del lado derecho van en sombra
+    for d, f in ((1, 0.68), (-1, 1.0)):
+        X = lambda x: 64 + d * (x - 64)
+        for base, rod, tob, pie in [((48, 34), (26, 22), (15, 32), (9, 42)), ((46, 50), (21, 46), (12, 59), (8, 70)), ((50, 68), (35, 70), (27, 81), (23, 91))]:
+            _pata_lata(C, (X(base[0]), base[1]), (X(rod[0]), rod[1]), (X(tob[0]), tob[1]), (X(pie[0]), pie[1]), d, f)
+    # cabeza: redondeada, de acero más oscuro, metida bajo el pronoto
+    cab_m, cab_I = union_I(C, [(64, 81, 15, 9), (54.5, 84, 7, 6), (73.5, 84, 7, 6), (64, 87.5, 9, 4.5)], spec=0.5)
+    C.pieza(cab_m, C.color(np.clip(cab_I * 0.95, 0, 1), ACERO), perfil=ACERO[9])
+    # mandíbulas: dos ganchos que se afinan hacia dentro
     for d in (-1, 1):
-        for (bx, by), (rx, ry), (px_, py) in [((50, 62), (30, 56), (20, 72)), ((54, 70), (34, 76), (26, 90)), ((60, 74), (48, 84), (44, 94))]:
-            pata((64 + d * (64 - bx), by), (64 + d * (64 - rx), ry), (64 + d * (64 - px_), py), 0.8 if by < 66 else 1.0)
-    # élitros: dos medias conchas de hojalata con la costura en el centro, remaches y abolladuras
+        cam = curva([(64 + d * 7, 87), (64 + d * 8.6, 91), (64 + d * 6.8, 94), (64 + d * 4, 94.8)], 5, cerrada=False)
+        _tubo(C, cam, [2.8, 2.2, 1.4, 0.5], ACERO, f=0.95 if d < 0 else 0.8, spec=0.6, perfil=ACERO[9], dither=0)
+    # ojos: cuenca hundida, cerco de chapa remachado, lente ámbar con degradado, pupila y brillo
+    for x0 in (55, 73):
+        _ojo_lata(C, x0, 84)
+    # pronoto: escudo entre la cabeza y los élitros, con su reborde
+    pro = C.poly(curva([(40, 65), (46, 59), (64, 56.5), (82, 59), (88, 65), (85, 71), (76, 74.6), (64, 75.6), (52, 74.6), (43, 71)], 8))
+    nx = (C.xx - 62) / 27; ny = (C.yy - 62) / 15
+    I = _metal(C, nx, ny, np.sqrt(np.clip(1 - nx * nx - ny * ny, 0.04, 1)))
+    C.pieza(pro, C.color(I, HOJA, dither=0.2), perfil=HOJA[9])
+    _bordon(C, pro, 2.2, HOJA)
+    # élitros: dos chapas abombadas, con una costura central de pestaña doblada y remachada
+    el_m = C.poly(curva([(64, 13), (80, 14.5), (94, 21), (101, 32), (102, 43), (98, 54), (89, 61), (77, 64.5), (64, 65.5), (51, 64.5), (39, 61), (30, 54), (26, 43), (27, 32), (34, 21), (48, 14.5)], 8))
+    nx = np.zeros_like(C.xx); ny = np.zeros_like(C.xx)
     for d in (-1, 1):
-        el = (C.elipse(64 + d * 17, 40, 19, 24) | C.poly([(64, 40), (64 + d * 36, 40), (64 + d * 26, 68), (64, 74)])) & (np.sign(C.xx - 64 + 0.01) == d)
-        I = C.I_esfera(64 + d * 12, 38, 24, 34, spec=0.8, brillo=18)
-        C.pieza(el, C.color(I, HOJA), perfil=HOJA[9])
-        for y in range(24, 74, 7): C.pieza(C.elipse(64 + d * 3, y, 1.4, 1.4), C.color(C.I_esfera(64 + d * 3 - 0.4, y - 0.4, 1.4, 1.4, spec=0.9), HOJA, dither=0))
-        C.trazo([(64 + d * 10, 22), (64 + d * 22, 34), (64 + d * 28, 56)], HOJA[1], solo=el)      # reflejo largo
-        C.trazo([(64 + d * 8, 60), (64 + d * 16, 68)], HOJA[5], solo=el)                          # pliegue de la chapa
-    C.trazo([(64, 18), (64, 76)], HOJA[9])
-    ab = C.elipse(52, 52, 3.6, 2.6)
-    C.oscurece(ab & (C.xx > 51), 0.72); C.px([(50, 50)], HOJA[0])
-    # coselete: placa entre los élitros y la cabeza, con su reborde
-    cos = C.elipse(64, 74, 17, 7)
-    C.pieza(cos, C.color(C.I_esfera(60, 71, 17, 7, spec=0.7), HOJA), perfil=HOJA[9])
-    C.trazo([(50, 72), (64, 69.5), (78, 72)], HOJA[1], solo=cos)
-    # cabeza: placa con cuerno de lata soldado, ojos de cristal ámbar y mandíbulas
-    cab = C.elipse(64, 80, 13, 9)
-    C.pieza(cab, C.color(C.I_esfera(61, 77, 13, 9, spec=0.7), HOJA), perfil=HOJA[9])
-    cuerno = C.poly([(61, 76), (67, 76), (65.5, 60), (64, 56), (62.5, 60)])
-    C.pieza(cuerno, C.color(C.I_cil((64, 76), (64, 56), 3, spec=0.8), HOJA), perfil=HOJA[9])
-    for x0 in (56, 72):
-        ojo(C, x0, 82, 2.6, 2.4, ["#fff0b0", "#ffcf5a", "#c88a28", "#6a4010"], rasgado=False)
+        lado = (C.xx - 64) * d >= 0
+        ex = (C.xx - (64 + d * 13)) / 26; ey = (C.yy - 36) / 32
+        nx[lado] = ex[lado]; ny[lado] = ey[lado]
+    for x0, y0, r, k in [(43, 32, 6.5, 0.85), (84, 46, 5, 0.9)]:      # abolladuras: la normal se hunde hacia dentro
+        qx, qy = (C.xx - x0) / r, (C.yy - y0) / r; q2 = qx * qx + qy * qy
+        dent = np.clip(1 - q2, 0, 1) ** 1.2 * k
+        nx -= qx * dent; ny -= qy * dent
+    nz = np.sqrt(np.clip(1 - np.clip(nx * nx + ny * ny, 0, 0.97), 0.03, 1))
+    I = _metal(C, nx, ny, nz)
+    C.pieza(el_m, C.color(I, HOJA, dither=0.2), perfil=HOJA[9])
+    _bordon(C, el_m, 2.4, HOJA)
+    reb = el_m & (C.xx > 64) & (C.yy > 40) & ~ndimage.binary_erosion(el_m, iterations=5)   # luz rebotada abajo a la derecha
+    C.tinte(reb & ~ndimage.binary_erosion(el_m, iterations=2), "#a8c4e8", 0.35)
+    # la costura: pestaña doblada que sobresale, con remaches de cabeza redonda
+    pest = _tubo(C, curva([(64, 13), (64.3, 40), (64, 66)], 6, cerrada=False), [3.2, 3.4, 3.0], HOJA, f=1.08, spec=0.8, brillo=28, dither=0.1)
+    C.oscurece(C.capsula((65.6, 15), (65.6, 64), 0.5) & pest, 0.8)                  # el doblez de la chapa
+    for y, dx in ((20, 0), (30.5, 0.3), (41, 0.3), (51.5, 0.2), (61, 0)):
+        _remache(C, 64 + dx, y, 2.2, HOJA[2:] + [HOJA[-1]] * 2)
+    # llave de cuerda: vástago de latón con su collarín sobre la chapa y dos anillas
+    _tubo(C, [(64, 15), (64, 8)], [1.7, 1.7], LATON, spec=0.6, perfil=LATON[8], dither=0)
     for d in (-1, 1):
-        mand = C.capsula((64 + d * 5, 88), (64 + d * 2, 93), 1.8, 1)
-        C.pieza(mand, C.color(C.I_cil((64 + d * 5, 88), (64 + d * 2, 93), 1.8, spec=0.5), HOJA, dither=0), perfil=HOJA[9])
-    # antenas de alambre con bolita
-    for d in (-1, 1):
-        C.trazo([(64 + d * 6, 72), (64 + d * 12, 66), (64 + d * 18, 64)], HOJA[5])
-        C.pieza(C.elipse(64 + d * 18, 64, 1.6, 1.6), C.color(C.I_esfera(64 + d * 18, 63.5, 1.6, 1.6, spec=0.8), HOJA, dither=0))
-    # llave de cuerda asomando por detrás, en lo alto
-    C.pieza(C.capsula((64, 18), (64, 8), 1.6), C.color(C.I_cil((64, 18), (64, 8), 1.6, spec=0.5), tonos(R["oro"], 7)), perfil="#5a3808")
-    for d in (-1, 1):
-        ala = C.elipse(64 + d * 6, 6, 5, 3.4) & ~C.elipse(64 + d * 6, 6, 2.2, 1.4)
-        C.pieza(ala, C.color(C.I_esfera(64 + d * 6, 5, 5, 3.4, spec=0.6), tonos(R["oro"], 7)), perfil="#5a3808")
+        _aro(C, 64 + d * 6.4, 5, 6.2, 4, 2.6, 1.5, LATON, perfil=LATON[8])
+    C.pieza(C.elipse(64, 8, 2.6, 1.6), C.color(C.I_esfera(63.4, 7.4, 2.6, 1.6, spec=0.6), LATON, dither=0), perfil=LATON[8])
+    col = C.elipse(64, 14.5, 4.6, 2.2)
+    C.pieza(col, C.color(np.clip(C.I_esfera(63, 13.5, 4.6, 2.4, spec=0.7, brillo=20), 0, 1), LATON, dither=0), perfil=LATON[8])
+    C.oscurece(C.elipse(64, 13.6, 1.8, 0.9), 0.5)                                    # el agujero por donde entra el vástago
+    # cuerno: cono de acero que nace de la cabeza, pulido y con brillo
+    cam = curva([(64, 84), (64, 75), (63.4, 66), (64.6, 58.5)], 6, cerrada=False)
+    _tubo(C, cam, lambda t: 5.2 * (1 - t) ** 0.85 + 0.4, ACERO, spec=0.9, brillo=26, perfil=ACERO[9], dither=0.15)
+    C.oscurece(C.elipse(64, 84.5, 6.4, 2.2) & cab_m & (C.yy > 84), 0.8)            # donde el cuerno se funde con la cabeza
     return C
 
+
+def _metal(C, nx, ny, nz, spec=0.95, brillo=44):
+    """Chapa pulida: luz difusa suave, un reflejo del cielo arriba y del suelo abajo con su línea de horizonte
+    oscura, y un especular pequeño y nítido (no quemado)."""
+    n = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-9
+    dif = C._I(nx / n, ny / n, nz / n, amb=0.2)
+    t = ny / n
+    cielo = np.clip(-t * 1.6 + 0.1, 0, 1) * 0.9                                   # mira arriba: refleja cielo
+    suelo = np.clip(t * 1.4 - 0.25, 0, 1) * 0.45                                  # mira abajo: refleja el suelo, más apagado
+    horiz = np.exp(-((t - 0.12) / 0.14) ** 2) * 0.22                              # banda oscura del horizonte
+    I = dif * 0.62 + cielo * 0.32 + suelo * 0.25 - horiz * 0.8 + 0.12
+    from hd2 import LUZ
+    hx, hy, hz = LUZ[0], LUZ[1], LUZ[2] + 1; hn = math.sqrt(hx * hx + hy * hy + hz * hz)
+    sp = np.clip((nx * hx + ny * hy + nz * hz) / n / hn, 0, 1) ** brillo
+    return np.clip(I + spec * sp, 0, 1)
+
+
+def _bordon(C, m, grosor, ramp):
+    """Borde de la chapa doblado hacia dentro: un tubito fino que coge luz arriba a la izquierda."""
+    d = ndimage.distance_transform_edt(m)
+    banda = m & (d <= grosor)
+    g = ndimage.gaussian_filter(d, 1.0); gy, gx = np.gradient(g)
+    gn = np.sqrt(gx * gx + gy * gy) + 1e-6; ox, oy = -gx / gn, -gy / gn                 # hacia fuera
+    u = np.clip(1 - d / grosor * 2, -1, 1)                                          # fuera (+1) .. dentro (-1)
+    I = C._I(ox * u, oy * u, np.sqrt(np.clip(1 - u * u, 0.02, 1)), amb=0.2, spec=0.6, brillo=20)
+    C.rgb[banda] = C.color(I, ramp, dither=0.1)[banda]
+    C.oscurece(m & (d > grosor) & (d <= grosor + 1.2), 0.88)                      # el surco donde se dobla
+
+
+def _remache(C, x, y, r, ramp=None):
+    ramp = ramp or HOJA
+    C.pieza(C.elipse(x, y, r, r), C.color(C.I_esfera(x - 0.4, y - 0.4, r, r, spec=0.9, brillo=20), ramp, dither=0))
+    C.px([(x - 0.6, y - 0.6)], "#ffffff")
+
+
+def _aro(C, cx, cy, rx, ry, rxi, ryi, ramp, perfil=None):
+    """Anilla de metal (un toro visto de frente): luz y sombra a los dos lados del aro y especular arriba a la izquierda."""
+    m = C.elipse(cx, cy, rx, ry) & ~C.elipse(cx, cy, rxi, ryi)
+    ang = np.arctan2((C.yy - cy) / ry, (C.xx - cx) / rx)
+    dist = np.sqrt(((C.xx - cx) / rx) ** 2 + ((C.yy - cy) / ry) ** 2)
+    di = (rxi / rx + ryi / ry) / 2
+    u = np.clip((dist - di) / (1 - di) * 2 - 1, -1, 1)
+    I = C._I(np.cos(ang) * u, np.sin(ang) * u, np.sqrt(np.clip(1 - u * u, 0.02, 1)), spec=0.8, brillo=18)
+    C.pieza(m, C.color(I, ramp, dither=0), perfil=perfil)
+    return m
+
+
+def _ojo_lata(C, x, y):
+    cuenca = C.elipse(x, y, 4.6, 4)
+    C.pieza(cuenca, C.color(np.clip(C.I_esfera(x + 1, y + 1, 4.6, 4) * 0.35, 0, 1), ACERO, dither=0))
+    _aro(C, x, y, 4.4, 3.9, 3.1, 2.7, ACERO, perfil=ACERO[9])                         # cerco de chapa
+    di = np.sqrt(((C.xx - x + 0.6) / 3) ** 2 + ((C.yy - y + 0.6) / 2.7) ** 2)
+    col = np.zeros((C.h, C.w, 3), np.uint8)
+    for k, c in enumerate(["#fff0a8", "#ffcf5a", "#f09a2a", "#c0601a", "#6a3010"]):
+        col[di >= k * 0.24] = rgb(c)
+    lente = C.elipse(x, y, 3.1, 2.7)
+    C.pieza(lente, col)
+    C.pieza(C.elipse(x + 0.3, y + 0.4, 1.1, 1.3), plano_color(C, "#1a0a06"))
+    C.px([(x - 1.4, y - 1.2)], "#ffffff"); C.px([(x - 0.4, y - 1.6)], "#fff6d8")
+    C.oscurece(lente & (C.yy < y - 1.2), 0.78)                                        # el cerco da sombra arriba
+    _remache(C, x - 3.6, y - 2.6, 0.9, ACERO)
+
+
+def _pata_lata(C, base, rod, tob, pie, d, f):
+    """Pata de escarabajo de lata: fémur grueso, rodilla, tibia que se afina, tarso de tres artejos y garra."""
+    _tubo(C, [base, ((base[0] + rod[0]) / 2, (base[1] + rod[1]) / 2 - 1.5), rod], [3.6, 3.2, 2.5], HOJA, f=f, spec=0.6, brillo=20, perfil=HOJA[9], dither=0.15)
+    C.pieza(C.elipse(rod[0], rod[1], 2.8, 2.8), C.color(C.I_esfera(rod[0] - 0.6, rod[1] - 0.6, 2.8, 2.8, spec=0.7) * f, HOJA, dither=0), perfil=HOJA[9])
+    _tubo(C, [rod, tob], [2.5, 1.6], HOJA, f=f, spec=0.6, brillo=20, perfil=HOJA[9], dither=0.15)
+    dx, dy = pie[0] - tob[0], pie[1] - tob[1]
+    for k, (t0, t1, r) in enumerate([(0.0, 0.36, 1.6), (0.36, 0.68, 1.4), (0.68, 0.95, 1.2)]):   # artejos del tarso
+        a = (tob[0] + dx * t0, tob[1] + dy * t0); b = (tob[0] + dx * t1, tob[1] + dy * t1)
+        _tubo(C, [a, b], [r, r * 0.8], HOJA, f=f * 0.95, spec=0.6, perfil=HOJA[9], dither=0)
+    L = math.hypot(dx, dy); ux, uy = dx / L, dy / L
+    for s in (-1, 1):                                                                # garra: dos uñas curvas
+        a = (pie[0], pie[1]); m_ = (pie[0] + ux * 2 + s * uy * 1.6, pie[1] + uy * 2 - s * ux * 1.6); b = (pie[0] + ux * 3.4 + s * uy * 0.8, pie[1] + uy * 3.6 - s * ux * 0.6)
+        _tubo(C, [a, m_, b], [1.0, 0.7, 0.3], ACERO, f=f, spec=0.6, dither=0)
 
 LADR = tonos(["#f0a880", "#cc7658", "#a8523e", "#7e3630", "#552228", "#36141c"], 8)
 CARB = tonos(["#7a6e7e", "#56495c", "#3c3244", "#28202e", "#18121e", "#0c080e"], 9)
@@ -783,55 +975,192 @@ CAPA_V = tonos(["#8a82b0", "#625a8a", "#463e68", "#2e284a", "#1c1830", "#0e0c1a"
 # ---------------------------------------------------------------- T10 raíz carnívora (128x112)
 def raiz():
     C = Comp(128, 112); rnd = random.Random(10)
-    # montículo de tierra con terrones y raíces
-    mont = C.elipse(64, 106, 46, 9) & (C.yy < 112)
-    C.pieza(mont, C.color(C.I_esfera(60, 102, 48, 12, spec=0.05), TIERRA_H, dither=0.45), perfil=TIERRA_H[7])
-    for x, y, r in [(30, 100, 3), (96, 101, 3.4), (46, 104, 2.4), (82, 106, 2.6), (64, 99, 2)]:
-        C.pieza(C.elipse(x, y, r * 1.2, r), C.color(C.I_esfera(x - 1, y - 1, r * 1.2, r), TIERRA_H, dither=0.1), perfil=TIERRA_H[7])
-    for pts in [[(40, 100), (30, 106), (22, 104)], [(88, 100), (100, 107), (108, 104)]]:
-        for a, b in zip(pts, pts[1:]):
-            C.pieza(C.capsula(a, b, 1.6, 1), C.color(C.I_cil(a, b, 1.6), tonos(["#d8b890", "#a08060", "#6a5040"], 5), dither=0), perfil="#3a2a1a")
-    # hojas anchas con nervios y borde dentado
-    for d in (-1, 1):
-        pts = [(64, 96), (64 + d * 22, 84), (64 + d * 46, 76), (64 + d * 52, 80), (64 + d * 40, 92), (64 + d * 20, 98)]
-        hj = C.poly(pts)
-        C.pieza(hj, C.color(C.I_borde(hj, spec=0.3) * 0.75 + 0.15, PLANTA), perfil=PLANTA[8])
-        C.trazo([(64, 96), (64 + d * 26, 87), (64 + d * 48, 79)], PLANTA[1], solo=hj)
-        for t in (0.3, 0.5, 0.7):
-            x = 64 + d * 48 * t; y = 96 - 17 * t
-            C.trazo([(x, y), (x + d * 5, y - 4)], PLANTA[5], solo=hj); C.trazo([(x, y), (x + d * 5, y + 3)], PLANTA[5], solo=hj)
-        for k in range(6):
-            x = 64 + d * (18 + k * 6); y = 98 - k * 3.4
-            C.pieza(C.poly([(x, y), (x + d * 2, y + 2.6), (x + d * 3.4, y)]), C.color(C.I_borde(C.poly([(x, y), (x + d * 2, y + 2.6), (x + d * 3.4, y)])), PLANTA, dither=0), perfil=PLANTA[8])
-    # tallo grueso con nudos
-    tallo = C.capsula((64, 98), (62, 62), 5.4, 4.6)
-    C.pieza(tallo, C.color(C.I_cil((64, 98), (62, 62), 5.4, spec=0.3), PLANTA), perfil=PLANTA[8])
-    for y in (88, 76): C.trazo([(59, y), (67, y + 1)], PLANTA[6], solo=tallo)
-    # la trampa: lóbulo de abajo, interior rojo con pelillos, lóbulo de arriba abierto, dientes largos
-    for arriba in (False, True):
-        yc = 46 if arriba else 64
-        lob = C.elipse(64, yc, 34, 13 if arriba else 10) & ((C.yy < yc + 1) if arriba else (C.yy > yc - 1))
-        C.pieza(lob, C.color(C.I_esfera(60, yc - (6 if arriba else -2), 36, 16, spec=0.4), PLANTA), perfil=PLANTA[8])
-        for k in range(-3, 4):                                                  # venas del exterior
-            C.trazo([(64 + k * 3, yc + (-1 if arriba else 1)), (64 + k * 9, yc + (-10 if arriba else 8))], PLANTA[5], solo=lob)
-    interior = C.elipse(64, 55, 31, 10)
-    C.pieza(interior, C.color(C.I_esfera(64, 60, 30, 9, spec=0.5) * 0.85, BOCA_R), perfil=BOCA_R[7])
-    C.tinte(C.elipse(64, 56, 22, 5) & interior, "#2a0410", 0.55)                   # garganta en sombra
-    for k in range(18):
-        x = 64 + rnd.uniform(-24, 24); y = 55 + rnd.uniform(-6, 6)
-        if interior[int(y), int(x)]: C.trazo([(x, y), (x + rnd.uniform(-1, 1), y - 2)], BOCA_R[1])
-    for arriba in (False, True):                                                 # dientes/cilios del borde
-        for k in range(15):
-            x = 34 + k * 4.3; yb = 45.6 if arriba else 64.4
-            yb += abs(x - 64) * (0.09 if arriba else -0.06)
-            largo = 6.5 - abs(x - 64) * 0.06
-            tip = (x + (x - 64) * 0.06, yb + (largo if arriba else -largo))
-            dm = C.poly([(x - 1.3, yb), (x + 1.3, yb), tip])
-            C.pieza(dm, C.color(C.I_borde(dm, spec=0.6) * 0.5 + 0.45, tonos(["#f8ffe0", "#d8eca0", "#a8c870", "#7a9a48"], 5), dither=0), perfil="#3a4a20")
-    for x in (52, 70):                                                          # babas colgando
-        C.trazo([(x, 48), (x + 0.5, 55), (x, 62)], "#d8f0c8"); C.px([(x, 63)], "#ffffff")
+    RAIZ_C = tonos(["#e8cca0", "#b8946a", "#86664a", "#5a4230", "#36261a"], 7)
+    DIENTE = tonos(["#fffef6", "#f2ecd4", "#d4caa8", "#a89c78", "#6e6448"], 7)
+    BABA = tonos(["#ffffff", "#e4f8d8", "#b4dca4", "#80b070"], 6)
+    # raíces que asoman por los lados del montón: tubos que se afinan, con raicillas
+    for pts, r0 in [([(36, 103), (24, 104), (14, 108), (6, 109)], 2.6), ([(92, 102), (104, 103), (114, 107), (122, 108)], 2.8), ([(58, 107), (49, 110), (44, 111)], 1.8)]:
+        cam = curva(pts, 6, cerrada=False)
+        _tubo(C, cam, lambda t, r0=r0: r0 * (1 - 0.75 * t) + 0.3, RAIZ_C, spec=0.25, perfil=RAIZ_C[6])
+        x, y = pts[-2]; d = 1 if pts[-1][0] > pts[0][0] else -1
+        _tubo(C, curva([(x, y), (x + d * 2, y - 3), (x + d * 4, y - 4.5)], 4, cerrada=False), lambda t: 1.1 - 0.7 * t, RAIZ_C, spec=0.2, perfil=RAIZ_C[6])
+    # el montón de tierra: más alto junto al agujero, con el borde de arriba a terrones y laderas que se apoyan curvas
+    mont = C.poly(curva([(16, 110), (20, 104), (28, 99.5), (38, 97), (46, 94), (54, 93.4), (60, 91.5), (68, 92), (76, 91.8), (84, 94.4), (92, 95.4), (100, 98.6), (108, 102.6), (113, 108), (110, 111), (88, 111.6), (64, 111.9), (40, 111.6), (20, 111.2)], 8))
+    Im = np.clip(C.I_esfera(58, 100, 50, 14, spec=0.04) * 0.6 + C.I_borde(mont) * 0.5, 0, 1)
+    C.pieza(mont, C.color(Im, TIERRA_H, dither=0.4), perfil=TIERRA_H[7])
+    for x, y, rx, ry in [(36, 104, 2.2, 1.4), (88, 106, 2.6, 1.6), (54, 108, 1.8, 1.1), (100, 107, 1.6, 1), (26, 107, 1.5, 1), (72, 108.5, 1.4, 0.9)]:   # hoyos con su labio
+        C.oscurece(C.elipse(x, y, rx, ry) & mont, 0.55)
+        C.oscurece(C.elipse(x - 0.6, y - 0.4, rx * 0.7, ry * 0.7) & mont, 0.7)
+        C.px([(x + rx * 0.6, y + ry * 0.7)], TIERRA_H[1]); C.px([(x - rx * 0.4, y - ry - 0.4)], TIERRA_H[6])
+    for x, y, r in [(30, 101, 2.2), (44, 96.8, 1.5), (95, 99.6, 1.8), (82, 103.5, 1.3), (20, 106.5, 1.3), (62, 109.2, 1.2)]:   # terrones sueltos
+        C.pieza(C.elipse(x, y, r * 1.3, r), C.color(C.I_esfera(x - 0.8, y - 0.8, r * 1.3, r, spec=0.08), TIERRA_H, dither=0.15), perfil=TIERRA_H[7])
+    # el agujero del que asoma la planta
+    hueco = C.elipse(64, 98, 13, 4.2)
+    C.pieza(hueco, C.color(np.clip(C.I_esfera(68, 101, 14, 5) * 0.35, 0, 1), TIERRA_H, dither=0.2))
+    # hojas de la base: curvas, dentadas, con nervio central y punta afilada, naciendo del agujero
+    _hoja_dentada(C, (62, 98), (8, 78), 9, 7.6, f=1.0, rnd=rnd)
+    _hoja_dentada(C, (67, 98), (118, 74), -10, 7.0, f=0.9, rnd=rnd)
+    # tallo: se curva y se ensancha al entrar en la tierra y en la cabeza
+    cam = curva([(65, 103), (68, 94), (66, 84), (61, 76), (60, 66)], 6, cerrada=False)
+    tallo = _tubo(C, cam, lambda t: 6.4 - 9.5 * t * (1 - t) * 1.05 + 1.4 * t ** 3, PLANTA, spec=0.25, perfil=PLANTA[8], solo=(C.yy < 99) | hueco)
+    for dx, f in ((-2.2, 0.86), (2.4, 0.86)):                                     # estrías a lo largo
+        for a, b in zip(cam, cam[1:]):
+            C.oscurece(C.capsula((a[0] + dx, a[1]), (b[0] + dx, b[1]), 0.6) & tallo, f)
+    for a, b in zip(cam[3:-4], cam[4:-3]):
+        C.tinte(C.capsula((a[0] - 1.2, a[1]), (b[0] - 1.2, b[1]), 0.5) & tallo, PLANTA[0], 0.45)
+    C.oscurece(tallo & (C.yy < 74), 0.8); C.oscurece(tallo & (C.yy < 71), 0.8)          # sombra bajo los lóbulos
+    C.oscurece(tallo & (C.yy > 96), 0.82)
+    # labio de tierra por delante: tapa el pie del tallo y el arranque de las hojas, con el borde a terrones
+    labio = C.poly(curva([(47, 101), (52, 98.6), (57, 99.4), (61, 98.2), (66, 99.6), (71, 98.4), (77, 99.2), (82, 101.2), (78, 104.2), (68, 105.4), (58, 105.2), (50, 104)], 8))
+    C.pieza(labio, C.color(np.clip(C.I_esfera(60, 99, 22, 7, spec=0.05) * 0.7 + C.I_borde(labio) * 0.35, 0, 1), TIERRA_H, dither=0.35), perfil=TIERRA_H[7])
+    for x, y, r in [(52, 99.6, 2.2), (69.5, 99.2, 1.6), (78.5, 100.6, 2.6), (60, 101.8, 1.2)]:
+        C.pieza(C.elipse(x, y, r * 1.25, r), C.color(C.I_esfera(x - 0.8, y - 0.8, r * 1.25, r, spec=0.08), TIERRA_H, dither=0.15), perfil=TIERRA_H[7])
+    for x, y, r in [(104, 103, 2.4), (22, 104, 2)]:                               # guijarros
+        C.pieza(C.elipse(x, y, r * 1.3, r), C.color(C.I_esfera(x - 1, y - 1, r * 1.3, r, spec=0.35), ROCA, dither=0.1), perfil=ROCA[9])
+    # ---- la trampa
+    yu = lambda x: 45.5 + 0.005 * (x - 64) ** 2                                   # borde del lóbulo de arriba
+    yl = lambda x: 66.5 - 0.0083 * (x - 64) ** 2                                  # borde del lóbulo de abajo
+    sup_pts = [(26, 52), (27, 40), (35, 28), (49, 20), (64, 17.5), (79, 20), (93, 28), (101, 40), (102, 52)]
+    inf_pts = [(101, 60), (95, 71), (81, 78), (64, 80.5), (47, 78), (33, 71), (27, 60)]
+    # pelos del borde: espinas que salen de detrás del canto, más largas a los lados
+    for pts_, c0, dirc in ((curva(sup_pts, 6, cerrada=False), (64, 52), 1), (curva(inf_pts, 6, cerrada=False), (64, 52), 1)):
+        for k in range(2, len(pts_) - 2, 3):
+            x, y = pts_[k]
+            vx, vy = x - c0[0], (y - c0[1]) * 1.6; n = math.hypot(vx, vy) + 1e-6; vx, vy = vx / n, vy / n
+            L = 4.5 + 2.5 * abs(vx) + rnd.uniform(-0.8, 0.8)
+            dob = 0.25 * (1 if vx > 0 else -1)
+            tip = (x + vx * L - vy * dob * L, y + vy * L + vx * dob * L)
+            _tubo(C, [(x - vx * 2, y - vy * 2), (x + vx * L * 0.5, y + vy * L * 0.5), tip], [1.3, 0.9, 0.3], PLANTA, spec=0.3, perfil=PLANTA[8], dither=0)
+    # la boca abierta: cara interior roja y garganta honda
+    boca = C.poly(curva([(27, 53), (38, 47), (64, 44.5), (90, 47), (101, 53), (93, 62), (64, 68), (35, 62)], 8))
+    dz = np.sqrt(((C.xx - 64) / 30) ** 2 + ((C.yy - 56.5) / 8) ** 2)
+    Ib = np.clip(dz * 1.1 - 0.12, 0, 1) * np.where(C.yy > 56, 1.0, 0.72)
+    GARG = BOCA_R + ["#2a0612", "#14020a"]
+    C.pieza(boca, C.color(np.clip(Ib, 0, 1), GARG, dither=0.3), perfil=GARG[-1])
+    for x, y in [(44, 60), (52, 62.5), (76, 62), (84, 59.5), (60, 63.5), (69, 63.4)]:     # glándulas del interior
+        C.pieza(C.elipse(x, y, 1.1, 0.8), C.color(C.I_esfera(x - 0.3, y - 0.3, 1.1, 0.8, spec=0.5), BOCA_R, dither=0))
+    # dientes: conos blancos con volumen en los dos bordes, que se meten hacia la garganta
+    for arriba in (True, False):
+        xs_ = np.linspace(33, 95, 12 if arriba else 11) + (0 if arriba else 2.8)
+        for x in xs_:
+            x += rnd.uniform(-0.6, 0.6)
+            yb = yu(x) - 2.2 if arriba else yl(x) + 2.2
+            L = 9.5 - abs(x - 64) * 0.09 + rnd.uniform(-0.8, 0.6)
+            s = 1 if arriba else -1; inc = (64 - x) * 0.025
+            pts_ = [(x, yb), (x + inc * L * 0.4, yb + s * L * 0.55), (x + inc * L, yb + s * L)]
+            _tubo(C, pts_, [2.3, 1.5, 0.4], DIENTE, f=1.0 if arriba else 0.95, spec=0.5, perfil=DIENTE[4], dither=0)
+    # babas: hilos transparentes que cuelgan del labio y acaban en gota
+    for x0, L, ladeo in ((47.5, 9, -1.6), (80, 7, 1.4)):
+        y0 = yu(x0) + 2
+        cam = curva([(x0, y0), (x0 + ladeo, y0 + L * 0.55), (x0 + ladeo * 0.4, y0 + L)], 5, cerrada=False)
+        hilo = np.zeros((C.h, C.w), bool)
+        for a, b in zip(cam, cam[1:]): hilo |= C.capsula(a, b, 0.9 - 0.3 * (b[1] - y0) / L)
+        C.tinte(hilo, "#e8f8dc", 0.55)
+        C.tinte(hilo & (C.xx < np.interp(C.yy, [c[1] for c in cam], [c[0] for c in cam])), "#ffffff", 0.35)
+        gx, gy = cam[-1]
+        gota = C.elipse(gx, gy + 1.8, 2, 2.5)
+        C.pieza(gota, C.color(np.clip(C.I_esfera(gx - 0.7, gy + 0.9, 2, 2.5, spec=0.9) * 0.8 + 0.15, 0, 1), BABA, dither=0), perfil=BABA[5])
+        C.px([(gx - 0.7, gy + 0.9)], "#ffffff")
+    # lóbulo de abajo: cuenco abombado, con su canto claro mirando arriba
+    inf = C.poly(curva([(27, 56), (36, 62), (50, 65.5), (64, 66.5), (78, 65.5), (92, 62), (101, 56)] + inf_pts, 8))
+    I_inf = np.clip(C.I_esfera(56, 60, 44, 22, spec=0.2) * 0.75 + C.I_borde(inf) * 0.3, 0, 1)
+    C.pieza(inf, C.color(I_inf, PLANTA), perfil=PLANTA[8])
+    _canto(C, inf, arriba=True, ramp=PLANTA)
+    # lóbulo de arriba: concha abombada, canto con grosor sobre la boca
+    sup = C.poly(curva(sup_pts + [(92, 50), (78, 46.5), (64, 45.5), (50, 46.5), (36, 50)], 8))
+    I_sup = np.clip(C.I_esfera(54, 26, 44, 30, spec=0.35, brillo=14) * 0.8 + C.I_borde(sup) * 0.25, 0, 1)
+    C.pieza(sup, C.color(I_sup, PLANTA), perfil=PLANTA[8])
+    _canto(C, sup, arriba=False, ramp=PLANTA)
+    # surcos suaves que bajan hacia el canto (la nervadura del lóbulo)
+    for m_, arriba in ((sup, True), (inf, False)):
+        dentro = ndimage.binary_erosion(m_, iterations=3)
+        for k in (-3, -1.5, 0, 1.5, 3):
+            if arriba: a, b = (64 + k * 5, 24 + abs(k) * 2.2), (64 + k * 9, 44 - abs(k) * 1.5)
+            else: a, b = (64 + k * 9, 69 - abs(k) * 0.8), (64 + k * 5.5, 79 - abs(k) * 1.2)
+            surco = C.capsula(a, b, 0.7) & dentro
+            C.oscurece(surco, 0.86)
+            C.tinte(C.capsula((a[0] - 1, a[1]), (b[0] - 1, b[1]), 0.5) & dentro & ~surco, PLANTA[1], 0.3)
+    # motas rojas: manchitas con su bulto, de distinto tamaño
+    MOTA = tonos(["#ff8a70", "#d8403a", "#a02028", "#6a1020"], 6)
+    for x, y, r in [(44, 30, 1.8), (58, 24, 1.3), (80, 27, 1.6), (90, 38, 1.2), (36, 42, 1.4), (70, 36, 1.1), (52, 38, 1.0), (42, 72, 1.5), (60, 75, 1.2), (82, 71, 1.4), (94, 64, 1.0)]:
+        C.pieza(C.elipse(x, y, r * 1.2, r), C.color(C.I_esfera(x - 0.4, y - 0.4, r * 1.2, r, spec=0.4), MOTA, dither=0), perfil=MOTA[5])
     return C
 
+
+def _tubo(C, pts, radios, ramp, f=1.0, spec=0.2, perfil=None, dither=0.3, solo=None, brillo=12):
+    """Tubo que sigue un camino y cambia de grosor (tallos, raíces, dientes, patas): cada píxel toma
+    la luz del tramo cuyo eje tiene más cerca, así no se ven costuras entre tramos."""
+    n = len(pts)
+    rs = [radios(i / max(1, n - 1)) for i in range(n)] if callable(radios) else list(radios)
+    if len(rs) != n:
+        rs = list(np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(rs)), rs))
+    m = np.zeros((C.h, C.w), bool); I = np.zeros((C.h, C.w)); best = np.full((C.h, C.w), np.inf)
+    for i in range(n - 1):
+        (ax, ay), (bx, by) = pts[i], pts[i + 1]; r0, r1 = rs[i], rs[i + 1]
+        dx, dy = bx - ax, by - ay; L = math.hypot(dx, dy) + 1e-6
+        tt = np.clip(((C.xx - ax) * dx + (C.yy - ay) * dy) / (L * L), 0, 1)
+        r = r0 + (r1 - r0) * tt
+        qx, qy = C.xx - ax - tt * dx, C.yy - ay - tt * dy; d = np.sqrt(qx * qx + qy * qy)
+        mm = d <= r
+        px, py = -dy / L, dx / L
+        s = np.clip((qx * px + qy * py) / np.maximum(r, 0.3), -1, 1)
+        Ii = C._I(s * px, s * py, np.sqrt(1 - s * s), spec=spec, brillo=brillo)
+        q = d / np.maximum(r, 0.3)
+        upd = mm & (q < best); I[upd] = Ii[upd]; best[upd] = q[upd]; m |= mm
+    if solo is not None: m &= solo
+    if m.any(): C.pieza(m, C.color(np.clip(I * f, 0, 1), ramp, dither=dither), perfil=perfil)
+    return m
+
+
+def _canto(C, m, arriba, ramp, grosor=3.0):
+    """Canto con grosor en el borde de un lóbulo: el borde que da a la boca se lee como un labio redondo,
+    más claro y amarillento, con la cara de delante cogiendo luz y la de dentro en sombra."""
+    sh = int(round(grosor)) if arriba else -int(round(grosor))              # mira si hay lóbulo 'grosor' px hacia la boca
+    banda = m & ~np.roll(m, sh, axis=0)
+    d = ndimage.distance_transform_edt(m)
+    t = np.clip(d / grosor, 0, 1)
+    ny = (1 - t * 2) * (-1 if arriba else 1)                                     # cara de dentro hacia la boca, de fuera hacia el lóbulo
+    I = C._I(np.zeros_like(ny) - 0.25, ny * 0.85, np.sqrt(np.clip(1 - ny * ny * 0.72, 0.05, 1)), spec=0.45)
+    LAB = tonos(["#f0f8a8", "#c8e070", "#94c048", "#68983a", "#467028", "#2c4c1c"], 8)
+    C.rgb[banda] = C.color(I, LAB, dither=0.15)[banda]
+
+
+def _hoja_dentada(C, base, tip, curv, W, f=1.0, rnd=None, ramp=None):
+    """Hoja curva de borde dentado: plegada por el nervio central (una mitad más clara que la otra),
+    nervios laterales que van hacia la punta y punta afilada."""
+    ramp = ramp or PLANTA
+    (bx, by), (tx, ty) = base, tip
+    mx, my = (bx + tx) / 2, (by + ty) / 2; L = math.hypot(tx - bx, ty - by)
+    px, py = -(ty - by) / L, (tx - bx) / L
+    if py > 0: px, py = -px, -py                                                  # la normal 'p' apunta hacia arriba
+    cx, cy = mx + px * curv, my + py * curv
+    N = 48; T = np.linspace(0, 1, N)
+    S = np.array([((1 - t) ** 2 * bx + 2 * (1 - t) * t * cx + t * t * tx, (1 - t) ** 2 * by + 2 * (1 - t) * t * cy + t * t * ty) for t in T])
+    tg = np.gradient(S, axis=0); tg /= np.linalg.norm(tg, axis=1)[:, None]
+    nrm = np.stack([-tg[:, 1], tg[:, 0]], 1)
+    nrm[nrm[:, 1] > 0] *= -1                                                      # 'arriba' de la hoja
+    d = np.sqrt((C.xx[..., None] - S[:, 0]) ** 2 + (C.yy[..., None] - S[:, 1]) ** 2)
+    k = np.argmin(d, axis=2); t = T[k]
+    lado = (C.xx - S[k, 0]) * nrm[k, 0] + (C.yy - S[k, 1]) * nrm[k, 1]
+    w = W * np.sin(np.pi * np.clip(t, 0, 1) ** 0.75) ** 0.9 * (1 - 0.15 * t) + 0.6 * (t < 0.15)
+    dientes = 9
+    saw = (t * dientes + (lado > 0) * 0.5) % 1                                    # dientes de sierra que miran a la punta
+    w_e = w * (1 + 0.22 * saw * (t > 0.12) * (t < 0.95))
+    m = (np.abs(lado) <= w_e) & (t > 0.0)
+    s = np.clip(lado / np.maximum(w, 0.5), -1, 1)
+    nx = nrm[k, 0] * s * 0.75 + 0.05; ny = nrm[k, 1] * s * 0.75 - 0.45
+    I = C._I(nx, ny, np.ones_like(nx), spec=0.25) * 0.85 + 0.08 * (lado > 0)
+    nervio = np.abs(s) < 0.14
+    lat = (np.abs((t * 7 - np.abs(s) * 0.9) % 1) < 0.07) & (np.abs(s) > 0.2) & (np.abs(s) < 0.8)
+    I = np.where(nervio, np.clip(I + 0.25, 0, 1), I)
+    I = np.where((s < -0.14) & (s > -0.3), I * 0.75, I)                           # sombra bajo el nervio
+    I = np.where(lat, I * 0.84, I)
+    C.pieza(m, C.color(np.clip(I * f, 0, 1), ramp, dither=0.25), perfil=ramp[8])
+    MOTA = tonos(["#ff8a70", "#d8403a", "#a02028", "#6a1020"], 6)
+    for tt, ss in ((0.45, 0.45), (0.7, -0.4), (0.3, -0.5)):
+        i = int(tt * (N - 1)); x = S[i, 0] + nrm[i, 0] * ss * W * 0.8; y = S[i, 1] + nrm[i, 1] * ss * W * 0.8
+        C.pieza(C.elipse(x, y, 1.3, 1) & m, C.color(C.I_esfera(x - 0.3, y - 0.3, 1.3, 1, spec=0.4), MOTA, dither=0))
+    return m
 
 # ---------------------------------------------------------------- T11 bandido de niebla (120x132)
 def bandido():
