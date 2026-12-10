@@ -544,13 +544,13 @@ def sapo(var=None):
     rr = lambda: rs.rand(C.h, C.w)
     # ---- las ancas, recogidas a los lados: dos bloques de roca gordos, medio tapados por el cuerpo, con tres dedos
     # romos que asoman hacia fuera, apoyados en el suelo
-    patas = np.zeros((C.h, C.w), bool)
+    patas = np.zeros((C.h, C.w), bool); ancas = []
     for d in (-1, 1):
         X = lambda v, d=d: 64 + d * v
         f = 0.88 if d < 0 else 0.78
         anca = roca_g(C, [(X(31), 79), (X(40), 73.6), (X(50), 74.4), (X(57.4), 80), (X(61), 89), (X(59), 98.6), (X(51), 103.4),
                           (X(39), 104), (X(31), 99)], rnd, 3, f, mordiscos=[(X(56), 76, 2.2)], grietas=1, R=7)
-        patas |= anca
+        patas |= anca; ancas.append(anca)
         for u, v in ((48, 0.0), (53.4, 0.5), (58.0, 1.0)):
             patas |= _dedo(C, (X(u - 3), 101.6), (X(u + 0.6), 105.6 + v * 0.3), 2.6, PG, f)
     # ---- el cuerpo: un pedrusco ancho y bajo, de bloques (facetas con su arista), con la cabeza que es lo alto
@@ -672,7 +672,7 @@ def sapo(var=None):
         C.rgb[filo & (C.yy < corte + 1)] = rgb(PG[1])                                  # el canto del párpado, con luz
     C.cara = ojos | boca_m; C.ojos = ojos
     if var == "brasas":
-        _brasas_sapo(C, cuerpo | patas | cupulas, buche, delante)
+        _brasas_sapo(C, cuerpo, ancas, cupulas, buche, delante)
     if var == "gel":
         _sombras_charca(C)
     # ---- presume: un destello en el buche y otro al aire
@@ -700,46 +700,114 @@ def _mezcla(C, m, color, f):
     f = f[m][:, None]; C.rgb[m] = (C.rgb[m] * (1 - f) + np.array(rgb(color), float) * f).astype(np.uint8)
 
 
-def _brasas_sapo(C, roca, buche, delante):
-    """El Sapo de brasas: la misma roca de C30 en las luces, chamuscada y oscurecida solo alrededor de las grietas de
-    brasa y en el buche; el brillo repartido por las grietas, reflejos naranjas en la roca cercana y un rebote naranja
-    en las patas delanteras. El buche, al rojo bajo la costra."""
+def grieta_viva(C, pts, wmax, rnd, ramas=2, desc=3, _rama=False):
+    """Una grieta de roca que sigue la forma de la piedra: el trazo sale de unos pocos puntos de control (spline) con un
+    temblor irregular, no de tramos rectos; es gruesa y caliente en el centro y se afila hasta un hilo en las puntas, se
+    ramifica (ramas que nacen del tronco y se afilan) y lleva desconchones en los bordes. Devuelve (máscara, calor,
+    desconchones): el calor es lo hondo que está cada píxel dentro de la grieta (el centro, más caliente)."""
+    P = curva(pts, 10, cerrada=False)
+    q = [P[0]]                                                                       # remuestreo cada ~0.4 px
+    for a, b in zip(P, P[1:]):
+        L = math.hypot(b[0] - a[0], b[1] - a[1]); n = max(1, int(L / 0.4))
+        q += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(1, n + 1)]
+    q = np.array(q); N = len(q)
+    tg = np.gradient(q, axis=0); tg /= np.maximum(np.hypot(tg[:, 0], tg[:, 1]), 1e-6)[:, None]
+    nr = np.c_[-tg[:, 1], tg[:, 0]]
+    s_ = np.linspace(0, 1, N); fases = [rnd.uniform(0, 6.3) for _ in range(4)]
+    tiembla = (0.55 * np.sin(s_ * N * 0.11 + fases[0]) + 0.4 * np.sin(s_ * N * 0.29 + fases[1])
+               + 0.3 * np.sign(np.sin(s_ * N * 0.47 + fases[2])) * np.abs(np.sin(s_ * N * 0.83 + fases[3]))) * (0.6 + 0.4 * np.sin(np.pi * s_))
+    q = q + nr * tiembla[:, None]
+    grosor = 0.8 + 0.4 * np.sin(s_ * N * 0.17 + fases[1]) * np.sin(s_ * N * 0.05 + fases[2])
+    perfil = (1 - s_) ** 0.85 if _rama else np.sin(np.pi * np.clip(s_ * 1.04 - 0.02, 0, 1)) ** 0.75
+    W = np.maximum(wmax * perfil * grosor, 0.3)
+    m = np.zeros((C.h, C.w), bool); calor = np.zeros((C.h, C.w)); chip = np.zeros((C.h, C.w), bool)
+    for (x, y), w in zip(q, W):
+        x0, x1 = max(0, int(x - w - 2)), min(C.w, int(x + w + 3)); y0, y1 = max(0, int(y - w - 2)), min(C.h, int(y + w + 3))
+        if x0 >= x1 or y0 >= y1: continue
+        d = np.hypot(C.xx[y0:y1, x0:x1] - x, C.yy[y0:y1, x0:x1] - y)
+        r = max(w, 0.5)
+        m[y0:y1, x0:x1] |= d <= r
+        calor[y0:y1, x0:x1] = np.maximum(calor[y0:y1, x0:x1], np.where(d <= r, w - d * 0.6, 0))
+    for _ in range(ramas):                                                           # las ramas, que se afilan
+        k = rnd.randint(int(N * 0.25), int(N * 0.75)); lado = rnd.choice((-1, 1))
+        ang = math.atan2(tg[k, 1], tg[k, 0]) + lado * rnd.uniform(0.55, 1.0)
+        L = rnd.uniform(0.28, 0.5) * N * 0.4
+        x, y = q[k]; c1 = (x + math.cos(ang) * L * 0.5, y + math.sin(ang) * L * 0.5)
+        ang2 = ang + lado * rnd.uniform(-0.4, 0.3)
+        c2 = (c1[0] + math.cos(ang2) * L * 0.5, c1[1] + math.sin(ang2) * L * 0.5)
+        mm, cc, ch = grieta_viva(C, [(x, y), c1, c2], W[k] * 0.62, rnd, ramas=1 if L > 7 else 0, desc=1, _rama=True)
+        m |= mm; calor = np.maximum(calor, cc); chip |= ch
+    for _ in range(desc):                                                            # desconchones en los bordes
+        k = rnd.randint(int(N * 0.15), int(N * 0.85))
+        if W[k] < 0.7: continue
+        lado = rnd.choice((-1, 1)); r = rnd.uniform(0.9, 1.6)
+        cx, cy = q[k] + nr[k] * lado * (W[k] + r * 0.5)
+        chip |= C.elipse(cx, cy, r * 1.3, r * 0.9, rot=math.atan2(tg[k, 1], tg[k, 0]))
+    return m, calor, chip & ~m
+
+
+def _brasas_sapo(C, cuerpo, ancas, cupulas, buche, delante):
+    """El Sapo de brasas: la misma roca de C30, también la panza clara con sus vetas; solo se oscurece y se chamusca
+    junto a las grietas de brasa. Las grietas siguen la forma de cada roca (el costado, el anca, la cúpula, la panza):
+    ramificadas, gruesas y al rojo blanco en el centro, finas en las puntas y con desconchones en los bordes; el
+    resplandor sale de ellas y se apaga sobre la piedra. Reflejos naranjas en la roca cercana y un rebote en las patas
+    delanteras."""
     sil = (C.dueno >= 0) & _fuera_cara(C)
-    rb = np.random.RandomState(431)
-    br = np.zeros((C.h, C.w), bool)
-    for pts in ([(24, 62), (28, 68), (26, 74), (30, 81)], [(104, 62), (100, 68), (103, 75), (100, 82)],
-                [(56, 41), (60, 46), (58, 51)], [(74, 42), (70, 47), (73, 52)], [(19, 88), (24, 94), (22, 100)],
-                [(109, 88), (104, 94), (107, 100)], [(8, 82), (13, 87), (11, 92)], [(120, 82), (115, 87), (117, 92)],
-                [(36, 26), (40, 29), (39, 32)], [(93, 27), (89, 30), (90, 33)], [(36, 89), (39, 94)], [(91, 88), (88, 94)]):
-        for a, b in zip(pts, pts[1:]): br |= C.capsula(a, b, 0.75)
-    # el buche: placas de costra con las juntas al rojo, más grietas abajo, donde quema más
-    sem = np.array([(rb.uniform(38, 92), rb.uniform(58, 98)) for _ in range(10)])
-    dv = np.sqrt((C.xx[..., None] - sem[:, 0]) ** 2 + (C.yy[..., None] - sem[:, 1]) ** 2); ds = np.sort(dv, axis=2)
-    jun = buche & ((ds[..., 1] - ds[..., 0]) < 1.0) & ndimage.binary_erosion(buche, iterations=2)
-    jun &= ndimage.gaussian_filter(rb.rand(C.h, C.w), 2.0) > 0.46
-    br = (br | jun) & sil
+    rnd = random.Random(433)
+    ojos = ndimage.binary_dilation(C.ojos, iterations=2)
+    zonas = {"buche": buche & ~delante, "cuerpo": cuerpo & ~buche & ~delante & ~cupulas,
+             "anca_i": ancas[0] & ~cuerpo & ~delante, "anca_d": ancas[1] & ~cuerpo & ~delante, "cupulas": cupulas & ~ojos}
+    # (zona, puntos de control que siguen la roca, grosor máximo, ramas, desconchones)
+    trazos = [("buche", [(63, 100), (64.4, 92), (62.6, 84), (65.4, 76), (64, 69)], 2.2, 3, 4),          # la grande del centro
+              ("buche", [(41, 70), (43.4, 77), (42.6, 84), (45.4, 90)], 1.3, 1, 1),
+              ("buche", [(88.6, 69), (86.4, 76), (87.8, 82)], 1.1, 1, 0),
+              ("cuerpo", [(28, 57), (24.4, 64), (23.2, 72), (25.4, 80), (24.4, 89)], 1.9, 2, 2),        # el costado izquierdo
+              ("cuerpo", [(100.6, 59), (103.6, 66), (105, 75), (102.6, 84), (104, 92)], 1.7, 2, 2),     # y el derecho
+              ("cuerpo", [(66, 40.4), (63.6, 45), (64.8, 49), (62.4, 52)], 1.4, 1, 1),                 # la coronilla
+              ("cuerpo", [(30, 94), (27, 99), (28.6, 103)], 1.1, 1, 0),
+              ("cuerpo", [(98.6, 94), (101.4, 99)], 1.0, 0, 0),
+              ("anca_i", [(11.4, 79), (9.2, 85), (11, 92), (9.6, 99)], 1.7, 1, 1),                     # las ancas
+              ("anca_d", [(116.4, 79), (119, 85), (117.2, 92), (118.6, 98)], 1.6, 1, 1),
+              ("cupulas", [(33, 31), (35.6, 27), (40.4, 25.4)], 1.2, 1, 0),                           # las cúpulas
+              ("cupulas", [(88.4, 25.2), (93.4, 26.6), (96, 30.6)], 1.1, 1, 0)]
+    for x, y, r in ((22, 76, 2.6), (103, 86, 2.6)):                                    # los guijarros incrustados, enteros
+        zonas["cuerpo"] &= ~C.elipse(x, y, r * 1.15 + 1.5, r + 1.5)
+    br = np.zeros((C.h, C.w), bool); calor = np.zeros((C.h, C.w)); chips = np.zeros((C.h, C.w), bool)
+    for zona, pts, w, ramas, desc in trazos:
+        mm, cc, ch = grieta_viva(C, pts, w, rnd, ramas, desc)
+        z = zonas[zona] & sil
+        br |= mm & z; calor = np.maximum(calor, np.where(mm & z, cc, 0)); chips |= ch & z
+    chips &= ~br
     d = ndimage.distance_transform_edt(~br)
-    f = np.clip(1 - d / 7, 0, 1) ** 0.9 * 0.82
-    f = np.maximum(f, np.where(buche, 0.6, 0))
-    f = ndimage.gaussian_filter(f, 0.8)
-    _mezcla(C, sil & ~br, "#2a1a20", f)
-    gb = np.clip(1 - ((C.xx - 63) / 30) ** 2 - ((C.yy - 80) / 19) ** 2, 0, 1) ** 0.8          # el buche, al rojo
-    _mezcla(C, sil & buche & ~br & (gb > 0), "#b8301a", gb * 0.55)
-    halo = sil & ~br & (d < 3.2)
-    _mezcla(C, halo, "#e0581e", np.clip(1 - d / 3.2, 0, 1) * 0.55)
+    # chamuscado solo junto a la grieta: más cerca, más oscuro; en la panza, un pelo menos, para que siga clara
+    alc = np.where(buche, 4.0, 5.0)
+    f = np.clip(1 - d / alc, 0, 1) ** 1.3 * np.where(buche, 0.55, 0.7)
+    _mezcla(C, sil & ~br, "#2a1a20", ndimage.gaussian_filter(f, 0.6))
+    # los desconchones: la roca saltada, hundida (en sombra arriba a la izquierda y con el labio de luz abajo)
+    C.rgb[chips] = (C.rgb[chips] * 0.62).astype(np.uint8)
+    lab = chips & ~np.roll(np.roll(chips, -1, 0), -1, 1) & ~br
+    _mezcla(C, lab, "#ffb070", np.full((C.h, C.w), 0.35))
+    # el resplandor que sale de la grieta y se apaga sobre la piedra
+    halo = sil & ~br & (d < 3.0)
+    _mezcla(C, halo, "#e85a1e", np.clip(1 - d / 3.0, 0, 1) ** 1.7 * 0.5)
+    # las paredes de la grieta: la de arriba a la izquierda, en sombra; el labio de abajo a la derecha, con el brillo
+    pared = ndimage.binary_dilation(br, structure=np.ones((3, 3), bool)) & ~br & sil
+    sombra = pared & (np.roll(np.roll(br, -1, 0), -1, 1) | np.roll(br, -1, 1) | np.roll(br, -1, 0))
+    labio = pared & ~sombra & (np.roll(np.roll(br, 1, 0), 1, 1) | np.roll(br, 1, 0))
+    C.rgb[sombra] = (C.rgb[sombra] * 0.45 + np.array(rgb("#2a1418")) * 0.55).astype(np.uint8)
+    _mezcla(C, labio, "#ff9a48", np.full((C.h, C.w), 0.5))
     L = C.rgb.astype(float).mean(axis=2) / 255
-    _mezcla(C, sil & (L > 0.62) & ~br, "#ffc890", np.full((C.h, C.w), 0.22))
-    reb = np.clip(1 - np.abs(C.xx - 64) / 40, 0, 1) * np.clip((C.yy - 84) / 14, 0, 1)        # rebote del buche en las patas
+    _mezcla(C, sil & (L > 0.62) & ~br & ~buche, "#ffc890", np.full((C.h, C.w), 0.12))
+    reb = np.clip(1 - np.abs(C.xx - 64) / 40, 0, 1) * np.clip((C.yy - 84) / 14, 0, 1)        # rebote en las patas
     _mezcla(C, delante & sil & ~br, "#ff7a2a", np.clip(reb * 0.4 + 0.06, 0, 0.36))
+    # la grieta: el borde rojo oscuro, el cuerpo naranja y el centro, donde es ancha, amarillo y casi blanco
     C.rgb[br] = rgb(BRASA[4])
-    nuc = br & (np.roll(br, 1, 0) | np.roll(br, 1, 1)) & (np.roll(br, -1, 0) | np.roll(br, -1, 1))
-    C.rgb[nuc] = rgb(BRASA[3])
-    C.rgb[nuc & ndimage.binary_erosion(br, iterations=1)] = rgb(BRASA[1])
-    C.rgb[nuc & (gb > 0.35)] = rgb(BRASA[1])
-    for x, y in ((70, 74), (56, 70), (77, 84)):                                         # escamitas de costra
-        C.px([(x, y), (x + 1, y)], CARBON[5])
+    C.rgb[br & (calor > 0.55)] = rgb(BRASA[3])
+    C.rgb[br & (calor > 1.05)] = rgb(BRASA[2])
+    C.rgb[br & (calor > 1.55)] = rgb(BRASA[1])
+    C.rgb[br & (calor > 2.1)] = rgb(BRASA[0])
     for x, y in ((38, 23), (46, 22), (88, 22), (82, 23), (64, 40)):                      # ceniza clara en los altos
-        C.px([(x, y)], "#d8ccc4")
+        if not br[y, x]: C.px([(x, y)], "#d8ccc4")
 
 
 def _sombras_charca(C):
@@ -1158,24 +1226,68 @@ def escamas_t(C, m, ramp, paso, rs, f=1.0, base=None, spec=0.15):
     return C.color(np.clip(I * f, 0, 1), ramp, dither=0.25)
 
 
-def pata_tortuga(C, x, top, bot, f, rs, ancho=7.4):
-    """Una pata de tortuga: columna gruesa de escamas que se ensancha en el pie, con cuatro uñas romas y claras;
-    nace tapada por la concha (se pinta antes que ella)."""
-    mid = top + (bot - top) * 0.5
-    m = C.poly(curva([(x - ancho * 0.8, top), (x + ancho * 0.8, top), (x + ancho * 1.0, mid), (x + ancho * 0.78, bot - 7),
-                      (x + ancho * 1.08, bot - 2.4), (x + ancho * 0.5, bot), (x - ancho * 1.15, bot), (x - ancho * 1.5, bot - 2.6),
-                      (x - ancho * 1.02, bot - 7), (x - ancho * 1.12, mid)], 6))
-    base = np.clip(C.I_cil_v(x - 0.8, ancho * 1.05, spec=0.1) * 0.9 + 0.08 - np.clip((C.yy - top) / 60, 0, 0.12), 0, 1)
-    C.pieza(m, escamas_t(C, m, PIEL_T, 3.6, rs, f, base), perfil=PIEL_T[8])
-    # el borde del pie, con un pliegue de piel gruesa encima de los dedos
-    C.trazo([(x - ancho * 1.0, bot - 5.2), (x, bot - 6.0), (x + ancho * 0.95, bot - 5.0)], PIEL_T[7], solo=m)
-    C.trazo([(x - ancho * 0.9, bot - 4.2), (x, bot - 5.0), (x + ancho * 0.85, bot - 4.0)], PIEL_T[2] if f > 0.8 else PIEL_T[4], solo=m)
+def escamas_redondas(C, m, ramp, paso, rs, I_base, eje, f=1.0):
+    """Escamas redondeadas sobre un cilindro: lentejas abombadas en filas que no casan (no en cuadrícula de ladrillo),
+    más estrechas hacia los costados, donde el cilindro se aleja; cada una con su luz arriba a la izquierda y su
+    canto en sombra abajo a la derecha, y entre ellas la piel más honda. eje: (centro x, medio ancho) por fila."""
+    cxr, hwr = eje
+    I = I_base * 0.6 + 0.1                                                            # la piel honda entre escamas
+    ys = np.where(m.any(axis=1))[0]
+    if not len(ys): return C.color(np.clip(I * f, 0, 1), ramp, dither=0.1)
+    y = ys[0] - paso * 0.3; fila = 0
+    while y < ys[-1] + paso * 0.5:
+        yi = int(np.clip(round(y), 0, C.h - 1)); c0 = cxr[yi, 0]; hw = hwr[yi, 0]
+        n = max(3, int(hw * 2 / paso + 0.5)); desf = (fila % 2) * 0.5 + rs.uniform(-0.2, 0.2)
+        for k in range(-1, n + 1):
+            sv = -1 + (k + desf) * 2 / n                                              # -1..1 alrededor del cilindro
+            if abs(sv) > 1.05: continue
+            a = sv * math.pi / 2 * 0.92
+            x = c0 + hw * math.sin(a) + rs.uniform(-0.3, 0.3); cs = max(math.cos(a), 0.35)
+            rx = paso * 0.56 * cs * rs.uniform(0.9, 1.12); ry = paso * 0.46 * rs.uniform(0.9, 1.1)
+            yy = y + rs.uniform(-0.4, 0.4)
+            e = C.elipse(x, yy, rx, ry) & m
+            dome = C.I_esfera(x - rx * 0.35, yy - ry * 0.45, rx * 1.3, ry * 1.3, spec=0.1)
+            Ie = I_base * 0.82 + 0.24 + (dome - 0.5) * 0.34
+            I = np.where(e, Ie, I)
+            lab = e & ~C.elipse(x - 0.8, yy - 0.8, rx, ry)                            # el canto de abajo, en sombra
+            I = np.where(lab, Ie - 0.16, I)
+            bri = e & ~C.elipse(x + 0.9, yy + 0.9, rx, ry)                            # y el de arriba, con luz
+            I = np.where(bri & ~lab, Ie + 0.12, I)
+        y += paso * 0.74; fila += 1
+    return C.color(np.clip(I * f, 0, 1), ramp, dither=0.1)
+
+
+def pata_tortuga(C, x, top, bot, f, rs, ancho=7.4, comba=0.8):
+    """Una pata de tortuga gigante: una columna gruesa como la de un elefante, algo combada y más ancha abajo, de piel
+    con escamas redondeadas, con volumen de cilindro (que sigue su forma fila a fila) y cuatro uñas romas y claras
+    en el canto del pie. Nace tapada por la concha (se pinta antes que ella)."""
+    a = ancho; ys = top + 10                                                          # (ys: donde asoma bajo la concha)
+    yc = (ys + bot - 5) / 2                                                           # la comba, a media pata
+    m = C.poly(curva([(x - a * 0.84, top), (x + a * 0.84, top), (x + a * 0.8, ys), (x + a * 0.72 + comba, yc),
+                      (x + a * 0.8 + comba * 0.4, bot - 5.0), (x + a * 1.2, bot - 1.8), (x + a * 1.12, bot - 0.1), (x, bot + 0.3),
+                      (x - a * 1.3, bot - 0.1), (x - a * 1.44, bot - 2.0), (x - a * 0.92 + comba * 0.4, bot - 5.4),
+                      (x - a * 0.8 + comba, yc), (x - a * 0.84, ys)], 7))
+    # el cilindro, fila a fila: el centro y el medio ancho de cada fila de la pata
+    cxr = np.full((C.h, C.w), float(x)); hwr = np.full((C.h, C.w), float(a))
+    for yy in range(C.h):
+        fila = np.where(m[yy])[0]
+        if len(fila): cxr[yy] = (fila[0] + fila[-1] + 1) / 2; hwr[yy] = (fila[-1] + 1 - fila[0]) / 2
+    nx = np.clip((C.xx - cxr + hwr * 0.18) / np.maximum(hwr, 1), -1, 1)
+    I_base = C._I(nx, np.zeros_like(nx) - 0.15, np.sqrt(np.clip(1 - nx * nx, 0, 1)), spec=0.12) * 0.9 + 0.1
+    pie = np.clip((C.yy - (bot - 6)) / 6, 0, 1)                                      # el pie se abomba hacia el suelo
+    I_base = np.clip(I_base + pie * 0.06 * (1 - np.abs(nx)) - np.clip((bot - 6 - C.yy) / 30, 0, 0.08), 0, 1)
+    C.pieza(m, escamas_redondas(C, m, PIEL_T, 5.6, rs, I_base, (cxr, hwr), f), perfil=PIEL_T[8])
+    # el tobillo: un pliegue de piel gruesa y blando que rodea la pata justo encima del pie
+    yt = bot - 6.2
+    pl = [(x - a * 1.12, yt + 0.6), (x - a * 0.4, yt - 0.4), (x + a * 0.4, yt - 0.3), (x + a * 1.02, yt + 0.6)]
+    C.trazo(curva(pl, 4, cerrada=False), PIEL_T[7], solo=m)
+    C.trazo([(px_ - 0.4, py_ + 1) for px_, py_ in curva(pl, 4, cerrada=False)][1:-2], PIEL_T[2] if f > 0.8 else PIEL_T[4], solo=m)
+    # las uñas: cuatro medias lunas romas en el canto del pie, de elefante
     unas = np.zeros((C.h, C.w), bool)
-    for k, dx in enumerate((-1.05, -0.38, 0.3, 0.95)):                                 # uñas que miran hacia delante
-        a = (x + dx * ancho, bot - 1.8); b = (x + dx * ancho - 2.2, bot + 0.6)
-        u = C.capsula(a, b, 1.7, 1.0)
-        C.pieza(u, C.color(np.clip(C.I_cil(a, b, 1.7, spec=0.5) * f * 0.95 + 0.05, 0, 1), UNA_T, dither=0), perfil=UNA_T[5])
-        C.px([(a[0] - 0.6, a[1] - 0.6)], UNA_T[0] if f > 0.8 else UNA_T[1])
+    for dx in (-1.02, -0.38, 0.26, 0.86):
+        ux, uy = x + dx * a - 0.3, bot - 1.1
+        u = C.elipse(ux, uy, 1.9, 1.7) & (C.yy < bot + 0.6)
+        C.pieza(u, C.color(np.clip(C.I_esfera(ux - 0.7, uy - 0.8, 2.0, 1.8, spec=0.5) * f * 0.95 + 0.05, 0, 1), UNA_T, dither=0), perfil=UNA_T[5])
         unas |= u
     return m | unas
 
@@ -1196,18 +1308,18 @@ def tortuga():
     # ---- las patas del otro lado, más oscuras y algo más arriba (quedan detrás)
     patas = np.zeros((C.h, C.w), bool)
     for x in (60, 114):
-        patas |= pata_tortuga(C, x, 60, 85.6, 0.62, rs, 6.4)
+        patas |= pata_tortuga(C, x, 60, 85.6, 0.62, rs, 6.8, comba=-1.6)
     # ---- la cola, corta y puntiaguda, asomando por detrás
     cola = C.poly(curva([(116, 66), (124, 69), (127, 73.4), (121, 72.6), (114, 71)], 5))
     C.pieza(cola, escamas_t(C, cola, PIEL_T, 2.6, rs, 0.75), perfil=PIEL_T[8])
     # ---- las patas de este lado
     for x in (44, 98):
-        patas |= pata_tortuga(C, x, 60, 89.4, 0.98 if x < 70 else 0.86, rs, 7.6)
+        patas |= pata_tortuga(C, x, 60, 89.4, 0.98 if x < 70 else 0.86, rs, 8.2, comba=-2.0)
     # ---- el cuello: sale de la concha (la concha lo tapa), grueso, con pliegues de piel vieja
     cu_a, cu_b = (44, 63), (24, 56)
     cuello = C.capsula(cu_a, cu_b, 9.6, 8.0)
     Icu = C.I_cil(cu_a, cu_b, 9.6, spec=0.1)
-    C.pieza(cuello, escamas_t(C, cuello, PIEL_T, 3.2, rs, 1.0, Icu), perfil=PIEL_T[8])
+    C.pieza(cuello, escamas_t(C, cuello, PIEL_T, 3.2, rs, 1.0, np.clip(Icu * 0.9 + 0.16, 0, 1)), perfil=PIEL_T[8])
     for k in range(4):                                                                  # pliegues en arco
         x0 = 28.6 + k * 4.2
         pts = curva([(x0 + 2.4, 49.6 + k * 0.8), (x0, 57.6 + k * 0.8), (x0 + 2.0, 65.2 + k * 0.4)], 4, cerrada=False)
@@ -1278,9 +1390,12 @@ def tortuga():
     C.rgb[rend] = rgb(BRASA[3]); C.rgb[rend & np.roll(rend, 1, 0)] = rgb(BRASA[2])
     # ---- rebote de la brasa: naranja en las patas y el cuello, más fuerte junto a la concha
     dcon = ndimage.distance_transform_edt(~concha)
-    cerca = (patas | cuello | cola) & ~concha & (dcon < 12) & (C.dueno >= 0)
-    _mezcla(C, cerca, "#ff7a2a", np.clip(1 - dcon / 12, 0, 1) ** 1.2 * 0.55)
+    cerca = (patas | cuello | cola) & ~concha & (dcon < 7) & (C.dueno >= 0)
+    _mezcla(C, cerca, "#ff7a2a", np.clip(1 - dcon / 7, 0, 1) ** 1.6 * 0.32)
     contacto(C, concha, patas | cuello | cola, n=2, f=0.7)
+    # la sombra que echa el borde de la concha sobre lo alto de las patas: así nacen tapadas, debajo de ella
+    bajo = patas & ~concha & (C.dueno >= 0) & (dcon < 5)
+    C.rgb[bajo] = (C.rgb[bajo] * (0.62 + 0.38 * np.clip(dcon[bajo] / 5, 0, 1))[:, None]).astype(np.uint8)
     # ---- la cabeza: grande, un cráneo redondo de tortuga vieja con dos escamas grandes encima, y la mandíbula
     cab, Ic = union_I(C, [(23, 50.0, 14.6, 12.6), (13, 55.6, 9.6, 8.6), (22.6, 59.6, 12, 6.6)], spec=0.18, mezcla=0.5)
     C.pieza(cab, C.color(np.clip(Ic * 0.86 + 0.14, 0, 1), PIEL_T, dither=0.3), perfil=PIEL_T[8])
@@ -1319,6 +1434,22 @@ def tortuga():
     C.trazo(bolsa, PIEL_T[7], solo=cab & ~m_ojo); C.trazo([(x + 0.3, y + 1) for x, y in bolsa[1:-1]], PIEL_T[1], solo=cab & ~m_ojo)
     # ---- ascuas que suben
     chispas(C, [(60, 16, 1), (82, 6, 0), (50, 10, 1), (106, 14, 0), (76, 1, 0), (88, 20, 1)])
+    # ---- la sombra de contacto en el suelo, bajo cada pie (corrida a la derecha: la luz viene de arriba a la izq.)
+    fin = C.final
+
+    def final(sombras=True):
+        img = fin(sombras)
+        bay = BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4]
+        dens = np.zeros((C.h, C.w))
+        for x, y, r, k in ((43, 90.6, 13, 1.0), (97, 90.6, 12, 0.9), (60, 87.4, 9, 0.6), (114, 87.4, 9, 0.6)):
+            d = np.sqrt(((C.xx - x - 1.5) / r) ** 2 + ((C.yy - y) / 1.6) ** 2)
+            dens = np.maximum(dens, np.clip(1.2 - d, 0, 1) * k)
+        on = bay < dens
+        a = np.where(dens > 0.55, 170, 110) * on
+        h = (img[..., 3] == 0) & (a > 0)
+        img[h, :3] = rgb(TINTA); img[h, 3] = a[h].astype(np.uint8)
+        return img
+    C.final = final
     return C
 
 
