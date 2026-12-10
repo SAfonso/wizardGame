@@ -10,77 +10,80 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 
 ### Prioridad
 
-1. **T01 Diablillo**: Sergio lo devolvió: la chimenea, la losa y el bordillo son demasiado cuadrados. Bordes gastados, desconchones, losa con canto irregular.
-2. Pasar por el revisor los del tutorial hechos en la primera tanda (T03, T04, T05, T07, T08, T10, T12) antes de enseñárselos otra vez a Sergio.
-3. Seguir por la lección de tipos (26–30) y luego del 13 al 55.
+Tanda del 10-dic: los 55 villanos, el mago (de espaldas y de frente), Grisaldo y el mapa tienen ya versión a 2x y han pasado el bucle artista + revisor (hasta 3 vueltas). Los veredictos del revisor de cada uno están en `docs/revisiones/<ID>.md`.
+
+1. Sergio decide los que han quedado en «necesita a Sergio», empezando por los de fallos visibles: T01, T03, T04, T08, T12, V_AVISPAS, V_TOPOS y RAPTOR.
+2. Las variantes heredan su base: si se arregla T04, T08 o T12, hay que regenerar y revisar V_TROPA, V_MURC_*, V_ESC_*.
+3. Hadas a 2x (no se pidieron en esta tanda).
 
 ### Personajes
 
 | # | ID | Personaje | Estado |
 |---|----|-----------|--------|
-| — | MAGO | El mago (de espaldas) | en revisión de Sergio (2x, sin hebilla a la vista) |
-| 1 | T01 | Diablillo de la chimenea | devuelto — chimenea, losa y bordillo demasiado cuadrados |
+| — | MAGO | El mago (de espaldas) | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/MAGO.md`) |
+| 1 | T01 | Diablillo de la chimenea | necesita a Sergio: 3 vueltas, quedan fallos visibles (`docs/revisiones/T01.md`) |
 | 2 | T02 | Espantapájaros de paja | en revisión de Sergio (rehecho) |
-| 3 | T03 | Monstruo de hojarasca | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
-| 4 | T04 | Juguete de cuerda | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
-| 5 | T05 | Piedrecita gruñona | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 3 | T03 | Monstruo de hojarasca | necesita a Sergio: 3 vueltas, quedan fallos visibles (`docs/revisiones/T03.md`) |
+| 4 | T04 | Juguete de cuerda | necesita a Sergio: 3 vueltas, quedan fallos visibles (`docs/revisiones/T04.md`) |
+| 5 | T05 | Piedrecita gruñona | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/T05.md`) |
 | 6 | T06 | Gota de gelatina | aprobado |
-| 7 | T07 | Cazo con patas | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
-| 8 | T08 | Murciélago de escarcha | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 7 | T07 | Cazo con patas | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/T07.md`) |
+| 8 | T08 | Murciélago de escarcha | necesita a Sergio: 3 vueltas, quedan fallos visibles (`docs/revisiones/T08.md`) |
 | 9 | J01 | Señora de la Niebla | en revisión de Sergio (rehecho) |
-| 10 | T10 | Raíz carnívora | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
+| 10 | T10 | Raíz carnívora | en revisión de Sergio (aprobado por el revisor el 10-dic) |
 | 11 | T11 | Bandido de niebla | en revisión de Sergio (rehecho) |
-| 12 | T12 | Escarabajo de hojalata | en revisión de Sergio (2x, primera tanda: repasar con el revisor) |
-| 13 | B_POLILLA | Polilla de papel | pendiente |
-| 14 | B_SETA | Seta del bosque | pendiente |
+| 12 | T12 | Escarabajo de hojalata | necesita a Sergio: 3 vueltas, quedan fallos visibles (`docs/revisiones/T12.md`) |
+| 13 | B_POLILLA | Polilla de papel | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 14 | B_SETA | Seta del bosque | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/B_SETA.md`) |
 | 15 | B_CICLOPE | Cíclope pastor | aprobado |
-| 16 | B_ANGUILA | Anguila de tormenta | pendiente |
-| 17 | B_MEDUSA | Medusa flotante | pendiente |
-| 18 | B_TOPO | Topo autómata | pendiente |
-| 19 | V_MURC_BRASAS | Murciélago de brasas | pendiente |
-| 20 | V_CUBITO | Piedrecita helada | pendiente |
-| 21 | B_OJO | Ojo volador | pendiente |
-| 22 | V_ESC_CRISTAL | Escarabajo de cristal | pendiente |
-| 23 | V_LIMO | Limo de la ciénaga | pendiente |
-| 24 | B_GIGANTE | Gigante de piedra | pendiente |
-| 25 | V_CAZO_COBRE | Cazo de cobre | pendiente |
-| 26 | C26 | Ascua vigía | pendiente |
-| 27 | C27 | Enjambre de luciérnagas de chispa | pendiente |
+| 16 | B_ANGUILA | Anguila de tormenta | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 17 | B_MEDUSA | Medusa flotante | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/B_MEDUSA.md`) |
+| 18 | B_TOPO | Topo autómata | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/B_TOPO.md`) |
+| 19 | V_MURC_BRASAS | Murciélago de brasas | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 20 | V_CUBITO | Piedrecita helada | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 21 | B_OJO | Ojo volador | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 22 | V_ESC_CRISTAL | Escarabajo de cristal | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 23 | V_LIMO | Limo de la ciénaga | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 24 | B_GIGANTE | Gigante de piedra | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/B_GIGANTE.md`) |
+| 25 | V_CAZO_COBRE | Cazo de cobre | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/V_CAZO_COBRE.md`) |
+| 26 | C26 | Ascua vigía | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/C26.md`) |
+| 27 | C27 | Enjambre de luciérnagas de chispa | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/C27.md`) |
 | 28 | C28 | Cañoncito de hierro | aprobado |
-| 29 | C29 | Caracol de escarcha | pendiente |
-| 30 | C30 | Sapo de roca | pendiente |
+| 29 | C29 | Caracol de escarcha | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/C29.md`) |
+| 30 | C30 | Sapo de roca | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/C30.md`) |
 | 31 | B_TORTUGA | Tortuga de brasas | aprobado |
-| 32 | B_NUBE | Nube de tormenta | pendiente |
-| 33 | B_TORRE | Hechicero de humo en su torre | pendiente |
-| 34 | V_AVISPAS | Enjambre de avispas mecánicas | pendiente |
-| 35 | B_CANGREJO | Cangrejo de roca | pendiente |
-| 36 | B_MIMO | Mimo de espejos | pendiente |
-| 37 | V_SAPO_GEL | Rey sapo baboso | pendiente |
-| 38 | V_CANON_HIELO | Cañoncito de hielo | pendiente |
-| 39 | V_VIGIA_GEL | Gota vigía | pendiente |
-| 40 | V_CARACOL_HOJ | Caracol de hojalata | pendiente |
-| 41 | V_MOSCAS | Enjambre de moscas de hollín | pendiente |
-| 42 | V_CICLOPE_HONDA | Cíclope hondero | pendiente |
-| 43 | V_SAPO_BRASAS | Sapo de brasas | pendiente |
-| 44 | V_SETAS | Corro de setas | pendiente |
-| 45 | V_VIGIA_PIEDRA | Piedra vigía | pendiente |
-| 46 | V_MURC_HOJALATA | Murciélago de hojalata | pendiente |
-| 47 | V_TROPA | Tropa de soldaditos de cuerda | pendiente |
-| 48 | V_ANGUILA_R | Anguila relámpago | pendiente |
-| 49 | V_ESC_HIELO | Escarabajo de escarcha | pendiente |
-| 50 | V_CANON_CRISTAL | Cañoncito de cristal | pendiente |
-| 51 | V_OJO_PRESUMIDO | Ojo presumido | pendiente |
-| 52 | V_TOPOS | Topos autómatas | pendiente |
-| 53 | B_HIDRA | Hidra de cristal | pendiente |
-| 54 | V_BANDIDO_ARENA | Bandido de arena | pendiente |
-| 55 | V_MEDUSA_CH | Medusa de chispas | pendiente |
+| 32 | B_NUBE | Nube de tormenta | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 33 | B_TORRE | Hechicero de humo en su torre | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/B_TORRE.md`) |
+| 34 | V_AVISPAS | Enjambre de avispas mecánicas | necesita a Sergio: 3 vueltas, quedan fallos visibles (`docs/revisiones/V_AVISPAS.md`) |
+| 35 | B_CANGREJO | Cangrejo de roca | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/B_CANGREJO.md`) |
+| 36 | B_MIMO | Mimo de espejos | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/B_MIMO.md`) |
+| 37 | V_SAPO_GEL | Rey sapo baboso | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 38 | V_CANON_HIELO | Cañoncito de hielo | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/V_CANON_HIELO.md`) |
+| 39 | V_VIGIA_GEL | Gota vigía | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/V_VIGIA_GEL.md`) |
+| 40 | V_CARACOL_HOJ | Caracol de hojalata | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/V_CARACOL_HOJ.md`) |
+| 41 | V_MOSCAS | Enjambre de moscas de hollín | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/V_MOSCAS.md`) |
+| 42 | V_CICLOPE_HONDA | Cíclope hondero | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 43 | V_SAPO_BRASAS | Sapo de brasas | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 44 | V_SETAS | Corro de setas | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/V_SETAS.md`) |
+| 45 | V_VIGIA_PIEDRA | Piedra vigía | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 46 | V_MURC_HOJALATA | Murciélago de hojalata | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/V_MURC_HOJALATA.md`) |
+| 47 | V_TROPA | Tropa de soldaditos de cuerda | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 48 | V_ANGUILA_R | Anguila relámpago | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/V_ANGUILA_R.md`) |
+| 49 | V_ESC_HIELO | Escarabajo de escarcha | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/V_ESC_HIELO.md`) |
+| 50 | V_CANON_CRISTAL | Cañoncito de cristal | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 51 | V_OJO_PRESUMIDO | Ojo presumido | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/V_OJO_PRESUMIDO.md`) |
+| 52 | V_TOPOS | Topos autómatas | necesita a Sergio: 3 vueltas, quedan fallos visibles (`docs/revisiones/V_TOPOS.md`) |
+| 53 | B_HIDRA | Hidra de cristal | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 54 | V_BANDIDO_ARENA | Bandido de arena | en revisión de Sergio (aprobado por el revisor el 10-dic) |
+| 55 | V_MEDUSA_CH | Medusa de chispas | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/V_MEDUSA_CH.md`) |
 
 ### Interfaz y mago (Sergio, 10-dic)
 
 | ID | Qué | Estado |
 |----|-----|--------|
-| MAGO_FRENTE | El mago de frente a 2x (para la historia y el menú), a partir de `assets/sprites/mago_frontal/` | pendiente |
-| MAPA | Mapa de las siete fases (`assets/ui/MAPA.png`, 320×288) con sus puntos en `assets/ui/mapa.json` | pendiente |
+| MAGO_FRENTE | El mago de frente a 2x (para la historia y el menú), a partir de `assets/sprites/mago_frontal/` | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/MAGO_FRENTE.md`) |
+| RAPTOR | Grisaldo el Apagaluces, el que rapta a las hadas (pide: cuentacuentos) | necesita a Sergio: 3 vueltas, quedan fallos visibles (`docs/revisiones/RAPTOR.md`) |
+| MAPA | Mapa de las siete fases (`assets/ui/MAPA.png`, 320×288) con sus puntos en `assets/ui/mapa.json` | necesita a Sergio: 3 vueltas, quedan fallos menores (`docs/revisiones/MAPA.md`) |
 
 ### Hadas (cinemáticas)
 

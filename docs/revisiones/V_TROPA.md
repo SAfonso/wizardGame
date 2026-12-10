@@ -1,5 +1,2 @@
-# V_TROPA — revisor, vuelta 2: FALLOS
-Resuelto de la vuelta 1: los tres tienen ojos con iris y cuenca bajo la visera, las llaves del medio y de atrás se leen con sus dos aros, botas con brillo vertical, engranaje del soldadito de delante con dientes y cubo, bocamanga con grosor.
-1. Engranaje de los soldaditos del medio y de atrás (junto al hombro derecho) — sigue siendo una forma almenada, como una corona, montada sobre franjas horizontales amarillas, sin rueda ni cubo (es su pista de juguete de cuerda) — la misma rueda que lleva el de delante: dientes iguales alrededor de un disco, cubo y eje, brillo de latón arriba a la izquierda y sombra de contacto sobre la casaca.
-2. Charreteras del hombro derecho de los del medio y de atrás — una pila de barras amarillas horizontales, como una escalera, que se confunde con el engranaje — almohadilla con volumen, canto claro y flecos que caen sobre la manga, como la charretera izquierda del de delante.
-3. Mano izquierda del soldadito de delante (la que cuelga) — sigue siendo un bloque de color carne con tres rayas oscuras verticales, como una manopla; queda muy por debajo de la mano que agarra el fusil — mano relajada con dedos de distinta longitud un poco doblados, pulgar por delante, nudillos y sombra bajo la bocamanga.
+# V_TROPA — revisor, vuelta 3: APROBADO
+Tres soldaditos reconocibles como el T04, con llave de cuerda de dos aros y engranaje de latón con dientes y cubo en los tres, charreteras con flecos y la mano de delante bien cerrada sobre el fusil.
