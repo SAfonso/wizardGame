@@ -10,9 +10,46 @@ from canones import local, mezcla, CRIS
 from canones import matiz, placa_nieve, HIELO
 from arte import BAYER
 
-PATAS, CABEZA, PRONOTO, ELITROS, LLAVE, CUERNO = 48, 48, 61, 62, range(69, 74), 74   # índices de pieza en el T12
-CENTRO = (64, 39)                                                           # centro de los élitros
-RODILLA = [k * 8 + 1 for k in range(6)]                                     # la bola de la rodilla de cada pata
+from types import SimpleNamespace
+
+
+def partes(C):
+    """Las piezas del T12 buscadas por su forma y su sitio, no por su número de orden, para que las variantes
+    sigan cayendo en su sitio si el T12 gana o pierde piezas. Todo lo que se coloca encima se mide luego sobre
+    estas máscaras (el óvalo de los élitros, la costura, la cabeza, las anillas, las rodillas)."""
+    M = [p[0] for p in C.piezas]
+    area = np.array([m.sum() for m in M])
+    caja = []
+    for m in M:
+        ys, xs = np.where(m)
+        caja.append((xs.min(), xs.max(), ys.min(), ys.max(), xs.mean(), ys.mean()) if len(xs) else (0, 0, 0, 0, -99, -99))
+    el = int(area.argmax())                                                 # los élitros: la chapa más grande
+    x0, x1, y0, y1, _, _ = caja[el]
+    ys, xs = np.where(M[el]); cx, cy = xs.mean(), ys.mean()
+    cab = next(i for i in range(el) if abs(caja[i][4] - cx) < 8)            # la cabeza: la primera pieza centrada (antes, las patas)
+    pron = max(range(cab + 1, el), key=lambda i: area[i])                   # el pronoto: la chapa grande entre la cabeza y los élitros
+    tras = range(el + 1, len(M))
+    cost = max((i for i in tras if caja[i][1] - caja[i][0] < 12), key=lambda i: caja[i][3] - caja[i][2])   # la costura: larga y estrecha
+    llave = [i for i in tras if caja[i][2] < y0]                            # lo que asoma por encima de la chapa
+    anillas = sorted((i for i in llave if ndimage.binary_fill_holes(M[i]).sum() > area[i]), key=lambda i: caja[i][4])
+    ojos = sorted((i for i in tras if i not in llave and caja[i][5] > y1 - 4 and ndimage.binary_fill_holes(M[i]).sum() > area[i] + 4),
+                  key=lambda i: caja[i][4])                                 # los cercos de los ojos: aros bajo la chapa
+    cuerno = max((i for i in tras if i not in llave and i != cost and caja[i][5] > y1 - 4), key=lambda i: area[i])
+    rodillas = []
+    for i in range(cab):                                                    # la rodilla: la bola, ancha como alta y llena
+        w, h = caja[i][1] - caja[i][0] + 1, caja[i][3] - caja[i][2] + 1
+        if area[i] >= 16 and min(w, h) / max(w, h) > 0.75 and area[i] > 0.8 * w * h * math.pi / 4:
+            rodillas.append(i)
+    return SimpleNamespace(el=el, el_m=M[el], caja=(x0, x1, y0, y1), centro=(cx, cy), cab=cab, pron=pron,
+                           mandibulas=list(range(cab + 1, pron)), cost=cost, llave=llave, anillas=anillas, ojos=ojos,
+                           cuerno=cuerno, rodillas=rodillas, patas=(C.dueno >= 0) & (C.dueno < cab),
+                           cab_m=np.isin(C.dueno, [cab] + list(range(cab + 1, pron))), caja_de=caja)
+
+
+def en_el(T, fx, fy):
+    """Un punto de los élitros dado en fracciones de su medio ancho y su medio alto, desde su centro."""
+    x0, x1, y0, y1 = T.caja
+    return T.centro[0] + fx * (x1 - x0) / 2, T.centro[1] + fy * (y1 - y0) / 2
 
 
 def borde_en(m, x0, y0, ang, atras=2.5):
@@ -97,7 +134,7 @@ def drusa(C, P, ru, rv, rnd, zona, I0=0.0, paso=1.7):
     return m
 
 
-def racimo(C, x, y, ang, tam, rnd, metal, cris):
+def racimo(C, x, y, ang, tam, rnd, metal, cris, el_m):
     """Racimo de amatista que revienta la chapa: nace de una costra de drusa (cristalitos apretados, más ancha
     que la base de los prismas) agarrada a la hojalata, con sombra de contacto violeta abajo a la derecha y el
     reflejo violeta en el metal de alrededor."""
@@ -122,7 +159,7 @@ def racimo(C, x, y, ang, tam, rnd, metal, cris):
     cris |= nuevas
     # sombra de contacto violeta sobre el metal, abajo a la derecha del racimo (el canto de la chapa no la recibe:
     # queda entero, con su grosor, entre un racimo y otro)
-    canto = C.piezas[ELITROS][0] & ~ndimage.binary_erosion(C.piezas[ELITROS][0], iterations=3)
+    canto = el_m & ~ndimage.binary_erosion(el_m, iterations=3)
     sh = ndimage.shift(nuevas.astype(float), (1.6, 1.3), order=0) > 0
     sh2 = ndimage.shift(nuevas.astype(float), (3.0, 2.4), order=0) > 0
     bajo = (C.dueno >= 0) & (C.dueno < n0) & ~cris
@@ -181,32 +218,34 @@ def luz_en_patas(C, patas, cris, R=16.0):
 
 
 def escarabajo_cristal():
-    C = escarabajo(); rnd = random.Random(22)
+    C = escarabajo(); rnd = random.Random(22); T = partes(C)
+    x0, x1, y0, y1 = T.caja; cx, cy = T.centro
     # la hojalata recoge en sus sombras un poco del violeta (las luces casi no cambian: sigue siendo plateada)
     matiz(C, "#2e1a52", "#f2eaff", 0.36, 0.12)
-    el = C.piezas[ELITROS][0]
-    plancha = C.dueno == ELITROS
+    el = T.el_m
+    plancha = C.dueno == T.el
     brillo_suave(C, plancha)
-    # la mitad derecha, en sombra: la banda del horizonte en rampa, sin bloques de borde recto
+    # la mitad derecha, en sombra: la banda del horizonte en rampa, sin bloques de borde recto (la abolladura de
+    # abajo a la derecha se respeta)
     lejos = ndimage.binary_erosion(el, iterations=4)
-    alisa(C, plancha & lejos & (C.xx > 68) & (C.yy > 30) & ~C.elipse(84, 46, 5.5, 5.5), 1.4)
+    ax, ay = en_el(T, 0.55, 0.3)
+    alisa(C, plancha & lejos & (C.xx > cx + 4) & (C.yy > cy - 9) & ~C.elipse(ax, ay, 5.5, 5.5), 1.4)
     metal = (C.dueno >= 0)
-    patas = (C.dueno >= 0) & (C.dueno < PATAS)
     cris = np.zeros_like(metal)
     focos = []
     # racimos que nacen del canto de los élitros, metidos en la chapa, y se abren hacia fuera y hacia arriba
     for ang, tam, atras, gira in ((-2.68, 1.1, 4.0, 0.15), (-2.02, 0.72, 4.0, 0.15), (-1.05, 0.8, 4.5, -0.1),
                                   (-0.3, 0.85, 5.0, -0.2), (0.32, 0.8, 6.0, -0.55), (2.78, 0.72, 6.0, 0.6)):
-        x, y = borde_en(el, *CENTRO, ang, atras=atras)
-        focos.append((*racimo(C, x, y, ang + gira, tam, rnd, metal, cris), 14 * tam + 4))
+        x, y = borde_en(el, cx, cy, ang, atras=atras)
+        focos.append((*racimo(C, x, y, ang + gira, tam, rnd, metal, cris, el), 14 * tam + 4))
     # dos brotes en medio de la chapa, que apuntan a la luz
-    for x, y, ang, tam in ((50, 47, -2.15, 0.75), (81, 31, -1.95, 0.68)):
-        focos.append((*racimo(C, x, y, ang, tam, rnd, metal, cris), 14 * tam + 4))
+    for fx, fy, ang, tam in ((-0.36, 0.31, -2.15, 0.75), (0.47, -0.3, -1.95, 0.68)):
+        focos.append((*racimo(C, *en_el(T, fx, fy), ang, tam, rnd, metal, cris, el), 14 * tam + 4))
     # luz violeta rebotada en las sombras de la chapa, junto a los racimos de la derecha y de abajo
-    plancha = C.dueno == ELITROS
+    plancha = C.dueno == T.el
     for fx, fy, R in focos:
         rebote(C, plancha, fx, fy, R * 0.9, 0.5)
-    luz_en_patas(C, patas & (C.dueno >= 0) & (C.dueno < PATAS), cris)
+    luz_en_patas(C, (C.dueno >= 0) & (C.dueno < T.cab), cris)          # lo que queda de pata a la vista
     return C
 
 
@@ -329,82 +368,88 @@ def manto_lomo(C, xa, xb, top, rnd, hmax):
 
 
 def escarabajo_hielo():
-    C = escarabajo(); rnd = random.Random(49)
-    el = C.piezas[ELITROS][0]
-    chapa = (C.dueno == ELITROS) | (C.dueno == PRONOTO)
-    patas = (C.dueno >= 0) & (C.dueno < PATAS)
-    cabeza = (C.dueno >= CABEZA) & (C.dueno <= 50) | (C.dueno == CUERNO)
+    C = escarabajo(); rnd = random.Random(49); T = partes(C)
+    x0, x1, y0, y1 = T.caja; cx, cy = T.centro
+    el = T.el_m
+    chapa = (C.dueno == T.el) | (C.dueno == T.pron)
+    patas = T.patas
+    cabeza = T.cab_m | (C.dueno == T.cuerno)
+    hx0, hx1, hy0, hy1 = T.caja_de[T.cab][:4]
+    en_cab = lambda fx, fy: (hx0 + fx * (hx1 - hx0), hy0 + fy * (hy1 - hy0))   # un punto de la cabeza, en fracciones de su caja
     # la hojalata, helada: sombras en azul hondo y reflejos blanco frío (el latón y los ojos no se tocan)
     matiz(C, "#1c3266", "#eaf6ff", 0.4, 0.3)
     # el reflejo del cielo en la chapa, en rampa de acero frío y no en blanco quemado: así la chapa se lee acero
-    brillo_suave(C, C.dueno == ELITROS, ("#a4b6d0", "#bacadf", "#d0dcec", "#e2ebf6", "#f4f9ff"))
+    brillo_suave(C, C.dueno == T.el, ("#a4b6d0", "#bacadf", "#d0dcec", "#e2ebf6", "#f4f9ff"))
     # escarcha mate agarrada al borde de los élitros y a la costura, fina
+    cos_m = C.piezas[T.cost][0]
     borde = ~ndimage.binary_erosion(el, iterations=1) & el
-    borde |= C.piezas[63][0] & ~ndimage.binary_erosion(C.piezas[63][0])
+    borde |= cos_m & ~ndimage.binary_erosion(cos_m)
     velo_escarcha(C, chapa, borde, 3.5, 49, f=(0.08, 0.42))
     # escarcha en las patas, la cabeza y el cuerno: más gruesa en los cantos de arriba, donde se posa
     arriba = lambda z: z & ~np.roll(z, 1, 0)
-    for zona, ancho, sem in ((patas, 2.2, 51), ((C.dueno == PRONOTO), 3, 52), (cabeza, 2.4, 53)):
+    for zona, ancho, sem in ((patas, 2.2, 51), ((C.dueno == T.pron), 3, 52), (cabeza, 2.4, 53)):
         velo_escarcha(C, zona, arriba(zona) | arriba(np.roll(zona, -1, 1)), ancho, sem, f=(0.15, 0.6))
     # helechos de escarcha que suben desde el canto de abajo de los élitros y salen de la costura hacia los lados
     acc = np.zeros((C.h, C.w))
     for ang, L, niv in ((0.5, 12, 2), (0.95, 15, 2), (1.3, 11, 2), (1.85, 13, 2), (2.25, 16, 2), (2.7, 10, 2), (0.05, 7, 1), (3.2, 8, 1)):
-        x, y = borde_en(el, *CENTRO, ang, atras=2.5)
+        x, y = borde_en(el, cx, cy, ang, atras=2.5)
         pluma(acc, x, y, ang + math.pi + rnd.uniform(-0.3, 0.3), L, rnd, niv)
-    for y, d, L in ((27, -1, 8), (44, -1, 10), (34, 1, 9), (49, 1, 8)):   # desde la costura
-        x = 64 + d * 2.6
-        pluma(acc, x, y, (math.pi if d < 0 else 0) + d * rnd.uniform(0.15, 0.4) * (1 if y > 40 else -1), L, rnd, 2 if L > 7 else 1, 0.95)
-    pinta_escarcha(C, acc, (C.dueno == ELITROS))
+    ys, xs = np.where(cos_m); xc, med = xs.mean(), (xs.max() - xs.min() + 1) / 2
+    for fy, d, L in ((-0.46, -1, 8), (0.2, -1, 10), (-0.19, 1, 9), (0.4, 1, 8)):   # desde la costura
+        x, y = xc + d * (med - 0.9), en_el(T, 0, fy)[1]
+        pluma(acc, x, y, (math.pi if d < 0 else 0) + d * rnd.uniform(0.15, 0.4) * (1 if fy > 0 else -1), L, rnd, 2 if L > 7 else 1, 0.95)
+    pinta_escarcha(C, acc, (C.dueno == T.el))
     # en la cabeza y en el cuerno, escarcha fina en plumitas
     acc = np.zeros((C.h, C.w))
-    for x, y, a, L, g in ((50, 89, -0.5, 6.5, 1.3), (79, 88.5, -2.5, 6, 1.1), (66, 78, -1.65, 10, 1.2), (60, 90.5, -0.1, 4, 1.0), (70, 90.5, -2.9, 4.5, 1.0)):
-        pluma(acc, x, y, a, L, rnd, 1, g)
+    for fx, fy, a, L, g in ((0.06, 0.89, -0.5, 6.5, 1.3), (1.0, 0.87, -2.5, 6, 1.1), (0.58, 0.32, -1.65, 10, 1.2), (0.39, 0.97, -0.1, 4, 1.0), (0.71, 0.97, -2.9, 4.5, 1.0)):
+        pluma(acc, *en_cab(fx, fy), a, L, rnd, 1, g)
     pinta_escarcha(C, acc, cabeza)
-    cab_vis = (C.dueno == CABEZA)
-    canto = cab_vis & ~np.roll(cab_vis, 1, 1) & (C.yy > 78)                  # el canto de la izquierda de la cabeza, escarchado
+    cab_vis = (C.dueno == T.cab)
+    canto = cab_vis & ~np.roll(cab_vis, 1, 1) & (C.yy > (hy0 + hy1) / 2 - 3)    # el canto de la izquierda de la cabeza, escarchado
     mezcla(C, canto | (cab_vis & np.roll(canto, 1, 1)), "#e2eefa", 0.55)
-    for i in (51, 56):                                                      # escarcha en el canto alto del cerco de cada ojo
-        cerco = (C.dueno == i) | (C.dueno == i + 1)
-        alto_ = cerco & ~np.roll(cerco, 1, 0) & (C.yy < 84)
+    for k, i in enumerate(T.ojos):
+        aro = C.piezas[i][0]; ys, xs = np.where(aro); oy = (ys.min() + ys.max()) / 2
+        cerco = (C.dueno == i) | (C.dueno == i - 1)                         # el aro y la cuenca que lo rodea
+        alto_ = cerco & ~np.roll(cerco, 1, 0) & (C.yy < oy)                 # escarcha en el canto alto del cerco
         mezcla(C, alto_, "#eef8ff", 0.8)
         mezcla(C, cerco & np.roll(alto_, 1, 0), "#b8d0ea", 0.4)
-    for k, (x, an) in enumerate(((54.6, 0.35), (73.2, 0.25))):              # un poco de nieve en el canto alto de cada ojo
-        cerco = (C.dueno == (52 if x < 64 else 57)); ys, xs = np.where(cerco)
-        monton(C, xs.mean(), ys.min() + 2.6, 2.4, an, -1 if k == 0 else 1, rnd, sombra=(k == 1))
+        # un poco de nieve en el canto alto de cada ojo
+        monton(C, xs.mean(), ys.min() + 2.6, 2.4, (0.35, 0.25)[k % 2], -1 if k == 0 else 1, rnd, sombra=(k == 1))
     # nieve en el lomo: gruesa arriba, fina por los lados; se aparta del collarín de la llave
     top = perfil_y(el)
-    nieve = manto_lomo(C, 29, 58, top, rnd, 7.0) | manto_lomo(C, 70, 99, top, rnd, 6.4)
+    nieve = manto_lomo(C, x0 + 3, xc - 6, top, rnd, 7.0) | manto_lomo(C, xc + 6, x1 - 2, top, rnd, 6.4)
     # bajo la nieve, la chapa vuelve a su tono medio y recibe la sombra azul de contacto: la capa tiene grosor
     d = ndimage.distance_transform_edt(~nieve)
-    bajo = (C.dueno == ELITROS) & ~nieve & (C.yy > np.vectorize(top)(C.xx)) & (d < 6.5)
+    bajo = (C.dueno == T.el) & ~nieve & (C.yy > np.vectorize(top)(C.xx)) & (d < 6.5)
     mezcla(C, bajo, "#8ea4c6", np.clip(0.75 * (1 - d / 6.5), 0, 0.75))
     mezcla(C, bajo & (d < 1.6), "#2a4682", 0.62)
     mezcla(C, bajo & (d >= 1.6) & (d < 2.9), "#3a5c98", 0.38)
     # bajo el canto de los élitros cuelgan carámbanos sobre el pronoto, cada uno con su gota de hielo en la raíz
     fondo = perfil_y(el, arriba=False)
-    vis_el = C.dueno == ELITROS
-    for x, Lc, an in ((44.5, 7.5, 2.0), (50, 4.5, 1.6), (55, 6.0, 1.8), (76, 5.0, 1.7), (81.5, 8.5, 2.1), (87, 4.0, 1.5)):
-        y0 = fondo(x) - 0.6
-        raiz = C.elipse(x, y0, an + 1.2, 1.3) & vis_el
+    vis_el = C.dueno == T.el
+    for fx, Lc, an in ((-0.51, 7.5, 2.0), (-0.36, 4.5, 1.6), (-0.23, 6.0, 1.8), (0.33, 5.0, 1.7), (0.48, 8.5, 2.1), (0.62, 4.0, 1.5)):
+        x = en_el(T, fx, 0)[0]; y0_ = fondo(x) - 0.6
+        raiz = C.elipse(x, y0_, an + 1.2, 1.3) & vis_el
         mezcla(C, raiz, "#e6f2fc", 0.7)
-        cono_hielo(C, x, y0, Lc, an, rnd, solo=~vis_el, perfil=None)
+        cono_hielo(C, x, y0_, Lc, an, rnd, solo=~vis_el, perfil=None)
     # la llave: escarcha en el canto de arriba de las anillas y un carámbano bajo cada una
-    vis_llave = np.isin(C.dueno, list(LLAVE))
+    vis_llave = np.isin(C.dueno, T.llave)
     sup = vis_llave & ~np.roll(vis_llave, 1, 0)
     sup2 = vis_llave & np.roll(sup, 1, 0)
     mezcla(C, sup, "#eaf6ff", 0.75); mezcla(C, sup2, "#cfe4f6", 0.4)
-    for x, Lc, an in ((56, 7.5, 1.9), (72.5, 5.5, 1.6)):
-        cono_hielo(C, x, 8.6, Lc, an, rnd, solo=~vis_llave)
+    for i, dx, Lc, an in zip(T.anillas, (-1.6, 2.1), (7.5, 5.5), (1.9, 1.6)):   # cuelgan del lado de fuera de cada anilla
+        ys, xs = np.where(C.piezas[i][0])
+        cono_hielo(C, xs.mean() + dx, ys.max() + 0.6, Lc, an, rnd, solo=~vis_llave)
     # nieve en las rodillas: cada montón distinto (uno casi pelado, otros cargados hacia un lado), más azul en las
     # patas de la sombra; de algunas rodillas cuelga un carámbano
     cargas = [0.95, 0.4, 0.7, 0.55, 1.1, 0.25]
-    for k, i in enumerate(RODILLA):
+    for k, i in enumerate(T.rodillas):
         m = C.piezas[i][0]; ys, xs = np.where(m)
-        cx, cy = xs.mean(), ys.mean(); ry = (ys.max() - ys.min() + 1) / 2
-        d = 1 if k < 3 else -1
-        monton(C, cx, cy, ry, cargas[k], -d if k % 2 else d, rnd, sombra=(k >= 3))
+        kx, ky = xs.mean(), ys.mean(); ry = (ys.max() - ys.min() + 1) / 2
+        d = 1 if kx < cx else -1                                            # las de la izquierda, a la luz
+        monton(C, kx, ky, ry, cargas[k % len(cargas)], -d if k % 2 else d, rnd, sombra=(d < 0))
         if k in (0, 2, 4):
-            cono_hielo(C, cx + d * rnd.uniform(0.4, 1.2), cy + ry * 0.6, rnd.uniform(5.5, 8.0), 1.8, rnd, f=(0.85 if k >= 3 else 1.0))
+            cono_hielo(C, kx + d * rnd.uniform(0.4, 1.2), ky + ry * 0.6, rnd.uniform(5.5, 8.0), 1.8, rnd, f=(0.85 if d < 0 else 1.0))
     return C
 
 
