@@ -28,7 +28,7 @@ FONDO = "#2a2638"                                                         # haci
 BICHOS = [
     (50, 52, 1.3, 14, -0.06, 0.1, 82, 1.0),         # el grande del centro, de tres cuartos, alas arriba
     (97, 33, 1.05, -30, 0.14, 0.2, -55, 0.9),       # arriba a la derecha, enseñando el lomo, alas abajo
-    (24, 75, 1.0, 62, 0.06, 0.95, 8, 0.85),         # abajo a la izquierda, viniendo de frente, alas abiertas
+    (24, 75, 1.0, 40, 0.06, 0.4, 8, 0.85),          # abajo a la izquierda, viniendo de frente, alas abiertas
     (99, 79, 0.9, -118, -0.1, 0.95, 10, 0.95),      # de espaldas, con el farolillo hacia nosotros
     (23, 32, 0.8, -4, 0.34, 0.1, 62, 1.1),          # bajando en picado
     (63, 91, 0.75, 165, -0.18, 0.12, 88, 1.0),      # dándose la vuelta, hacia la derecha
@@ -91,12 +91,18 @@ MAT = {"chispa": CHISPA, "laton": LATON, "hollin": HOLLIN}
 
 
 class Lienzo(Comp):
-    """Comp con efectos que se pintan después de la tinta, solo sobre el vacío (por detrás de los bichos)."""
+    """Comp con efectos que se pintan después de la tinta, solo sobre el vacío (por detrás de los bichos),
+    y con opacidad por píxel para la membrana de las alas: donde no hay nada detrás, deja ver el escenario."""
     def __init__(self, w, h):
-        super().__init__(w, h); self.post = []
+        super().__init__(w, h); self.post = []; self.alfa = np.ones((h, w))
+
+    def pieza(self, m, col, perfil=None):
+        super().pieza(m, col, perfil); self.alfa[m] = 1.0
 
     def final(self, sombras=True):
         img = super().final(sombras)
+        sil = self.dueno >= 0
+        img[sil, 3] = np.round(np.clip(self.alfa[sil], 0, 1) * 255).astype(np.uint8)
         for f in self.post: f(img)
         return img
 
@@ -167,28 +173,32 @@ def remache(C, x, y, r, ramp, perfil=None):
     C.pieza(m, metal(C, I, (C.yy - y) / r, ramp, dither=0), perfil=perfil or ramp[-2])
 
 
-def engranaje(C, gx, gy, r, M, giro=0.0, ejes=None):
-    """Rueda dentada de latón: dientes, cara con bisel, radios con huecos y eje de acero.
-    ejes: los vectores en pantalla de los dos ejes del plano de la rueda (para verla de canto o en escorzo)."""
+def engranaje(C, gx, gy, r, M, giro=0.0, ejes=None, s=1.0):
+    """Rueda dentada de latón: dientes, cara con bisel, radios con huecos y eje de acero, con su brillo nítido.
+    ejes: los vectores en pantalla de los dos ejes del plano de la rueda (para verla en escorzo)."""
     dx, dy = C.xx - gx, C.yy - gy
     if ejes is not None:
         (ax, ay), (bx, by) = ejes; dt = ax * by - ay * bx
-        if abs(dt) < 0.25 * (ax * ax + ay * ay + bx * bx + by * by) / 2: return None    # de canto: no se ve
+        if abs(dt) < 0.2 * (ax * ax + ay * ay + bx * bx + by * by) / 2: return None    # de canto: no se ve
         p = (dx * by - dy * bx) / dt; q = (dy * ax - dx * ay) / dt
     else:
-        p, q = dx, dy
+        p, q = dx / s, dy / s
     ang = np.arctan2(q, p); dist = np.hypot(p, q)
-    n = 10 if r > 3.5 else 8
-    dientes = np.cos(ang * n + giro) > 0.05
-    rueda = (dist < r * 0.72) | ((dist < r) & dientes)
+    n = 9 if r > 2.6 else 7
+    dientes = np.cos(ang * n + giro) > -0.1
+    rueda = (dist < r * 0.74) | ((dist < r) & dientes)
     if not rueda.any(): return None
-    I = np.clip(0.8 - (dx + dy) / (r * 2.6), 0, 1)
-    I = np.where(dist > r * 0.72, I * 0.75 + 0.12, np.where(dist > r * 0.72 - 0.9, I * 0.45, I))
-    col = metal(C, I, dy / r, M["laton"], dither=0)
-    huecos = rueda & (dist < r * 0.55) & (dist > max(1.0, r * 0.3)) & (np.cos(ang * 4 + giro) < -0.4)
+    # cara plana con la luz de arriba a la izquierda, bisel claro en el canto y aro hundido
+    I = np.clip(0.62 - (dx + dy) / (r * s * 3.0), 0, 1)
+    I = np.where(dist > r * 0.74, I * 0.8 + 0.1, I)
+    I = np.where((dist > r * 0.5) & (dist < r * 0.64), I * 0.55, I)
+    spec = np.clip(1 - np.hypot(dx + r * s * 0.35, dy + r * s * 0.35) / (r * s * 0.45), 0, 1)
+    I = np.clip(I + spec * 0.6, 0, 1)
+    col = metal(C, I, dy / (r * s), M["laton"], dither=0, frio=0.4)
+    huecos = rueda & (dist < r * 0.46) & (dist > r * 0.24) & (np.cos(ang * 4 + giro) < -0.3)
     col[huecos] = rgb("#2a1808")
     C.pieza(rueda, col, perfil=M["laton"][-1])
-    if r > 2.2: remache(C, gx, gy, max(0.8, r * 0.22), M["acero"])
+    if r * s > 1.8: remache(C, gx, gy, max(0.8, r * s * 0.22), M["acero"])
     return rueda
 
 
@@ -196,12 +206,12 @@ def engranaje(C, gx, gy, r, M, giro=0.0, ejes=None):
 ABD = ((-8.2, -1.8, 0), 7.6, 4.3, 4.2, 0.16)
 TOR = ((1.5, -1.3, 0), 5.2, 3.6, 3.8, 0.0)
 ELI = ((-2.6, 1.9, 0), 9.2, 3.7, 4.7, -0.2)
-CAB = ((10.8, -1.6, 0), 4.2, 3.8, 3.6, 0.0)
-ESC = ((6.8, 1.6, 0), 4.8, 3.3, 3.9, -0.18)
+CAB = ((10.4, -1.9, 0), 3.8, 3.3, 3.3, 0.0)
+ESC = ((7.4, 1.6, 0), 5.8, 2.2, 4.8, -0.2)                                # escudo plano montado sobre el tórax
 # patas: raíz bajo el tórax, rodilla, tobillo y uña (adelante, arriba, lado)
-PATAS = [((3.0, -3.0, 1.2), (6.4, -4.4, 2.6), (8.4, -7.6, 2.9), (8.0, -9.8, 2.9)),
-         ((1.2, -3.6, 1.4), (2.8, -6.6, 2.8), (2.0, -10.0, 3.0), (0.4, -11.2, 3.0)),
-         ((-0.6, -3.4, 1.5), (-3.0, -6.2, 2.6), (-7.0, -7.4, 2.8), (-9.6, -7.0, 2.8))]
+PATAS = [((3.2, -2.8, 1.4), (6.8, -3.8, 3.4), (8.8, -7.2, 3.9), (9.8, -9.4, 4.0)),       # delante, hacia delante
+         ((1.2, -3.4, 1.6), (2.8, -5.8, 4.2), (1.2, -9.4, 4.7), (-0.2, -11.0, 4.8)),     # en medio, colgando
+         ((-0.8, -3.2, 1.6), (-3.8, -5.0, 4.0), (-7.6, -7.6, 4.5), (-9.8, -8.2, 4.6))]   # detrás, hacia atrás
 
 
 def bicho(C, B, mat, rnd, luces, farol):
@@ -227,29 +237,47 @@ def bicho(C, B, mat, rnd, luces, farol):
         lint = m & (w0 < -0.02)
         col = C.color(Iseg * 0.92, M["coraza"], dither=0.3)
         if mat == "chispa":
-            g = np.clip(1.15 - 0.95 * np.sqrt(((w0 + 0.52) / 0.55) ** 2 + ((w1 + 0.2) / 0.95) ** 2), 0, 1)
-            g = np.clip(g * (0.78 + 0.3 * np.sin(fr * math.pi)) + 0.12 + 0.12 * e.n[2], 0, 1)
-            col[lint] = C.color(g, M["luz"], dither=0.3)[lint]
-            col[sut & lint] = rgb(M["luz"][6]); col[sut & ~lint] = rgb(M["coraza"][8])
-            farol[lint] = True
+            # los últimos segmentos son el farol: cada uno con su anillo, núcleo blanco y sutura azul oscuro;
+            # el segmento de antes recibe la luz por su borde trasero
+            k = np.floor(seg)
+            lit = m & (seg >= 3.0)
+            nuc = np.clip(1 - np.abs(fr - 0.55) * 2.2, 0, 1) * np.clip(0.5 + 0.5 * e.n[2], 0, 1)
+            g = np.clip(0.38 + 0.12 * (k - 3) + 0.42 * nuc + 0.25 * I, 0, 1)
+            col[lit] = C.color(g, M["luz"], dither=0.25)[lit]
+            col[lit & (fr < 0.16)] = rgb(M["luz"][7])
+            bor = m & (seg >= 2.2) & (seg < 3.0)
+            tb = np.clip((seg - 2.2) / 0.8, 0, 1) * 0.7
+            luzc = np.array(rgb(M["luz"][4]), float)
+            col[bor] = (col[bor] * (1 - tb[bor, None]) + luzc * tb[bor, None]).astype(np.uint8)
+            col[sut & ~lit] = rgb(M["coraza"][8])
+            farol[lit] = True
             C.pieza(m, col, perfil=M["coraza"][-1])
         elif mat == "laton":
-            # farolillo de vidrio ámbar en una jaula de costillas de latón; anillos de latón remachados
+            # anillos de chapa de latón, cada uno con su canto claro delante y la junta en sombra violeta;
+            # el último segmento es el farolillo de vidrio ámbar en una jaula de tres costillas
+            Im = e.I(spec=1.0, brillo=26)
+            Ib = np.clip(Im * (0.72 + 0.3 * np.sin(np.clip(fr / 0.85, 0, 1) * math.pi)), 0, 1)
+            met = metal(C, Ib, e.n[1], M["laton"], dither=0, frio=0.4)
+            col = met.copy()
+            sombra = m & (Ib < 0.22)                                       # lo más hondo vira al violeta de la familia
+            col[sombra] = C.color(Ib * 1.6, M["coraza"], dither=0)[sombra]
+            junta = m & (fr > 0.85) & (seg < 4.2)
+            col[junta] = rgb(M["coraza"][8])
+            labio = m & (fr < 0.12) & (seg > 0.9) & (seg < 4.2)
+            col[labio] = metal(C, np.clip(Ib + 0.3, 0, 1), e.n[1], M["laton"], dither=0)[labio]
+            vid = m & (seg >= 4.2)
             phi = np.arctan2(w2, w1)
-            g = np.clip(0.95 - 0.8 * np.sqrt(((w0 + 0.5) / 0.6) ** 2 + ((w1 + 0.1) / 1.0) ** 2), 0, 1)
-            vid = C.color(np.clip(g * 0.7 + e.I(spec=1.0, brillo=24) * 0.45, 0, 1), M["vidrio"], dither=0.25)
-            col[lint] = vid[lint]
-            costilla = lint & (np.abs(((phi / (2 * math.pi) * 6) % 1) - 0.5) > 0.4) & (w0 > -0.92)
-            anillo = m & (fr < 0.26) & (w0 < 0.8)
-            Ib = np.clip(I * 0.75 + np.sin(fr / 0.26 * math.pi) * 0.25 + 0.05, 0, 1)
-            met = metal(C, Ib, e.n[1], M["laton"])
-            col[costilla | anillo] = met[costilla | anillo]
-            farol[lint & ~costilla & ~anillo] = True
-            C.pieza(m, col, perfil=M["coraza"][-1])
-            if grande:                                                     # remaches en el anillo de la cintura
-                for k in (1, 2):
-                    wk = 1 - (k + 0.13) / 2.6
-                    for a in np.linspace(-1.2, 1.2, 4) + rnd.uniform(-0.2, 0.2):
+            g = np.clip(0.95 - 0.9 * np.sqrt(((w0 + 0.75) / 0.4) ** 2 + (w1 / 1.0) ** 2), 0, 1)
+            cv = C.color(np.clip(g * 0.6 + e.I(spec=1.2, brillo=30) * 0.5, 0, 1), M["vidrio"], dither=0)
+            col[vid] = cv[vid]
+            costilla = vid & (np.abs(((phi / (2 * math.pi) * 3) % 1) - 0.5) > 0.42) & (w0 > -0.93)
+            col[costilla] = met[costilla]
+            farol[vid & ~costilla] = True
+            C.pieza(m, col, perfil=M["laton"][-1])
+            if det:                                                        # remaches en el canto de cada anillo
+                for k in ((1, 2, 3) if grande else (2,)):
+                    wk = 1 - (k + 0.1) / 2.6
+                    for a in np.linspace(-1.1, 1.1, 4 if grande else 3) + rnd.uniform(-0.15, 0.15):
                         r_ = math.sqrt(max(0, 1 - wk * wk))
                         px_, py_, cz = e.punto((wk, r_ * math.cos(a), r_ * math.sin(a)))
                         if cz > 0.3: remache(C, px_, py_, 0.75, M["laton"])
@@ -263,15 +291,15 @@ def bicho(C, B, mat, rnd, luces, farol):
     add(zc["abd"], abdomen)
 
     if mat == "laton":                                                     # aguijón cónico de acero en la punta
-        t0 = cab_ - ax_ * ABD[1] * 0.86 + np.array([0, -0.9, 0]); t1 = cab_ - ax_ * (ABD[1] + 5.2) + np.array([0, -2.0, 0])
+        t0 = cab_ - ax_ * ABD[1] * 0.86 + np.array([0, -0.9, 0]); t1 = cab_ - ax_ * (ABD[1] + 6.0) + np.array([0, -2.2, 0])
         p0, p1 = V.xy(*t0), V.xy(*t1); z1 = V.p(*t1)[2]
         def aguijon():
-            m = C.capsula(p0, p1, max(0.9, 1.5 * s), 0.35)
-            I = C.I_cil(p0, p1, max(1.0, 1.5 * s), spec=1.0, brillo=10)
+            m = C.capsula(p0, p1, max(1.1, 1.6 * s), 0.45)
+            I = C.I_cil(p0, p1, max(1.1, 1.6 * s), spec=1.0, brillo=10)
             I = I * np.clip(1.15 - np.hypot(C.xx - p0[0], C.yy - p0[1]) / (6 * s + 1) * 0.3, 0, 1)
             C.pieza(m, metal(C, I, np.zeros_like(I) + 0.5, M["acero"], dither=0), perfil=M["acero"][-1])
             if det: remache(C, p0[0], p0[1], max(0.8, 1.2 * s), M["laton"])       # collar del aguijón
-        add(zc["abd"] + (0.02 if z1 > zc["abd"] else -0.02), aguijon)
+        add(zc["abd"] + (0.02 if z1 > zc["abd"] - 0.5 * s else -0.02), aguijon)
 
     # ---------- alas
     def ala(lado, f_):
@@ -282,7 +310,9 @@ def bicho(C, B, mat, rnd, luces, farol):
         L_, A_ = 17.0, 5.6
         def Q(t, w): return V.xy(*(raiz + span * L_ * t + ch * A_ * w))
         def dib():
-            pts = [Q(0, -0.25), Q(0.3, -0.62), Q(0.7, -0.6), Q(0.95, -0.32), Q(1.0, 0.05), Q(0.88, 0.42), Q(0.55, 0.58), Q(0.2, 0.4), Q(0, 0.25)]
+            # contorno de ala de insecto: estrecha en la raíz, se ensancha y acaba en punta redonda
+            pts = [Q(0, -0.1), Q(0.22, -0.42), Q(0.55, -0.6), Q(0.86, -0.5), Q(1.0, -0.16), Q(0.97, 0.2),
+                   Q(0.8, 0.46), Q(0.5, 0.56), Q(0.2, 0.36), Q(0, 0.12)]
             m = C.poly(curva(pts, 8))
             if m.sum() < 3: return
             r0 = np.array(Q(0, 0)); a = np.array(Q(1, 0)) - r0; b = np.array(Q(0, 1)) - r0
@@ -291,34 +321,64 @@ def bicho(C, B, mat, rnd, luces, farol):
                 t = ((C.xx - r0[0]) * b[1] - (C.yy - r0[1]) * b[0]) / dt; w = ((C.yy - r0[1]) * a[0] - (C.xx - r0[0]) * a[1]) / dt
             else:
                 t = np.hypot(C.xx - r0[0], C.yy - r0[1]) / (np.hypot(*a) + 1e-9); w = np.zeros_like(t)
-            I = np.clip(0.6 - w * 0.3 + t * 0.12, 0, 1) * f_
-            col = C.color(I, M["ala"], dither=0)
-            det_ = m & (C.dueno >= 0)                                      # membrana: se ve lo que hay detrás
-            tr = 0.3 if mat == "laton" else 0.36
-            col[det_] = (col[det_] * (1 - tr) + C.rgb[det_] * tr).astype(np.uint8)
-            if mat == "hollin":                                            # tiznones de hollín en el borde y la punta
-                n_ = ruido(rnd, 1.1); bd = ndimage.distance_transform_edt(m)
-                n_ = ruido(rnd, 1.4); zona = m & (((bd < 2.4) & (w > 0.1)) | (t > 0.8))
-                tiz = zona & (n_ > np.quantile(n_[zona], 0.5)) if zona.any() else zona
-                Iz = np.clip(0.5 + (n_ - 0.5) * 1.5, 0, 1)
-                col[tiz] = C.color(Iz * 0.5 + 0.3, M["hollin"], dither=0.3)[tiz]
-            C.pieza(m, col, perfil=M["ala"][-1])
-            borde = m & ~ndimage.binary_erosion(m)
+            bd = ndimage.distance_transform_edt(m)
+            # membrana: tinte claro con un reflejo en diagonal, y se ve lo que hay detrás
+            refl = np.exp(-((t * 0.9 - w * 0.6 - 0.45) / 0.16) ** 2) * 0.35
+            I = np.clip(0.22 - w * 0.12 + t * 0.06 + refl, 0, 1) * f_
+            col = C.color(I, M["ala"], dither=0).astype(float)
+            detras = m & (C.dueno >= 0); vacio = m & (C.dueno < 0)
+            ver = 0.62                                                     # cuánto se ve el cuerpo de detrás
+            col[detras] = col[detras] * (1 - ver) + C.rgb[detras] * ver
+            a_prev = C.alfa.copy()
+            opaco = np.zeros((C.h, C.w), bool)
+            # nervios: costa gruesa por el borde de ataque y radios que salen de la raíz, con su lado de luz
+            vena, somv = M["ala"][1], M["vena"]                            # nervio claro y su lado en sombra
+            if mat == "laton": vena, somv = M["laton"][2], M["laton"][5]
+            if mat == "hollin": vena, somv = M["ala"][1], M["hollin"][2]
+            nerv = np.zeros((C.h, C.w), bool)
+            radios = [[(0.02, -0.06), (0.4, -0.34), (0.8, -0.38), (0.98, -0.18)],
+                      [(0.04, 0.02), (0.45, 0.04), (0.8, 0.12), (0.96, 0.2)],
+                      [(0.05, 0.08), (0.35, 0.3), (0.62, 0.5)]]
+            cruces = [[(0.56, -0.38), (0.6, 0.07)]]
+            if s < 0.8: radios, cruces = radios[:2], []
+            if s < 0.55: radios = radios[1:2]
+            if f_ < 0.8: radios, cruces = radios[:1], []                  # la de detrás: solo el nervio principal
+            for v in radios + cruces:
+                ps = curva([Q(*q) for q in v], 4, cerrada=False)
+                for k_, (p_, q_) in enumerate(zip(ps, ps[1:])):
+                    nerv |= C.capsula(p_, q_, 0.5)
+            nerv &= m & (bd > 1.0)
+            costa = m & (bd <= 1.0) & (w < -0.08)
+            luzn = m & ~nerv & ~costa & np.roll(np.roll(nerv, 1, 0), 1, 1) & (bd > 1.0)    # sombra del nervio, abajo a la derecha
+            col[nerv] = np.array(rgb(vena), float) * (f_ * 0.45 + 0.55)
+            col[luzn] = col[luzn] * 0.4 + np.array(rgb(somv), float) * 0.6
+            # costa: tubo de dos píxeles, canto claro fuera y su sombra dentro
+            fuera = costa & (bd <= 1.0); dentro = costa & (bd > 1.0)
             if mat == "laton":
-                # armazón de latón: el canto de la lámina, claro arriba y oscuro abajo, y nervios remachados
-                arr = borde & (w < 0.1)
-                C.rgb[arr] = rgb(M["laton"][2 if f_ > 0.8 else 4]); C.rgb[borde & ~arr] = rgb(M["laton"][5])
-                for v in ([(0.02, -0.1), (0.5, -0.24), (0.94, -0.2)], [(0.04, 0.05), (0.45, 0.16), (0.84, 0.36)]):
-                    pv = [Q(*q) for q in v]
-                    C.trazo(curva(pv, 4, cerrada=False), M["laton"][4], solo=m)
-                    if det: remache(C, *Q(*v[1]), 0.7, M["laton"])
-                if det: remache(C, *Q(0.05, -0.05), 0.9 * max(1, s), M["laton"])
+                col[fuera] = rgb(M["laton"][1 if f_ > 0.8 else 3]); col[dentro] = rgb(M["laton"][4])
             else:
-                # canto claro por el borde de ataque y nervios que salen de la raíz
-                C.rgb[borde & (w < -0.15)] = rgb(M["ala"][0] if f_ > 0.8 else M["ala"][2])
-                if det:
-                    for v in ([(0.03, -0.14), (0.5, -0.3), (0.94, -0.2)], [(0.05, 0.06), (0.5, 0.16), (0.84, 0.36)]):
-                        C.trazo(curva([Q(*q) for q in v], 4, cerrada=False), M["vena"], solo=m & ~borde)
+                col[fuera] = rgb(M["ala"][0] if f_ > 0.8 else M["ala"][2]); col[dentro] = rgb(M["ala"][2] if f_ > 0.8 else M["ala"][3])
+            # borde de fuga: fino y algo más oscuro
+            fuga = m & (bd <= 1.0) & (w >= -0.08)
+            col[fuga] = col[fuga] * 0.5 + np.array(rgb(M["ala"][3]), float) * 0.5
+            opaco |= nerv | costa
+            semi = m & (bd <= 1.0) & ~costa                                # borde de fuga, medio opaco
+            if mat == "hollin":                                            # tiznones de hollín en el borde y la punta
+                n_ = ruido(rnd, 1.3); zona = m & (((bd < 3.0) & (w > 0.05)) | (t > 0.78))
+                tiz = zona & (n_ > np.quantile(n_[zona], 0.45)) if zona.any() else zona
+                Iz = np.clip(0.35 + (n_ - 0.5) * 1.2, 0, 1)
+                col[tiz] = C.color(Iz, M["hollin"], dither=0.4)[tiz]
+                opaco |= tiz
+            C.pieza(m, col.astype(np.uint8), perfil=M["ala"][-1])
+            am = 0.32 if f_ > 0.8 else 0.24                                  # opacidad de la membrana sola
+            C.alfa[vacio] = am
+            C.alfa[detras] = np.clip(a_prev[detras] + (1 - a_prev[detras]) * am, 0, 1)
+            C.alfa[m & (luzn | semi) & vacio] = am + 0.25
+            C.alfa[m & opaco] = 1.0
+            if mat == "laton" and det:                                     # remaches del armazón
+                remache(C, *Q(0.04, -0.02), 0.9 * max(1, s), M["laton"])
+                if s >= 0.8:
+                    for q in ((0.45, -0.33), (0.5, 0.05)): remache(C, *Q(*q), 0.7, M["laton"])
         zr = V.p(*raiz)[2]
         return zr, dib
     cerca = 1 if V.cara(0, 0, 1) >= 0 else -1                             # la del otro lado, detrás y en sombra
@@ -329,42 +389,49 @@ def bicho(C, B, mat, rnd, luces, farol):
     # ---------- patas
     def pata(raiz, rod, tob, una, f_):
         p = [V.xy(*q) for q in (raiz, rod, tob, una)]
-        r0 = 1.0
-        segs = [(p[0], p[1], r0, r0 * 0.85), (p[1], p[2], r0 * 0.78, r0 * 0.6), (p[2], p[3], r0 * 0.55, r0 * 0.4)]
+        rf, rt, ra = max(0.8, 1.2 * s), max(0.62, 0.85 * s), max(0.5, 0.6 * s)
+        # de la punta a la raíz: cada tramo tapa el arranque del siguiente y le deja su sombra de contacto
+        segs = [(p[2], p[3], ra, ra * 0.8), (p[1], p[2], rt, rt * 0.85), (p[0], p[1], rf, rf * 0.9)]
         def dib():
-            m = np.zeros((C.h, C.w), bool); I = np.zeros((C.h, C.w))
-            for a_, b_, ra, rb in segs:
-                ra, rb = max(0.62, ra * s), max(0.55, rb * s)
-                mm = C.capsula(a_, b_, ra, rb); Ii = C.I_cil(a_, b_, max(ra, 1.0), spec=0.9 if mat == "laton" else 0.35)
-                I[mm & ~m] = Ii[mm & ~m]; I[mm & m] = np.maximum(I[mm & m], Ii[mm & m]); m |= mm
-            if not m.any(): return
-            if mat == "laton": col = metal(C, I * f_ + 0.04, np.zeros_like(I) + 0.4, M["patas"])
-            else: col = C.color(np.clip(I * f_, 0, 1), M["patas"], dither=0.1)
-            C.pieza(m, col, perfil=M["patas"][-1])
-            if mat == "laton" and det:                                      # pernos de acero en las juntas
-                remache(C, p[1][0], p[1][1], max(0.7, 0.8 * s), M["acero"])
-            elif det:
-                C.px([(p[1][0] - 0.4, p[1][1] - 0.7)], M["patas"][1 if f_ > 0.8 else 3])           # brillo de la rodilla
-                C.px([p[3]], M["patas"][-2])                                                       # uña
+            for k, (a_, b_, r1, r2) in enumerate(segs):
+                mm = C.capsula(a_, b_, r1, r2)
+                if not mm.any(): continue
+                I = C.I_cil(a_, b_, max(r1, 0.9), spec=0.9 if mat == "laton" else 0.4, brillo=14)
+                I = I * (0.82 + 0.18 * (k / 2))                            # el tramo de la punta, algo más oscuro
+                if mat == "laton": col = metal(C, np.clip(I * f_ + 0.04, 0, 1), np.zeros_like(I) + 0.4, M["patas"], dither=0)
+                else: col = C.color(np.clip(I * f_ * 1.05 + 0.12 * f_, 0, 1), M["patas"], dither=0.1)
+                C.pieza(mm, col, perfil=M["patas"][-2])
+            if det:
+                if mat == "laton":                                         # pernos de acero en las juntas
+                    remache(C, p[1][0], p[1][1], max(0.75, 0.85 * s), M["acero"])
+                    if s >= 0.8: remache(C, p[2][0], p[2][1], 0.7, M["acero"])
+                else:
+                    kx, ky = p[1]; C.px([(kx - 0.5, ky - 0.6)], M["patas"][1 if f_ > 0.8 else 3])   # brillo de la rodilla
+                # uña: un gancho de dos píxeles en la punta
+                (x2, y2), (x3, y3) = p[2], p[3]; L_ = math.hypot(x3 - x2, y3 - y2) + 1e-9
+                C.px([(x3 + (x3 - x2) / L_ * 0.9, y3 + (y3 - y2) / L_ * 0.9)], M["patas"][-1])
             if mat == "hollin" and det:                                     # cerdas de la tibia, hacia atrás
                 (ax0, ay0), (bx0, by0) = p[1], p[2]
                 L_ = math.hypot(bx0 - ax0, by0 - ay0) + 1e-9; nx_, ny_ = (by0 - ay0) / L_, -(bx0 - ax0) / L_
-                for t in (0.3, 0.55, 0.8):
-                    hx, hy = ax0 + (bx0 - ax0) * t + nx_ * 1.1 * s, ay0 + (by0 - ay0) * t + ny_ * 1.1 * s
-                    C.trazo([(hx, hy), (hx + nx_ * 1.3 + (bx0 - ax0) / L_ * 0.8, hy + ny_ * 1.3 + (by0 - ay0) / L_ * 0.8)], M["patas"][-3])
+                for t in (0.35, 0.7):
+                    hx, hy = ax0 + (bx0 - ax0) * t + nx_ * 1.2 * s, ay0 + (by0 - ay0) * t + ny_ * 1.2 * s
+                    C.px([(hx, hy)], M["patas"][-3])
         z = (V.p(*raiz)[2] + V.p(*rod)[2]) / 2
         return min(z, zc["tor"] + 0.29), dib
-    if s >= 0.42:
-        for lado in (-1, 1):
+    if s >= 0.6:
+        cerca_ = 1 if V.cara(0, 0, 1) >= 0 else -1
+        for lado in (-cerca_, cerca_):
+            lejos = lado != cerca_
+            if lejos and s < 0.8: continue
             for k, (r_, k_, t_, u_) in enumerate(PATAS):
-                if s < 0.6 and lado < 0 and k != 1: continue
+                if lejos and k == 1: continue                              # del otro lado asoman la de delante y la de atrás
                 def mv(q, base, fac):
-                    j = np.array([rnd.uniform(-0.7, 0.7), rnd.uniform(-0.6, 0.6), 0])
+                    j = np.array([rnd.uniform(-0.4, 0.4), rnd.uniform(-0.4, 0.4), 0])
                     return np.array(base) + (np.array(q) - np.array(base)) * fac + j
                 rr = np.array([r_[0], r_[1], r_[2] * lado])
                 kk = mv([k_[0], k_[1], k_[2] * lado], rr, plegado); tt = mv([t_[0], t_[1], t_[2] * lado], rr, plegado)
                 uu = mv([u_[0], u_[1], u_[2] * lado], rr, plegado)
-                z, dib = pata(rr, kk, tt, uu, 1.0 if V.cara(0, 0, lado) > -0.2 else 0.58)
+                z, dib = pata(rr, kk, tt, uu, 0.55 if lejos else 1.0)
                 add(z, dib)
 
     # ---------- tórax
@@ -372,14 +439,25 @@ def bicho(C, B, mat, rnd, luces, farol):
         e = E["tor"]
         C.pieza(e.m, C.color(e.I(spec=0.3) * 0.82, M["coraza"]), perfil=M["coraza"][-1])
     add(zc["tor"] + 0.3, torax)
-    if mat == "laton" and det:
-        # engranajes que asoman por la junta del lomo, entre el escudo y los élitros (de pie, en el plano del cuerpo)
-        ejes = (tuple(V.L[:2, 0]), tuple(-V.L[:2, 1]))
-        g1 = V.xy(2.6, 4.6, 0); g2 = V.xy(-0.9, 5.2, 0)
+    if mat == "laton" and s >= 0.42:
+        # engranajes montados por fuera: uno grande en el costado del tórax y otro que engrana con él en la cintura;
+        # si el bicho se ve de frente o de espaldas, van en el lomo
+        lado_ = 1 if V.cara(0, 0, 1) >= 0 else -1
+        Lf, Lu, Ll = V.L[:2, 0] / s, V.L[:2, 1] / s, V.L[:2, 2] / s
+        a_lado = abs(Lf[0] * Lu[1] - Lf[1] * Lu[0]); a_lomo = abs(Lf[0] * Ll[1] - Lf[1] * Ll[0])
+        if a_lado >= 0.45 or a_lado >= a_lomo:
+            ejes = (tuple(V.L[:2, 0]), tuple(V.L[:2, 1]))
+            centros = [((0.2, -1.2, lado_ * 4.2), 4.4), ((-6.3, -1.8, lado_ * 4.3), 3.0)]
+        else:
+            ejes = (tuple(V.L[:2, 0]), tuple(V.L[:2, 2]))
+            centros = [((-0.6, 5.9, 0.0), 3.8), ((-6.8, 4.0, lado_ * 0.8), 2.8)]
+        if not grande: centros = centros[:1]
+        g0 = rnd.uniform(0, 3)
         def engr():
-            if grande: engranaje(C, g2[0], g2[1], 2.4, M, giro=rnd.uniform(0, 3), ejes=ejes)
-            engranaje(C, g1[0], g1[1], 3.4, M, giro=rnd.uniform(0, 3), ejes=ejes)
-        add(zc["eli"] + 0.55, engr)
+            for k, (c3, r_) in enumerate(centros):
+                gx, gy = V.xy(*c3); r_ = max(r_, (2.6 - 0.8 * k) / s)
+                engranaje(C, gx, gy, r_, M, giro=g0 + k * 0.6, ejes=ejes, s=s)
+        add(max(zc["tor"] + 0.3, zc["eli"] + 0.6, zc["abd"]) + 0.05, engr)
 
     # ---------- élitros
     def elitros():
@@ -390,27 +468,28 @@ def bicho(C, B, mat, rnd, luces, farol):
         col = C.color(I, M["coraza"], dither=0.3)
         rib = m & (w1 < -0.3) & (w1 > -0.64) & (w0 > -0.88) & (w0 < 0.92)
         if mat == "laton":
-            Ib = np.clip(I * 0.7 + 0.25, 0, 1)
-            met = metal(C, Ib, e.n[1], M["laton"])
-            rib = m & (w1 < -0.22) & (w1 > -0.7) & (w0 > -0.9) & (w0 < 0.92)
-            placa = m & (w0 < -0.5)                                        # chapa de latón que remata la punta
-            col[rib | placa] = met[rib | placa]
-            junta = m & (w0 >= -0.5) & (w0 < -0.42) & ~rib
-            col[junta] = rgb(M["laton"][8])
-            C.pieza(m, col, perfil=M["coraza"][-1])
-            C.rgb[m & (w0 < -0.5) & (w0 > -0.58) & ~rib] = rgb(M["laton"][1])                  # labio de la chapa
-            C.rgb[m & (w1 >= -0.22) & (w1 < -0.16) & (w0 > -0.5)] = rgb(M["laton"][1])         # canto de la tira, con luz
+            # tres chapas de latón solapadas a lo largo del lomo: canto claro delante, junta en sombra detrás
+            Im = e.I(spec=1.0, brillo=26)
+            if det: Im = Im * np.where(np.abs(((phi / math.pi * 6) % 1) - 0.5) > 0.44, 0.88, 1.0)
+            met = metal(C, np.clip(Im * 0.95 + 0.03, 0, 1), e.n[1], M["laton"], dither=0, frio=0.4)
+            col = met.copy()
+            sombra = m & (Im < 0.2)
+            col[sombra] = C.color(Im * 1.8, M["coraza"], dither=0)[sombra]
+            cortes = (0.38, -0.3)
+            for c_ in cortes:
+                junta = m & (w0 < c_) & (w0 > c_ - 0.09)
+                col[junta] = rgb(M["laton"][8])
+                labio = m & (w0 >= c_) & (w0 < c_ + 0.08)
+                col[labio] = metal(C, np.clip(Im + 0.35, 0, 1), e.n[1], M["laton"], dither=0)[labio]
+            rib = m & (w1 < -0.3) & (w1 > -0.62) & (w0 > -0.9) & (w0 < 0.92)   # ribete: tira de bronce oscuro
+            col[rib] = C.color(np.clip(I * 0.6 + 0.15, 0, 1), M["coraza"], dither=0)[rib]
+            C.pieza(m, col, perfil=M["laton"][-1])
             if det:
-                for wk in np.linspace(-0.4, 0.7, 4 if grande else 2):
-                    for sg in (-1, 1):
-                        r_ = math.sqrt(max(0, 1 - wk * wk))
-                        ww = (wk, -0.46 * r_, sg * 0.89 * r_)
-                        px_, py_, cz = e.punto(ww)
+                for c_ in cortes:                                          # remaches a lo largo de cada junta
+                    for a in ((-0.9, -0.3, 0.3, 0.9) if grande else (-0.5, 0.5)):
+                        wk = c_ + 0.06; r_ = math.sqrt(max(0, 1 - wk * wk))
+                        px_, py_, cz = e.punto((wk, r_ * math.cos(a), r_ * math.sin(a)))
                         if cz > 0.25: remache(C, px_, py_, 0.75, M["laton"])
-                for a in (-1.0, -0.35, 0.35, 1.0):
-                    r_ = math.sqrt(1 - 0.66 ** 2)
-                    px_, py_, cz = e.punto((-0.66, r_ * math.cos(a), r_ * math.sin(a)))
-                    if cz > 0.25: remache(C, px_, py_, 0.75, M["laton"])
         else:
             col[rib] = C.color(np.clip(I * 0.8 + 0.2, 0, 1), M["ribete"], dither=0.2)[rib]
             C.pieza(m, col, perfil=M["coraza"][-1])
@@ -453,41 +532,48 @@ def bicho(C, B, mat, rnd, luces, farol):
     add(zc["cab"] + 0.7, cabeza)
 
     def ojos():
-        # los ojos asoman por debajo del escudo: solo se pinta lo que no tapan la cabeza ni el escudo
+        # ojos compuestos en semiesfera que asoman por debajo del escudo: solo se pinta lo que no tapan cabeza ni escudo
         e, es = E["cab"], E["esc"]
         for lado in (-1, 1):
-            o = Elip(C, V, (12.3, -1.5, 2.0 * lado), 2.7, 2.9, 1.9)
+            o = Elip(C, V, (11.6, -2.0, 2.3 * lado), 2.5, 2.6, 2.0)
             vis = o.m & ~(e.m & (e.z > o.z)) & ~(es.m & (es.z > o.z))
             if vis.sum() < 2: continue
-            I = o.I(spec=1.0, brillo=18)
-            col = C.color(I, M["ojo"], dither=0.2)
-            pp = vis & (o.n[2] > 0.93)                                     # pseudopupila: donde las facetas miran hacia nosotros
-            col[pp] = (col[pp] * 0.4 + np.array(rgb(M["pupila"])) * 0.6).astype(np.uint8)
-            if det:                                                        # facetas en la mitad en sombra
-                fac = vis & (I < 0.5) & (((C.xx.astype(int) + 2 * C.yy.astype(int)) % 4) == 0)
-                col[fac] = (col[fac] * 0.75).astype(np.uint8)
+            I = np.clip(o.I(spec=0.9, brillo=16) * 0.8 + 0.12, 0, 1)
+            col = C.color(I, M["ojo"], dither=0.25)
+            pp = vis & (o.n[2] > 0.985)                                    # pseudopupila: donde las facetas nos miran
+            col[pp] = (col[pp] * 0.6 + np.array(rgb(M["pupila"])) * 0.4).astype(np.uint8)
             C.pieza(vis, col, perfil=M["ojo"][-1])
             if det:
                 ys, xs = np.where(vis)
-                k = np.argmax(I[ys, xs] - 0.02 * (xs + ys)); C.px([(xs[k], ys[k])], "#ffffff")
-                # párpado: el reborde de la cuenca, con grosor, claro por arriba
+                k = np.argmax(I[ys, xs] - 0.03 * (xs + ys)); hx, hy = xs[k], ys[k]
+                C.px([(hx, hy)], "#ffffff")                                 # brillo, y su reflejo más suave al lado
+                if s >= 0.8 and vis[min(hy + 1, C.h - 1), hx]: C.px([(hx, hy + 1)], M["ojo"][1])
+                # cuenca: el reborde de la cabeza alrededor del ojo, claro por arriba y en sombra por abajo
                 cy_ = ys.mean()
-                anillo = ndimage.binary_dilation(vis) & ~vis & e.m & (C.dueno >= 0)
+                anillo = ndimage.binary_dilation(vis) & ~vis & e.m & (C.dueno >= 0) & (C.dueno < len(C.piezas) - 1)
                 C.rgb[anillo & (C.yy < cy_)] = rgb(M["cabeza"][1])
                 C.rgb[anillo & (C.yy >= cy_)] = rgb(M["cabeza"][-2])
 
     # ---------- escudo (pronoto)
     def escudo():
+        # escudo plano: margen claro y algo translúcido, la mancha oscura en medio y el canto grueso por debajo
         e = E["esc"]; w0, w1, w2 = e.w; m = e.m
-        I = e.I(spec=0.4 if mat != "hollin" else 0.1)
+        I = e.I(spec=0.45 if mat != "hollin" else 0.1, brillo=14)
         col = C.color(I, M["escudo"], dither=0.3)
-        mancha = m & (w1 > 0.28) & (np.abs(w0 - 0.05) < 0.42) & (np.abs(w2) < 0.5)
+        rr = np.sqrt(w0 ** 2 + w2 ** 2)
+        margen = m & (rr > 0.8) & (w1 > -0.1)
+        col[margen] = C.color(np.clip(I * 0.75 + 0.3, 0, 1), M["escudo"], dither=0.2)[margen]
+        surco = m & (rr > 0.7) & (rr <= 0.8) & (w1 > 0)
+        col[surco] = C.color(np.clip(I * 0.6, 0, 1), M["escudo"], dither=0)[surco]
+        canto = m & (w1 < -0.35)
+        col[canto] = C.color(np.clip(I * 0.55, 0, 1), M["escudo"], dither=0.2)[canto]
+        mancha = m & (w1 > 0.3) & (np.abs(w0 + 0.2) < 0.32) & (np.abs(w2) < 0.18 + 0.1 * (w0 < -0.2))
         col[mancha] = C.color(np.clip(I * 0.8, 0, 1), M["cabeza"], dither=0.2)[mancha]
-        ven = m & (w0 > 0.78) & (C.dueno >= 0)                             # ventanita translúcida sobre la cabeza
-        col[ven] = (col[ven] * 0.6 + C.rgb[ven] * 0.4).astype(np.uint8)
+        ven = margen & (w0 > 0.7) & (C.dueno >= 0)                         # el margen deja ver la cabeza de debajo
+        col[ven] = (col[ven] * 0.65 + C.rgb[ven] * 0.35).astype(np.uint8)
         if mat == "laton":
             cuello = m & (w0 < -0.72)                                      # collar de latón por detrás
-            met = metal(C, np.clip(I * 0.75 + 0.2, 0, 1), e.n[1], M["laton"])
+            met = metal(C, np.clip(e.I(spec=1.0, brillo=24) * 0.8 + 0.15, 0, 1), e.n[1], M["laton"], dither=0)
             col[cuello] = met[cuello]
         C.pieza(m, col, perfil=M["escudo"][-1])
         if mat == "laton" and det:
@@ -495,7 +581,7 @@ def bicho(C, B, mat, rnd, luces, farol):
                 r_ = math.sqrt(1 - 0.82 ** 2)
                 px_, py_, cz = e.punto((-0.82, r_ * math.cos(a), r_ * math.sin(a)))
                 if cz > 0.25: remache(C, px_, py_, 0.75, M["laton"])
-        if mat == "hollin": costra(C, m & ~mancha, e, rnd, 0.3)
+        if mat == "hollin": costra(C, m & ~mancha & (w0 < 0.2), e, rnd, 0.2)
     add(zc["esc"] + 0.8, escudo)
     add(max(zc["cab"] + 0.7, zc["esc"] + 0.8) + 0.01, ojos)
 
@@ -527,7 +613,7 @@ def enjambre(mat, semilla):
         if s < 0.65:                                                       # los de atrás, apagados por la distancia
             m = (C.dueno >= i0) & (C.dueno < len(C.piezas)) & ~farol
             C.tinte(m, FONDO, min(0.4, (0.65 - s) * 1.1))
-    if mat == "chispa": luz(C, luces, farol, "#62c4f4", 0.5); arcos(C, rnd, luces)
+    if mat == "chispa": luz(C, luces, farol, "#62c4f4", 0.62); halo(C, luces, farol); arcos(C, rnd, luces)
     if mat == "laton": luz(C, luces, farol, "#ffc860", 0.3)
     fondo(C, rnd, mat)
     if mat == "hollin": humo(C, rnd); copos(C, rnd)
@@ -538,11 +624,28 @@ def luz(C, luces, farol, color, fuerza):
     """El farolillo de cada bicho tiñe lo que tiene cerca: su vientre, el canto de las alas, las patas y las vecinas."""
     L = np.zeros((C.h, C.w))
     for fx, fy, s, _ in luces:
-        d = np.hypot(C.xx - fx, C.yy - fy) / (12 * s + 2)
+        d = np.hypot(C.xx - fx, C.yy - fy) / (14 * s + 3)
         L = np.maximum(L, np.clip(1 - d, 0, 1) ** 1.3 * min(1.0, s + 0.2))
     m = (L > 0.02) & (C.dueno >= 0) & ~farol
     f = L[m] * fuerza
     C.rgb[m] = (C.rgb[m] * (1 - f[:, None]) + np.array(rgb(color)) * f[:, None]).astype(np.uint8)
+
+
+def halo(C, luces, farol):
+    """Resplandor del farol en el aire de alrededor: tramado azul que se apaga con la distancia."""
+    from hd2 import BAYER
+    def pinta(img):
+        vacio = img[..., 3] == 0
+        L = np.zeros((C.h, C.w))
+        for fx, fy, s, _ in luces:
+            if s < 0.5: continue
+            d = np.hypot(C.xx - fx, C.yy - fy) / (7 * s + 2)
+            L = np.maximum(L, np.clip(1 - d, 0, 1) * min(1.0, s))
+        b = BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4]
+        m1 = vacio & (L > 0.05) & (L * 0.9 > b)
+        img[m1, :3] = rgb("#203c66"); img[m1, 3] = 255
+        m2 = m1 & (L > 0.45); img[m2, :3] = rgb("#2e5c98")
+    C.post.insert(0, pinta)
 
 
 def rayo(p0, p1, rnd, prof=4):
@@ -599,7 +702,7 @@ def fondo(C, rnd, mat):
     cx, cy, rx, ry = NUBE
     pts = []
     for _ in range(46):
-        a = rnd.uniform(0, 2 * math.pi); r = math.sqrt(rnd.random())
+        a = rnd.uniform(0, 2 * math.pi); r = rnd.random() ** 0.9 if mat == "chispa" else math.sqrt(rnd.random())
         pts.append((cx + math.cos(a) * rx * r * 1.25, cy + math.sin(a) * ry * r * 1.4, r))
 
     def pinta(img):
@@ -610,10 +713,20 @@ def fondo(C, rnd, mat):
             ocup[yy - 2:yy + 3, xx - 2:xx + 3] = True
             cerca = r < 0.55
             if mat == "chispa":
-                img[yy, xx, :3] = rgb("#e4f8ff" if cerca else "#a8e4ff"); img[yy, xx, 3] = 255
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    if cerca or (dx + dy) > 0:
-                        img[yy + dy, xx + dx, :3] = rgb("#2e6aa8" if cerca else "#244a7a"); img[yy + dy, xx + dx, 3] = 255
+                # chispas lejanas de tamaños y brillos distintos, con su halo; más grandes cuanto más al centro
+                tam = rnd.random() * (1.2 - r)
+                if tam > 0.55:                                             # grande: 2x2 con halo tramado
+                    for dx, dy, c in ((0, 0, "#ffffff"), (1, 0, "#a8e4ff"), (0, 1, "#a8e4ff"), (1, 1, "#62bcf0")):
+                        img[yy + dy, xx + dx, :3] = rgb(c); img[yy + dy, xx + dx, 3] = 255
+                    for dx, dy in ((-1, 0), (0, -1), (2, 1), (1, 2), (-1, 1), (2, 0)):
+                        if img[yy + dy, xx + dx, 3] == 0 and (dx + dy) % 2 == 0:
+                            img[yy + dy, xx + dx, :3] = rgb("#244a7a"); img[yy + dy, xx + dx, 3] = 255
+                elif tam > 0.25:                                           # media: núcleo y dos píxeles de halo
+                    img[yy, xx, :3] = rgb("#e4f8ff"); img[yy, xx, 3] = 255
+                    for dx, dy in ((1, 0), (0, 1)):
+                        img[yy + dy, xx + dx, :3] = rgb("#2e6aa8"); img[yy + dy, xx + dx, 3] = 255
+                else:                                                      # pequeña y apagada
+                    img[yy, xx, :3] = rgb("#62bcf0" if tam > 0.12 else "#3486d0"); img[yy, xx, 3] = 255
             elif cerca:
                 # un bichito lejano: cuerpo de dos píxeles y el ala que brilla encima
                 cu, al = ("#5e4630", "#c8a860") if mat == "laton" else ("#2a2630", "#6a6476")
