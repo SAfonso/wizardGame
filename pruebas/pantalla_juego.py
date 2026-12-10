@@ -1,6 +1,6 @@
 # La pantalla de juego a pantalla completa, en un móvil de 390×844, de un vistazo (Sergio, 9-dic: «debería estar todo
 # integrado dentro de la misma pantalla de videojuego»): portada, tutorial con el hada, villano con su bocadillo, rueda
-# abierta, acierto y cartel de fase. Saca build/revision/pantalla_juego.png. Sin errores de consola.
+# abierta, acierto (con el nombre real revelado) y rótulo de fase. Saca build/revision/pantalla_juego.png. Sin errores de consola.
 # Uso: herramientas/py pruebas/pantalla_juego.py
 import rutas
 import asyncio, io, json
@@ -21,6 +21,9 @@ async def main():
         foto = lambda: pg.screenshot()
         async def guarda(nombre): fotos.append((nombre, Image.open(io.BytesIO(await foto())).convert("RGB")))
         await pg.goto((rutas.BUILD / "index.html").as_uri()); await pg.wait_for_function("window.__estado().cargado")
+        await pg.wait_for_timeout(900); await guarda("intro (sin partida)")
+        await pg.evaluate("localStorage.setItem('mago-tutorial-visto', '1')")   # con partida: la portada
+        await pg.goto((rutas.BUILD / "index.html").as_uri() + "?p"); await pg.wait_for_function("window.__estado().cargado")
         await pg.wait_for_timeout(300); await guarda("portada")
         P = await pg.evaluate("window.__textos().pasos")
         await pg.click("#tutBtn"); await pg.wait_for_function(f"window.__estado().hada === {json.dumps(P['hola'])}")
@@ -28,7 +31,7 @@ async def main():
         # el juego: villano 1 (el consejo del hada se cierra tocando en cualquier parte)
         await pg.evaluate("localStorage.setItem('mago-tutorial-visto', '1')")
         await pg.goto((rutas.BUILD / "index.html").as_uri() + "?j"); await pg.wait_for_function("window.__estado().cargado")
-        await pg.click("#jugarBtn"); await pg.wait_for_timeout(700)
+        await pg.click("#jugarBtn"); await pg.wait_for_function("window.__estado().rotulo"); await pg.wait_for_timeout(700); await pg.click("#cartel"); await pg.wait_for_timeout(900)
         if await pg.evaluate("window.__estado().hada") is not None:
             await pg.mouse.click(W * 0.75, H * 0.6); await pg.wait_for_timeout(400)
         await guarda("villano con su bocadillo")
@@ -46,10 +49,10 @@ async def main():
         await pg.evaluate("() => { window.__probarSol(); }")
         await pg.wait_for_function("document.getElementById('msg').textContent.includes('puntos')", timeout=15000)
         await pg.wait_for_timeout(300); await guarda("acierto")
-        await pg.evaluate("window.__ve(9)"); await pg.wait_for_timeout(300)
-        await pg.evaluate("() => { window.__probarSol(); }")
+        await pg.evaluate("window.__ve(10)"); await pg.wait_for_timeout(300)
+        await pg.evaluate("() => { window.__cartel(2); }")
         await pg.wait_for_function("window.__estado().cartel", timeout=15000); await pg.wait_for_timeout(2000)
-        await guarda("cartel de fase")
+        await guarda("rótulo de fase")
         await b.close()
     w, h = W // 1, H // 1
     o = Image.new("RGB", (len(fotos) * (w + 10) + 10, h + 40), (23, 18, 31)); d = ImageDraw.Draw(o)

@@ -8,6 +8,7 @@
 #    cerrarse, el villano queda a la vista (nada encima de él);
 #  - que la rueda abierta (con el hada del haz en el tutorial y con los tres anillos en el juego) cabe entera;
 #  - botones de al menos 44 px de alto y textos de al menos 14 px (salvo el enlace discreto de desarrollador).
+# También la intro (sin partida guardada), el rótulo de fase, el mapa y las hojas del menú (libro, grimorio, bestiario).
 # Además, con imágenes lentas (cada imagen tarda 1,5–2,5 s en llegar), que la pantalla de carga tapa todo, que no se
 # puede empezar hasta tenerlas, y que el tutorial arranca con el mago SIN bastón y el fondo dibujado (la plaza), nunca
 # el de reserva por código. Saca la tira en build/revision/movil.png. Sin errores de consola.
@@ -108,10 +109,23 @@ async def un_tamano(b, w, h, dpr, P):
     pg = await ctx.new_page()
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     await pg.goto(URL); await espera(pg, "window.__estado().cargado", que="carga")
+    await espera(pg, "window.__estado().intro", que="sin partida, la intro")
+    await pg.wait_for_timeout(700)
+    await revisa(pg, "intro", ["screen", "cineTexto", "cineBtn", "saltarBtn"], w, h, escena=["cineBtn", "saltarBtn"])
+    fotos.append(("intro", await foto(pg)))
+    await pg.evaluate("localStorage.setItem('mago-tutorial-visto', '1')")      # con partida guardada: la portada y el menú
+    await pg.goto(URL + "?p"); await espera(pg, "window.__estado().cargado", que="carga")
     await pg.wait_for_timeout(300)
     P = await pg.evaluate("window.__textos().pasos")
-    comprueba(await pg.evaluate("window.__estado().modo") == "menu", f"{w}×{h}: arranca en la portada")
-    await revisa(pg, "portada", ["portada", "jugarBtn", "tutBtn", "porBest"], w, h)
+    comprueba(await pg.evaluate("window.__estado().modo") == "menu", f"{w}×{h}: con partida, arranca en la portada")
+    await revisa(pg, "portada", ["portada", "jugarBtn", "mapaBtnM", "bestBtn", "grimBtn", "libroBtn", "tutBtn", "porBest", "borrarBtn"], w, h)
+    # el mapa y las hojas del menú caben sin scroll de la página
+    for btn, que, ids in [("mapaBtnM", "mapa", ["mapaCv", "mapaBtn", "mapaTit"]), ("libroBtn", "libro de cuentos", ["hojaPapel", "hojaVolver"]),
+                          ("grimBtn", "grimorio", ["hojaPapel", "hojaVolver"]), ("bestBtn", "bestiario", ["hojaPapel", "hojaVolver"])]:
+        await pg.click("#" + btn); await pg.wait_for_timeout(500)
+        await revisa(pg, que, ids, w, h)
+        if que in ("mapa", "bestiario"): fotos.append((que, await foto(pg)))
+        await pg.click("#mapaBtn" if que == "mapa" else "#hojaVolver"); await pg.wait_for_timeout(200)
     pr = await pg.evaluate("[document.getElementById('portada').getBoundingClientRect().height, innerHeight]")
     comprueba(abs(pr[0] - pr[1]) <= 1, f"{w}×{h}: la portada ocupa toda la pantalla ({pr[0]:.0f} de {pr[1]})")
     fotos.append(("portada", await foto(pg)))
@@ -147,6 +161,9 @@ async def un_tamano(b, w, h, dpr, P):
     await pg.evaluate("localStorage.setItem('mago-tutorial-visto', '1'); localStorage.removeItem('mago-consejos')")
     await pg.goto(URL + "?j"); await espera(pg, "window.__estado().cargado", que="carga")
     await pg.click("#jugarBtn")
+    await espera(pg, "window.__estado().rotulo", que="rótulo de la fase 1")
+    await revisa(pg, "rótulo de la fase 1", ["cartel", "cL1", "cL2"], w, h)
+    await pg.wait_for_timeout(700); await pg.click("#cartel")
     await espera(pg, "window.__estado().hada !== null", que="consejo del villano 1")
     await pg.wait_for_timeout(400)
     await revisa(pg, "villano 1 con el consejo del hada", ["screen", "hada", "vName", "vSay", "goBtn"], w, h,
@@ -164,13 +181,13 @@ async def un_tamano(b, w, h, dpr, P):
         await revisa(pg, f"villano {vid}", ["screen", "vName", "vSay", "goBtn"], w, h, escena=["vBoca", "goBtn", "barra"], boca=True)
         comprueba(await pg.evaluate(VILLANO_VISTO), f"{w}×{h}: {vid} a la vista")
         if vid == "B_GIGANTE": fotos.append(("villano grande", await foto(pg)))
-    # tocar al villano enseña cómo es, en su bocadillo
+    # tocar al villano no enseña nada: la descripción ya no está (el dibujo es la pista); en la pestaña, el apodo
     c = await pg.evaluate("window.__cajaV()")
+    antes = await pg.inner_text("#vBoca")
     await pg.mouse.click((c["left"] + c["right"]) / 2, c["top"] + (c["bottom"] - c["top"]) * 0.5); await pg.wait_for_timeout(200)
-    comprueba(await pg.is_visible("#vLook") and not await pg.is_visible("#vSay"), f"{w}×{h}: tocar al villano enseña cómo es")
-    await revisa(pg, "con la descripción", ["vLook"], w, h, escena=["vBoca"], boca=True)
-    await pg.mouse.click((c["left"] + c["right"]) / 2, c["top"] + (c["bottom"] - c["top"]) * 0.5); await pg.wait_for_timeout(200)
-    comprueba(await pg.is_visible("#vSay"), f"{w}×{h}: otro toque vuelve a lo que dice")
+    comprueba(await pg.inner_text("#vBoca") == antes and not await pg.query_selector("#vLook"), f"{w}×{h}: sin descripción del villano en pantalla")
+    ap = await pg.evaluate("window.__villanos[window.__villanos.findIndex(v => v.id === 'T08')].apodo || '¿?'")
+    comprueba(await pg.inner_text("#vName") == ap, f"{w}×{h}: el bocadillo lleva el apodo («{ap}»)")
     await pg.evaluate(f"window.__ve({V.index('C28')})"); await pg.wait_for_timeout(300)
     await pg.click("#goBtn"); await espera(pg, "document.getElementById('wheelBox').classList.contains('on')")
     await pg.wait_for_timeout(400)
@@ -182,6 +199,7 @@ async def un_tamano(b, w, h, dpr, P):
     filas.append((f"{w}×{h}", fotos))
 
 LENTO = """(() => {
+  try { localStorage.setItem('mago-tutorial-visto', '1'); } catch(e){}
   const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); let k = 0;
   Object.defineProperty(HTMLImageElement.prototype, 'src', {configurable: true, get(){ return d.get.call(this); },
     set(v){ const im = this; setTimeout(() => d.set.call(im, v), 1500 + (k++ % 10) * 100); }});

@@ -151,7 +151,7 @@ async def main():
         comprueba(not errs, f"sin errores de consola {errs[:3]}")
         await b.close()
 
-    # 5) el tutorial, sin reloj parado: Tutorial → … → la rueda reducida; el aro se consume igual
+    # 5) el tutorial, sin reloj parado: (intro saltada) → … → la rueda reducida; el aro se consume igual
     async with async_playwright() as p:
         b = await p.chromium.launch(); pg = await b.new_page(viewport={"width": 420, "height": 860})
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -159,7 +159,8 @@ async def main():
         P = await pg.evaluate("window.__textos().pasos")
         async def dice(c): await pg.wait_for_function(f"window.__estado().hada === {repr(P[c])}", timeout=15000)
         async def toca(): await pg.wait_for_timeout(320); await pg.click("#hada")
-        await pg.click("#tutBtn"); await dice("hola"); await toca()
+        await pg.wait_for_function("window.__estado().intro"); await pg.click("#saltarBtn")   # sin partida: la intro, que se salta
+        await dice("hola"); await toca()
         await pg.wait_for_function("document.getElementById('cogerBtn').classList.contains('on')", timeout=15000)
         await pg.click("#cogerBtn", force=True); await dice("baston_cogido"); await toca(); await dice("rueda"); await toca()
         await dice("lee"); await toca()
