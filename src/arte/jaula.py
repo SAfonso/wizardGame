@@ -28,7 +28,8 @@ _P = curva([(17, 3.0), (22, 13), (30, 23.5), (46, 31), (64, 33.4), (78, 31.6), (
 _PY = np.array([p[0] for p in _P]); _PR = np.array([p[1] for p in _P])
 Y_ARRIBA, Y_BASE = 17, 85
 DELANTE = [math.radians(a) for a in (-67.5, -22.5, 22.5, 67.5)]       # la cara del hada queda en el hueco del centro
-DETRAS = [math.radians(a) for a in (135, 180, 225)]                 # los de atrás asoman entre los de delante
+DETRAS = [math.radians(a) for a in (135, 225)]                      # los de atrás asoman entre los de delante (sin el central:
+                                                                    # quedaba tapado por el hada y parecía una varilla que acababa en su cabeza)
 
 
 def radio(y): return float(np.interp(y, _PY, _PR))
