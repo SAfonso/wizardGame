@@ -83,7 +83,7 @@ def sumergir(C, m, col, f, verde=0.3, s=0.55):
     C.rgb[:] = (C.rgb * (1 - a) + cb * a).astype(np.uint8)
 
 
-def ramita(C, pts, r0, r1, nudos=(), astilla=True, semilla=0):
+def ramita(C, pts, r0, r1, nudos=(), astilla=True, semilla=0, rampa=None, vetas=True):
     """Rama que se afina: cilindro curvo con corteza (vetas oscuras con su labio claro), nudos y la punta gruesa
     rota en astillas de madera clara. Devuelve su máscara y su color, sin pintarla."""
     P = np.array(curva(pts, 6, cerrada=False))
@@ -111,7 +111,7 @@ def ramita(C, pts, r0, r1, nudos=(), astilla=True, semilla=0):
     nz = np.sqrt(np.clip(1 - q * q, 0, 1))
     I = C._I(q * -uy_, q * ux_, nz, spec=0.12)
     # vetas de la corteza: surcos largos que siguen la rama, con el labio de luz del lado de arriba
-    for k, o in enumerate((-0.55, 0.0, 0.5)):
+    for k, o in enumerate((-0.55, 0.0, 0.5) if vetas else ()):
         qq = o + 0.12 * np.sin(s / 3.1 + k * 1.7 + semilla)
         tramo = np.sin(s * 0.55 + k * 2.3 + semilla) > -0.35
         surco = m & tramo & (np.abs(off - qq * r) < 0.5)
@@ -129,7 +129,7 @@ def ramita(C, pts, r0, r1, nudos=(), astilla=True, semilla=0):
         anillo = e & ~ndimage.binary_erosion(e)
         I[anillo & (C.xx + C.yy > cx + cy - 0.5)] *= 0.45
         I[C.elipse(cx + 0.3, cy + 0.3, rk * 0.45, rk * 0.4) & e] = 0.05
-    col = C.color(np.clip(I, 0, 1), CORTEZA, dither=0.15)
+    col = C.color(np.clip(I, 0, 1), rampa or CORTEZA, dither=0.15)
     if cara.any():                                                       # madera clara de la rotura, con su fibra
         Ia = np.clip(I * 0.8 + 0.25, 0, 1); Ia[cara & (np.abs(off) < 0.6)] *= 0.7
         col[cara] = C.color(Ia, ASTILLA, dither=0.1)[cara]
@@ -137,20 +137,38 @@ def ramita(C, pts, r0, r1, nudos=(), astilla=True, semilla=0):
 
 
 def hojita(C, x, y, ang, L, W):
-    """Hoja de brote: panza, punta afilada y nervio claro."""
+    """Hoja de brote doblada por el nervio: panza, punta afilada, cara de luz arriba a la izquierda,
+    cara de sombra abajo a la derecha y el nervio claro entre las dos."""
     ca, sa = math.cos(ang), math.sin(ang)
     P = lambda u, v: (x + ca * u - sa * v, y + sa * u + ca * v)
-    m = C.poly(curva([P(0, 0), P(L * 0.3, W * 0.95), P(L * 0.7, W * 0.7), P(L * 1.05, 0.05), P(L * 0.65, -W * 0.55), P(L * 0.3, -W * 0.7)], 5))
-    I = np.clip(C.I_borde(m, spec=0.2) * 0.65 + C._I(np.zeros_like(C.xx) + sa * 0.3, np.zeros_like(C.xx) - ca * 0.3, np.ones_like(C.xx)) * 0.4, 0, 1)
-    C.pieza(m, C.color(I, HOJA, dither=0.15), perfil=HOJA[7])
-    C.trazo([P(0.6, 0), P(L * 0.75, 0)], HOJA[0], solo=m)
+    m = C.poly(curva([P(-0.3, 0), P(L * 0.25, W * 0.8), P(L * 0.6, W * 0.85), P(L * 1.05, 0.1), P(L * 0.6, -W * 0.8), P(L * 0.25, -W * 0.75)], 5))
+    u = (C.xx - x) * ca + (C.yy - y) * sa; v = -(C.xx - x) * sa + (C.yy - y) * ca
+    luz_v = 1 if (-sa) * -1 + ca * -1 > 0 else -1                        # qué mitad mira a la luz
+    lado = np.sign(v + 1e-6) == luz_v
+    a = np.clip(u / L, 0, 1)
+    I = np.where(lado, 0.86 - 0.22 * np.abs(v) / W - 0.12 * a, 0.42 - 0.12 * np.abs(v) / W - 0.06 * a)
+    I = np.where(u < 1.2, I - 0.12, I)                                   # la base, a la sombra de la otra hoja
+    col = C.color(np.clip(I, 0, 1), HOJA, dither=0)
+    nervio = m & (np.abs(v) < 0.55) & (u > 0.8) & (u < L * 0.78)
+    col[nervio] = rgb(HOJA[1])
+    C.pieza(m, col, perfil=HOJA[6])
 
 
-def brote(C, x, y, ang, L=5.0, W=1.9):
-    """Dos hojitas que salen del mismo sitio, abiertas en V, con la yema entre ellas."""
-    hojita(C, x, y, ang - 0.5, L, W)
-    hojita(C, x, y, ang + 0.55, L * 0.85, W * 0.9)
-    C.pieza(C.elipse(x + math.cos(ang) * 1.2, y + math.sin(ang) * 1.2, 1.1, 1.1), C.color(C.I_esfera(x - 0.3, y - 0.3, 1.2, 1.2, spec=0.3), HOJA, dither=0), perfil=HOJA[7])
+def brote(C, x, y, ang, L=8.0, W=3.0):
+    """Dos hojitas que salen del extremo del tallo, abiertas en V: la de atrás más corta y en sombra."""
+    hojita(C, x, y, ang + 0.8, L * 0.8, W * 0.85)
+    hojita(C, x, y, ang - 0.55, L, W)
+
+
+def tallo_y_brote(C, gel, pts, r0, r1, ang, L=8.0, W=3.0, semilla=0):
+    """Tallo verde tierno que sigue a la corteza: borroso dentro de la gelatina, nítido fuera, y su brote."""
+    m, col = ramita(C, pts, r0, r1, astilla=False, semilla=semilla, rampa=HOJA, vetas=False)
+    dentro = m & gel & (C.dueno == 0)
+    sumergir(C, dentro, col, 0.85, verde=0.15, s=0.3)
+    fuera = m & ~gel
+    C.pieza(fuera, col, perfil=HOJA[6])
+    brote(C, pts[-1][0], pts[-1][1], ang, L, W)
+    return fuera
 
 
 def llave(C, cx, cy):
@@ -254,8 +272,8 @@ def limo():
     # 5. la llave de la izquierda, turbia pero legible
     llave(C, 23.5, 77.5)
     # 6. una ramita que atraviesa la piel y asoma por arriba: borrosa dentro, nítida fuera, con su menisco
-    pts = [(57, 37), (62, 28), (67, 20), (71, 13.5), (76, 8.5), (83, 5.5)]
-    m, col = ramita(C, pts, 2.9, 1.7, nudos=[(0.8, -1)], semilla=4)
+    pts = [(57, 37), (62, 28), (67, 20), (71, 13.5), (75.5, 9.5)]
+    m, col = ramita(C, pts, 2.9, 2.0, nudos=[(0.5, -1)], astilla=False, semilla=4)
     dentro_r = m & gel; fuera_r = m & ~gel
     sumergir(C, dentro_r, col, 0.82, verde=0.28, s=0.5)
     C.pieza(fuera_r, col, perfil=CORTEZA[8])
@@ -263,13 +281,14 @@ def limo():
     men = (C.elipse(sal[0] - 0.6, sal[1] + 2.6, 5.4, 2.6) & gel) & ~m           # menisco: la gelatina sube por la rama
     velo(C, men & (C.xx < sal[0]), "#f0ffd0", np.full(m.shape, 0.45))
     velo(C, men & (C.xx >= sal[0]), "#2a3412", np.full(m.shape, 0.25))
-    brote(C, 82.5, 5.2, -0.3, L=6.0, W=2.3)                                   # brote en la punta
-    # 7. brotes pegados a la piel de la gota, que asoman hacia fuera
-    for bx in (19, 29, 100):
-        by = np.argmax(gel[:, bx]) + 1.5
-        ang = math.atan2(by - 74, bx - 64)
-        C.oscurece(C.elipse(bx + 1.3, by + 1.4, 2.2, 1.6) & gel, 0.75)
-        brote(C, bx, by, ang, L=6.2, W=2.4)
+    tallo_y_brote(C, gel, [(74.5, 10.5), (77.5, 8.2), (81, 7)], 1.5, 1.0, -0.25, L=8.5, W=3.1, semilla=5)
+    # 7. tallos tiernos que salen del extremo de las ramitas, cruzan la piel y echan brotes fuera
+    m, col = ramita(C, [(21.5, 62.5), (20.5, 59.5), (19.8, 57)], 1.2, 0.95, astilla=False, semilla=6)   # rama lateral
+    sumergir(C, m & ~ojos, col, 0.88, verde=0.2, s=0.35)
+    for tp, ang in [([(20, 58), (18.6, 54.5), (16.6, 51.6)], -2.25),
+                    ([(28.6, 39.5), (27.6, 36.6), (25.8, 33.8)], -2.1),
+                    ([(107.6, 56.5), (109.4, 53.4), (111.8, 50.6)], -0.95)]:
+        tallo_y_brote(C, gel, tp, 1.15, 0.9, ang, L=8.0 if ang < -2 else 9.0, W=3.0 if ang < -2 else 3.3)
     return C
 
 

@@ -99,22 +99,39 @@ def hilo(C, pts, r0, suelto, corte=0.55, sem=0):
 
 
 def puno(C, cx, cy, s, antes=None):
-    """Puño cerrado visto de frente: palma detrás, lo que agarra (antes) por delante de ella, cuatro dedos
-    cerrados de índice a meñique con sus nudillos y el pulgar por encima. s=1: índice a la izquierda; s=-1: espejo."""
+    """Puño cerrado visto de frente: el talón de la mano detrás (donde entra el antebrazo), lo que agarra (antes),
+    los cuatro dedos como una sola masa redonda con los nudillos en arco y las yemas metidas, y el pulgar
+    cerrado por encima del mango y del índice. s=1: índice a la izquierda; s=-1: espejo. La luz no se refleja."""
     X = lambda d: cx + s * d
-    palma = C.poly(curva([(X(-5.4), cy - 2.6), (X(-1), cy - 4.2), (X(4.6), cy - 2.8), (X(5.8), cy + 2.2), (X(2.4), cy + 5.2), (X(-4.4), cy + 4.2)], 6))
-    C.pieza(palma, C.color(np.clip(C.I_borde(palma) * 0.4 + C.I_esfera(cx - 2, cy - 2, 7, 7, spec=0.15) * 0.55, 0, 1), ARENA, dither=0.15), perfil=ARENA[8])
+    xs = [-3.75, -1.25, 1.25, 3.6]; rx = [1.45, 1.5, 1.4, 1.2]; top = [0.3, -0.6, 0.0, 1.0]; h = [8.0, 8.5, 7.8, 6.5]
+    yt = [cy - 4.2 + t for t in top]
+    talon = C.elipse(X(3.6), cy + 0.8, 2.6, 3.1)
+    C.pieza(talon, C.color(np.clip(C.I_esfera(X(3.6) - 0.8, cy - 0.2, 2.6, 3.1) * 0.55 + 0.05, 0, 1), ARENA, dither=0.1), perfil=ARENA[8])
     if antes: antes()
-    for k in range(4):                                                         # de índice a meñique
-        x = X(-3.5 + 2.5 * k); y0, y1 = cy - 2.4 + 0.3 * k, cy + 3.4 - 0.5 * k; r = 1.4 - 0.06 * k
-        mm = C.capsula((x + 0.2, y0), (x - 0.1, y1), r, r * 0.9)
-        I = C.I_cil((x + 0.2, y0), (x - 0.1, y1), r, spec=0.2) * 0.6 + 0.46 - 0.16 * np.clip((C.yy - y0) / (y1 - y0 + 1e-6), 0, 1)
-        C.pieza(mm, C.color(np.clip(I, 0, 1), ARENA, dither=0), perfil=ARENA[8])
-        C.px([(x - 0.4, y0 - 0.2)], ARENA[0])                                   # nudillo con luz
-        C.px([(x + 0.4, y1 + 0.3)], ARENA[7])                                   # la punta del dedo, metida
-    t0, t1 = (X(3.4), cy - 3.4), (X(-3.6), cy - 2.4)                             # pulgar cerrado por encima del índice
-    C.pieza(C.capsula(t0, t1, 1.45, 1.25), C.color(np.clip(C.I_cil(t0, t1, 1.45, spec=0.3) * 0.75 + 0.3, 0, 1), ARENA, dither=0), perfil=ARENA[8])
-    C.px([(X(-3.6) - 0.3 * s, cy - 2.9)], ARENA[0])                            # uña del pulgar
+    md = np.zeros((C.h, C.w), bool); I = np.zeros((C.h, C.w))
+    for k in range(4):                                                            # de índice a meñique: cada dedo, un cilindro con su nudillo
+        xk = X(xs[k]); a = (xk, yt[k] + rx[k]); b = (xk - 0.2 * s, yt[k] + h[k] - rx[k])
+        mk = C.capsula(a, b, rx[k]); Ik = C.I_cil(a, b, rx[k], spec=0.2)
+        kn = C.elipse(xk, a[1] - 0.1, rx[k] * 1.1, rx[k] * 1.05); mk |= kn                # nudillo que abulta
+        Ikn = C.I_esfera(xk - 0.2, a[1] - 0.3, rx[k] * 1.1, rx[k] * 1.05, spec=0.4)
+        Ik = np.where(C.yy < a[1] + 0.6, Ikn, Ik * 0.5 + 0.3)
+        nuevo = mk & ~md; I[nuevo] = Ik[nuevo]; md |= mk
+    I = I * 0.5 + C.I_esfera(cx - 1.5, cy - 3, 7.5, 7) * 0.5
+    I = I - 0.22 * np.clip((C.yy - (cy + 1.2)) / 3.4, 0, 1)                         # las yemas, metidas hacia la palma
+    col = C.color(np.clip(I, 0, 1), ARENA, dither=0.1)
+    for k in range(3):                                                            # pliegue corto bajo el valle de los nudillos y muesca entre las yemas
+        xg = (X(xs[k]) + X(xs[k + 1])) / 2; yv = max(yt[k], yt[k + 1]) + 1.9; yb = min(yt[k] + h[k], yt[k + 1] + h[k + 1])
+        pl = md & (np.abs(C.xx - xg) < 0.5) & (((C.yy > yv) & (C.yy < yv + 1.6 - 0.3 * k)) | (C.yy > yb - 1.6))
+        col[pl] = rgb(ARENA[7])
+    C.pieza(md, col, perfil=ARENA[8])
+    for k in range(3):
+        C.px([(X(xs[k]) - 0.5, yt[k] + 0.9)], ARENA[0 if k == 0 else 1])          # luz del nudillo
+    t0, t1 = (X(-5.0), cy + 1.0), (X(0.6), cy + 0.4)                              # pulgar, con la uña en la punta
+    pm = C.capsula(t0, t1, 1.6, 1.3)
+    It = np.clip(C.I_cil(t0, t1, 1.6, spec=0.35) * 0.75 + 0.22, 0, 1)
+    C.pieza(pm, C.color(It, ARENA, dither=0), perfil=ARENA[8])
+    C.tinte(C.elipse(X(0.2), cy + 0.1, 1.0, 0.75) & pm, ARENA[0], 0.6)
+    return cy + 0.7                                                               # altura del mango
 
 
 def bandido_arena():
@@ -130,35 +147,46 @@ def bandido_arena():
     C.dueno[bajo] = -1
     C.dueno[(C.dueno == mano_i) | (C.dueno == mango_i)] = -1
     C.dueno[(C.dueno == PX) & (C.yy < 50) & (np.abs(C.xx - 60) > 10)] = -1      # volutas de niebla junto a la cara
-    # 1. remolino de arena que sale de debajo del poncho: bolsa redonda e irregular que se deshace en hilos y granos
-    forma = C.poly(curva([(30, 86), (60, 85), (90, 86), (91, 93), (89.5, 98.5), (85.5, 103.5), (81.5, 106.5), (77, 110.5),
-                          (72, 113.5), (67.5, 117), (62.5, 119.5), (58, 120.5), (53.5, 118.5), (49, 116.5), (45, 112),
-                          (40.5, 108.5), (36, 104), (32.5, 99), (30.5, 93)], 7))
-    for x, y, r in [(33, 100.5, 2.4), (41.5, 109, 2.0), (86.5, 101, 2.3), (78, 110, 2.1), (68, 116.5, 1.7), (50, 116, 1.6)]:
-        forma |= C.elipse(x, y, r * 1.15, r)                                    # terrones que abultan el borde
-    for x, y, r in [(37.5, 106.5, 1.3), (83, 105.5, 1.2), (73, 113.5, 1.1)]:
-        forma &= ~C.elipse(x + 1.4, y + 0.6, r * 1.2, r)                         # mordiscos donde ya se ha desprendido
-    I = np.clip(C.I_borde(forma, spec=0.1) * 0.55 + C.I_esfera(52, 92, 36, 30) * 0.55 - np.clip((C.yy - 100) / 70, 0, 0.2), 0, 1)
-    for x, y, r in [(33, 100.5, 2.4), (41.5, 109, 2.0), (86.5, 101, 2.3), (78, 110, 2.1), (68, 116.5, 1.7), (50, 116, 1.6)]:
-        e = C.elipse(x, y, r * 1.15, r) & forma
-        I = np.where(e, np.clip(C.I_esfera(x - 0.6, y - 0.6, r * 1.15, r, spec=0.2) * 0.75 + I * 0.25, 0, 1), I)
-    col = C.color(I, ARENA, dither=0.3)
+    # 1. remolino de arena que sale de debajo del poncho: embudo que se estrecha, se tuerce y se deshace hacia la derecha
+    forma = C.poly(curva([(30, 86), (60, 85), (90, 86), (91.5, 92), (90.5, 96.5), (88, 101), (84.5, 103.5), (81.5, 107.5), (77.5, 109.5),
+                          (74.5, 113.5), (71.5, 116), (70.5, 119.5), (71.5, 122.2), (74.5, 124.2), (70.5, 125.4), (66.5, 124),
+                          (63.8, 120.5), (61.5, 117.5), (57, 115.5), (52.5, 111), (47, 109), (43, 105.5), (38.5, 103.5), (35.5, 99.5), (32, 96), (30, 90)], 7))
+    for x, y, r in [(33.5, 98.5, 2.2), (44, 107.5, 1.9), (88.5, 99, 2.0), (79.5, 108.5, 1.8), (72.5, 115.5, 1.4)]:
+        forma |= C.elipse(x, y, r * 1.2, r)                                     # terrones que abultan el borde
+    for x, y, r in [(38.5, 104, 1.2), (84.5, 104.5, 1.1), (61, 117.5, 1.0)]:
+        forma &= ~C.elipse(x + 1.2, y + 0.6, r * 1.3, r)                         # mordiscos donde ya se ha desprendido
+    # volumen de embudo: cada fila es un cilindro, el borde de arriba en la sombra del poncho
+    ys, xs_ = np.nonzero(forma); cxr = np.full(C.h, 60.0); wr = np.full(C.h, 1.0)
+    for y in range(C.h):
+        f = xs_[ys == y]
+        if len(f): cxr[y] = (f.min() + f.max() + 1) / 2; wr[y] = max(1.5, (f.max() - f.min() + 1) / 2)
+    cxr = ndimage.gaussian_filter1d(cxr, 1.5); wr = ndimage.gaussian_filter1d(wr, 1.5)
+    nx = np.clip((C.xx - cxr[:, None]) / wr[:, None], -1, 1); nz = np.sqrt(np.clip(1 - nx * nx, 0, 1))
+    I = C._I(nx, np.full_like(nx, 0.2), nz, spec=0.08) * 0.62 + C.I_borde(forma) * 0.3
+    I = I * (1 - 0.68 * np.clip((99 - C.yy) / 6, 0, 1))                         # sombra del poncho: franja oscura bajo los flecos
+    I = I - 0.12 * np.clip((C.yy - 108) / 16, 0, 1)
+    # vetas en espiral: surcos que dan la vuelta al embudo (más bajos en el centro, subiendo hacia la derecha)
+    v = C.yy - 0.42 * wr[:, None] * nz - 0.25 * wr[:, None] * nx + 0.8 * np.sin(nx * 2.2 + C.yy / 7)
+    S = 6.6; fase = (v - 88) / S; d = (fase - np.floor(fase)) * S; banda = np.floor(fase)
+    tramo = np.sin(nx * 2.4 + banda * 1.9) > -0.8
+    ancho = 0.5 + 0.9 * nz
+    surco = forma & tramo & (d < ancho) & (C.yy > 97)
+    labio = forma & tramo & (d > S - 0.4 - 0.8 * nz) & (C.yy > 97) & ~surco
+    I = np.where(surco, I * 0.55, I); I = np.where(labio, np.minimum(1, I + 0.16), I)
+    for x, y, r in [(33.5, 98.5, 2.2), (44, 107.5, 1.9), (88.5, 99, 2.0), (79.5, 108.5, 1.8), (72.5, 115.5, 1.4)]:
+        e = C.elipse(x, y, r * 1.2, r) & forma
+        I = np.where(e, np.clip(C.I_esfera(x - 0.6, y - 0.6, r * 1.2, r, spec=0.15) * 0.55 + I * 0.4, 0, 1), I)
+    col = C.color(np.clip(I, 0, 1), ARENA, dither=0.18)
     libre = forma & ((C.dueno == -1) | (C.dueno == cuerpo_i))
     C.rgb[libre] = col[libre]; C.dueno[libre] = cuerpo_i
     C.piezas[cuerpo_i] = (C.piezas[cuerpo_i][0] | forma, None)
     vis = (C.dueno == cuerpo_i) & (C.yy > 88)
-    for j, y0 in enumerate([96.5, 103, 109.5]):                                 # vetas del remolino: dan la vuelta, se curvan y se cortan
-        yb = y0 + 0.012 * (C.xx - 58) ** 2 + 0.1 * (C.xx - 58) + 0.8 * np.sin(C.xx / 6.5 + j * 2)
-        tramo = np.sin(C.xx / 4.3 + j * 1.7) > -0.45
-        C.tinte(vis & tramo & (C.yy - yb >= 0) & (C.yy - yb < 1.2), ARENA[7], 0.4)
-        C.tinte(vis & tramo & (yb - C.yy > 0) & (yb - C.yy <= 1.1), ARENA[1], 0.4)
-    hoyos(C, vis, [(44, 100, 1.3), (70, 101.5, 1.4), (56, 107, 1.2), (64, 112, 1.0), (49, 111, 0.9)])
-    C.tinte(vis & (C.yy < 96), "#241c24", 0.32)                                 # sombra del poncho sobre la arena
-    C.tinte(vis & (C.yy >= 96) & (C.yy < 98), "#241c24", 0.14)
-    for pts, r0, sem in [([(55.5, 118.5), (54.5, 121.5), (53, 124.5)], 1.4, 0), ([(61, 119.5), (61.8, 122.5), (63, 125.5)], 1.3, 1),
-                         ([(68, 116), (70.5, 118.2), (72.5, 119.5)], 1.0, 2)]:
-        hilo(C, pts, r0, suelto, corte=0.3, sem=sem)
-    granos(C, [(36, 110, 2), (80, 114, 4), (47, 120, 0)], suelto)
+    hoyos(C, vis & (C.yy > 99), [(47, 101.5, 1.2), (71, 102.5, 1.3), (58, 108, 1.1), (66.5, 113.5, 0.9)])
+    # granos e hilos que se desprenden inclinados en el sentido del giro (hacia la derecha y abajo)
+    for pts, r0, sem in [([(89.5, 96.5), (93, 98.5), (95.5, 101.5)], 1.1, 0), ([(84, 104.5), (87.5, 107), (89.5, 110.5)], 1.0, 1),
+                         ([(76.5, 111.5), (79.5, 114), (81, 117.5)], 0.9, 2), ([(72.5, 124.5), (76.5, 125.5), (79, 128)], 0.85, 1)]:
+        hilo(C, pts, r0, suelto, corte=0.35, sem=sem)
+    granos(C, [(34, 104, 2), (40, 110, 4), (49, 114, 0), (59, 120, 3), (66, 128, 5), (97, 95, 1)], suelto)
     # flecos del poncho: cordoncillos con volumen por delante de la arena, que asoma entre ellos
     largos = [3.6, 5.2, 4.4, 6.0, 3.8, 4.8, 5.6, 4.0, 3.4, 5.4, 4.6, 6.2, 4.2, 3.6, 5.0, 4.4, 5.8, 3.8, 4.8, 4.0, 5.4, 3.6, 4.6, 5.2, 4.2, 3.8]
     for k, x in enumerate(range(23, 98, 3)):                                    # cada cordoncillo con su largo y su caída
@@ -167,32 +195,34 @@ def bandido_arena():
         b = (a[0] + 0.5 * math.sin(k * 1.7) + 0.5, 91.8 + L)
         C.pieza(C.capsula(a, b, 0.8, 0.55), C.color(np.clip(C.I_cil(a, b, 1.0, spec=0.15) * 0.8 + 0.15, 0, 1), CAPA_V, dither=0))
         C.px([b], CAPA_V[4])                                                    # borla de la punta
-    # 2. la mano de la navaja: brazo que sale de debajo del poncho y puño cerrado sobre el mango
+    # 2. la mano de la navaja: el antebrazo asoma por la abertura lateral del poncho y el puño se cierra sobre el mango
     C.dueno[C.dueno == pieza_en(C, 8, 75)] = -1                                  # la hoja de la navaja se rehace un poco más allá
-    m, Ib = tubo(C, [(27, 88), (22.5, 93.5), (19.8, 90.5), (19, 86)], 3.0, 2.7)
-    insertar_antes(C, pon_i, m, C.color(np.clip(Ib * 0.85 + 0.05, 0, 1), ARENA, dither=0.2), perfil=ARENA[8])
+    m, Ib = tubo(C, [(31, 86.5), (25.5, 85.8), (19.5, 84.4)], 2.9, 2.6)
+    insertar_antes(C, pon_i, m, C.color(np.clip(Ib * 0.85 + 0.14, 0, 1), ARENA, dither=0.2), perfil=ARENA[8])
+    cx, cy = 14.6, 79.6; yh = cy + 0.7
     def mango():
-        a, b = (24.8, 81.8), (9.6, 79.2)
-        C.pieza(C.capsula(a, b, 1.55), C.color(C.I_cil(a, b, 1.55, spec=0.3), MADERA, dither=0), perfil=MADERA[6])
-        C.pieza(C.elipse(24.6, 81.8, 1.6, 1.8), C.color(C.I_esfera(24.1, 81.2, 1.6, 1.8, spec=0.5), MADERA, dither=0), perfil=MADERA[6])
-        hoja_n = C.poly(curva([(10.4, 77.6), (10.6, 80.6), (5, 78.6), (1.5, 75.8), (4.6, 75.8)], 4))
+        a, b = (21.0, yh), (8.6, yh)
+        C.pieza(C.capsula(a, b, 1.5), C.color(C.I_cil(a, b, 1.5, spec=0.3), MADERA, dither=0), perfil=MADERA[6])
+        C.pieza(C.elipse(21.4, yh, 1.5, 1.7), C.color(C.I_esfera(20.9, yh - 0.6, 1.5, 1.7, spec=0.5), MADERA, dither=0), perfil=MADERA[6])
+        hoja_n = C.poly(curva([(9.4, yh - 1.6), (9.6, yh + 1.3), (5, yh - 0.4), (1.2, yh - 3.4), (4.2, yh - 3.5)], 4))
         C.pieza(hoja_n, C.color(np.clip(C.I_borde(hoja_n, spec=0.9) * 0.5 + 0.45, 0, 1), HIERRO, dither=0), perfil=HIERRO[9])
-        C.trazo([(9.6, 77.9), (5, 76.6), (2.6, 76.1)], HIERRO[0], solo=hoja_n)
-    puno(C, 16.8, 80.5, 1, antes=mango)
-    hilo(C, [(13.6, 85.4), (13.2, 88), (13.8, 90.5)], 0.8, suelto, corte=0.0, sem=2)   # arena que se le escapa del puño
-    # 3. la otra mano sale de debajo del poncho con el puño lleno de arena, que le rebosa por arriba y se le escurre por abajo
+        C.trazo([(8.8, yh - 1.4), (4.6, yh - 2.6), (2.4, yh - 3.2)], HIERRO[0], solo=hoja_n)
+    puno(C, cx, cy, 1, antes=mango)
+    hilo(C, [(13.5, 86.6), (14.2, 89), (15.4, 91.4)], 0.75, suelto, corte=0.0, sem=2)   # arena que se le escapa del puño
+    # 3. la otra mano, igual por el otro lado, con el puño lleno de arena: le rebosa por arriba y se le escurre entre los dedos
     pon_i = pieza_en(C, 60, 80)
-    m, Ib = tubo(C, [(94, 88), (98.5, 93.5), (102, 90.5), (103.5, 86.5)], 3.0, 2.7)
-    insertar_antes(C, pon_i, m, C.color(np.clip(Ib * 0.85 + 0.05, 0, 1), ARENA, dither=0.2), perfil=ARENA[8])
+    m, Ib = tubo(C, [(89, 86.5), (94.5, 85.8), (100.5, 84.4)], 2.9, 2.6)
+    insertar_antes(C, pon_i, m, C.color(np.clip(Ib * 0.85 + 0.14, 0, 1), ARENA, dither=0.2), perfil=ARENA[8])
     def monton():
-        mm = C.poly(curva([(100.5, 78), (101.5, 74.6), (104, 72.2), (106.6, 72), (109, 73.8), (110.4, 76.8), (110, 79), (105, 79.5)], 6))
-        Im = np.clip(C.I_esfera(104.2, 73.8, 6.5, 5.5, spec=0.3) * 0.7 + 0.32, 0, 1)
+        mm = C.poly(curva([(100.2, 77.5), (101.2, 73.8), (103.6, 71.6), (106.2, 71.3), (108.8, 73), (110.2, 76), (109.8, 78.5), (104.9, 79)], 6))
+        Im = np.clip(C.I_esfera(104, 73, 6.5, 5.5, spec=0.3) * 0.7 + 0.32, 0, 1)
         C.pieza(mm, C.color(Im, ARENA, dither=0.35), perfil=ARENA[7])
-        hoyos(C, mm, [(107.4, 76.2, 0.9)])
-        C.px([(103.0, 73.8), (104.0, 73.0), (105.0, 72.6)], ARENA[0])           # luz arriba a la izquierda
-        C.px([(102.0, 76.0), (106.0, 75.0), (108.0, 77.0)], ARENA[4])           # granos del montón
-    puno(C, 106.2, 81.2, -1, antes=monton)
-    hilo(C, [(109.6, 86), (110, 88.5), (109.6, 91)], 0.8, suelto, corte=0.0, sem=1)   # se le escurre por abajo
+        hoyos(C, mm, [(107.2, 75.4, 0.9)])
+        C.px([(102.8, 73.2), (103.8, 72.4), (104.8, 72.0)], ARENA[0])           # luz arriba a la izquierda
+    puno(C, 105.6, 79.6, -1, antes=monton)
+    for pts, sem in [([(104.8, 86.6), (105.8, 89.2), (107.4, 92)], 1), ([(102.4, 85.8), (103.2, 88.2), (104.6, 90.4)], 3)]:
+        hilo(C, pts, 0.8, suelto, corte=0.0, sem=sem)                             # se le escurre entre los dedos
+    granos(C, [(99, 71, 0), (111, 73, 2)], suelto)                               # y le rebosa por arriba
     # 4. cara de arena en la sombra del ala: pómulos y nariz con la luz de arriba a la izquierda, ojos en sus cuencas
     cara = C.dueno == pieza_en(C, 60, 40)                                       # (los índices se han movido al meter los brazos)
     mc, Ic = union_I(C, [(53.5, 41.6, 4.2, 2.8), (66.5, 41.6, 4.2, 2.8), (60, 41.2, 2.0, 3.4), (60, 37, 12, 6)], spec=0.15, mezcla=0.55)
