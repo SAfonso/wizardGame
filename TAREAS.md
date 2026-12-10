@@ -110,8 +110,8 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 | Escribir los 10 primeros cuentos y leyendas del libro, más los que trae cada hada → `datos/cuentos.json` (el libro del menú los enseña). Hechos 18: 10 de El Hada de los Elementos (materiales, alturas, mezclas), 5 de El Hado del Amor (uno por tipo) y 3 de El Hada Helada (mentirosos y lengua partida) | en revisión de Sergio |
 | Grimorio: nombres propios de los hechizos destacados y una línea por elemento → `datos/grimorio.json` (el grimorio del menú los enseña). Las 26 líneas de elemento y 20 hechizos con nombre (los 2 del diseño y 18 que son solución entre el 26 y el 53) | en revisión de Sergio |
 | Cuentos de El Hado de los Sabores (hada 3, en el 105) y siguientes, cuando estén las reglas de los villanos 56–105 | pendiente |
-| Consejo (`tip`) del villano 1 que explique cómo se juega (mirar, leer y pulsar «Preparar ataque»): el juego ya no pone uno por defecto (pide: jugabilidad) | pendiente |
-| Campo opcional `art` (el, la, los, las) en `villanos_textos.json` para «¡Era el Murciélago de brasas!»; mientras falte, el juego lo deduce del nombre (pide: jugabilidad) | pendiente |
+| Consejo (`tip`) del villano 1 que explique cómo se juega (mirar, leer y pulsar «Preparar ataque»): el juego ya no pone uno por defecto (pide: jugabilidad). Hecho: «Mira al villano y lee lo que dice. Cuando sepas su debilidad, pulsa «Preparar ataque».» | en revisión de Sergio |
+| Campo opcional `art` (el, la, los, las) en `villanos_textos.json` para «¡Era el Murciélago de brasas!»; mientras falte, el juego lo deduce del nombre (pide: jugabilidad). Hecho en los 55; ojo: «el Ascua vigía» (como «el agua») | en revisión de Sergio |
 | **Propuesta:** reacciones al fallar propias de cada villano (ahora son genéricas) | propuesta |
 
 ## Jugabilidad
