@@ -2371,7 +2371,8 @@ def _tramo4(k):
     return f
 
 
-GUIONES.update({k: _tramo4(k) for k in ("C26", "C27", "C29", "C30", "B_NUBE", "B_TORRE", "V_SAPO_GEL", "V_SAPO_BRASAS", "V_CARACOL_HOJ")})
+GUIONES.update({k: _tramo4(k) for k in ("C26", "C27", "C29", "C30", "B_TORTUGA", "B_NUBE", "B_TORRE", "V_SAPO_GEL", "V_SAPO_BRASAS",
+                                        "V_CARACOL_HOJ")})
 
 
 def _tramo5(k):

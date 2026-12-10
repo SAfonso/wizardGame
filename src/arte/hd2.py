@@ -569,7 +569,8 @@ def ciclope():
     return C
 
 
-HD2 = {"C28": canon, "B_TORTUGA": tortuga, "B_CICLOPE": ciclope}
+# B_TORTUGA se rehízo el 10-dic en villanos_tramo4.py (se genera con villanos_hd.py); tortuga() queda aquí como historia.
+HD2 = {"C28": canon, "B_CICLOPE": ciclope}
 
 if __name__ == "__main__":
     import sys
