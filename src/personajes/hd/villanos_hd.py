@@ -961,6 +961,13 @@ def dama():
 GUIONES = {"T10": raiz, "T11": bandido, "J01": dama, "T03": hojarasca, "T04": soldadito, "T08": murcielago, "T01": diablillo, "T02": espantapajaros, "MAGO": mago, "T05": piedrecita, "T07": cazo, "T12": escarabajo}
 
 if __name__ == "__main__":
-    import sys
+    import sys, importlib
+    from pathlib import Path
+    # Las familias nuevas viven en familias/<nombre>.py, cada una con su propio GUIONES,
+    # para que varios artistas puedan dibujar a la vez sin tocar este archivo.
+    FAM = Path(__file__).parent / "familias"
+    sys.path.insert(0, str(FAM))
+    for f in sorted(FAM.glob("*.py")):
+        GUIONES.update(importlib.import_module(f.stem).GUIONES)
     for k in (sys.argv[1:] or list(GUIONES)):
         guardar(k, GUIONES[k]())

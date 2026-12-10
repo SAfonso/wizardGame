@@ -75,6 +75,13 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 | 54 | V_BANDIDO_ARENA | Bandido de arena | pendiente |
 | 55 | V_MEDUSA_CH | Medusa de chispas | pendiente |
 
+### Interfaz y mago (Sergio, 10-dic)
+
+| ID | Qué | Estado |
+|----|-----|--------|
+| MAGO_FRENTE | El mago de frente a 2x (para la historia y el menú), a partir de `assets/sprites/mago_frontal/` | pendiente |
+| MAPA | Mapa de las siete fases (`assets/ui/MAPA.png`, 320×288) con sus puntos en `assets/ui/mapa.json` | pendiente |
+
 ### Hadas (cinemáticas)
 
 | ID | Hada | Estado |
@@ -96,15 +103,22 @@ Peticiones entre dominios: se apuntan en la sección del dominio que tiene que h
 
 | Tarea | Estado |
 |-------|--------|
-| Escribir los 10 primeros cuentos y leyendas del libro (`docs/historias/cuentos.md`), uno por lección de los tramos 1–25 | pendiente |
-| Repasar las frases de los villanos 13–55: que la dificultad suba por tramos y ninguna regale la solución | pendiente |
-| Grimorio: nombres propios de los hechizos destacados (`docs/historias/grimorio.md`) | pendiente |
+| **Acertijos** (Sergio, 10-dic): reescribir las frases de los 55 villanos como escalera de dificultad (solo el 1 obvio) y darle a cada uno un **apodo** que no delate, que es lo que se ve hasta vencerlo | en curso |
+| Consejos (`tip`) solo de mecánica: avisan de lo nuevo, nunca de qué tipo o elemento va con qué | en curso |
+| **Historia** (Sergio, 10-dic): un enemigo rapta a las hadas. Intro, fin del tutorial, explicación del menú, nombres y rótulos de las fases, textos al liberar cada hada → `datos/historia.json` | en curso |
+| Escribir los 10 primeros cuentos y leyendas del libro, más los que trae cada hada → `datos/cuentos.json` (el libro del menú los enseña) | pendiente |
+| Grimorio: nombres propios de los hechizos destacados y una línea por elemento → `datos/grimorio.json` (el grimorio del menú los enseña) | pendiente |
 | **Propuesta:** reacciones al fallar propias de cada villano (ahora son genéricas) | propuesta |
 
 ## Jugabilidad
 
 | Tarea | Estado |
 |-------|--------|
+| **Acertijos** (Sergio, 10-dic): quitar de la pantalla la línea de descripción; mientras luchas se ve el apodo y el nombre real se descubre al vencer | en curso |
+| **Primera vez** (Sergio, 10-dic): sin partida guardada, empieza directamente con la historia y el tutorial (villanos 1–10). El modo desarrollador sigue como está para pruebas | en curso |
+| **Fin del tutorial:** animación de éxito, el hada liberada y una explicación guiada del menú (grimorio y libro de cuentos) | en curso |
+| **Menú principal** con mapa, grimorio, libro de cuentos y bestiario; la partida se guarda en la última hada | en curso |
+| **Mapa de fases:** cada punto es un tramo entre hadas; al empezar una fase sale su rótulo con el nombre (bosque, páramo…) | en curso |
 | Efectos que no admiten tamaño (chispas de impacto, salpicaduras, carga del bastón) se ven pequeños a 2x: ajustarlos uno a uno | pendiente |
 | Orden al azar por tramo, como dice el diseño (cada tramo es una bolsa); el modo desarrollador mantiene el orden fijo | pendiente |
 | **Propuesta:** que cada villano contraataque a su manera (ahora todos lanzan el mismo proyectil morado) | propuesta |

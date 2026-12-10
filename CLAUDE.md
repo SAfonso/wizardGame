@@ -14,7 +14,7 @@ La sesión principal coordina y reparte; no dibuja, no escribe historias y no to
 | Agente | Dominio | Es dueño de |
 |--------|---------|-------------|
 | `artista` | Todo lo que se ve: mago, villanos, variantes, hadas, fondos, interfaz | `src/arte/`, `src/personajes/`, `assets/sprites/`, `assets/ui/`, `docs/estilo.md`, `docs/img/` |
-| `cuentacuentos` | Todo lo que se lee: frases y pistas de los villanos, libro de cuentos y leyendas, grimorio, textos de hadas | `datos/villanos_textos.json`, `docs/historias/` |
+| `cuentacuentos` | Todo lo que se lee: frases y pistas de los villanos, libro de cuentos y leyendas, grimorio, textos de hadas | `datos/villanos_textos.json`, `datos/historia.json`, `datos/cuentos.json`, `datos/grimorio.json`, `docs/historias/` |
 | `jugabilidad` | Todo lo que se juega: reglas y soluciones, rueda, combate, dificultad, animaciones y efectos, uso de la app | `datos/villanos_reglas.json`, `src/juego/`, `src/fx/`, `assets/fx/`, `pruebas/`, `docs/diseno.md` |
 
 Más el `revisor`, que no tiene dominio propio: es el segundo par de ojos del artista y no edita nada.
@@ -22,6 +22,7 @@ Más el `revisor`, que no tiene dominio propio: es el segundo par de ojos del ar
 - **En paralelo:** si Sergio pide avanzar en varias cosas, lanza a la vez un agente por dominio, cada uno con su tarea de `TAREAS.md`. Dos tareas del mismo dominio, una detrás de otra (se pisarían los archivos).
 - **Peticiones entre dominios:** si un agente necesita algo de otro (un texto, un dibujo, una regla), no lo hace él: lo apunta en la sección del otro dominio con «(pide: …)». Al acabar la tanda, la sesión principal lanza esas peticiones.
 - Cada agente actualiza solo su sección de `TAREAS.md`.
+- **Mucho arte a la vez:** se puede repartir entre varios artistas en paralelo, cada uno en su propia copia del repo (`git worktree`, una rama `arte-N`) y con sus familias nuevas en `src/personajes/hd/familias/`. Cada carril es dueño de archivos distintos (`villanos_hd.py`, `hd2.py` o sus familias). Los artistas de carril no tocan `TAREAS.md`: la sesión principal apunta los estados y junta las ramas.
 
 ## Bucle de arte (artista + revisor)
 
