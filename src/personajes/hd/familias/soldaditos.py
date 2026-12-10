@@ -4,12 +4,16 @@
 # así que hereda cualquier arreglo que se le haga al soldadito y conserva el sombreado y los bordes nítidos.
 # Dos ayudas de la base (correa y veta) miran las máscaras por coordenada; mientras se dibuja a escala se cambian
 # por sus equivalentes de abajo, que hacen lo mismo pero buscan el píxel que toca en la rejilla escalada.
+# Lo que a esa escala se queda en dos o tres píxeles (ojos, boca, engranaje, mano que cuelga, bocamanga, botas y
+# charreteras) se vuelve a pintar a mano en la rejilla de verdad, píxel a píxel, con las mismas rampas de la base.
 import math
 import numpy as np
 from scipy import ndimage
-from arte import rgb, BAYER
-from hd2 import Comp
+from arte import rgb, BAYER, LIGHT
+from hd import tonos
+from hd2 import Comp, HIERRO
 import villanos_hd as VH
+from villanos_hd import ORO, ROJO, MADERA_P, NEGRO_B
 
 
 class CompEscala(Comp):
@@ -110,24 +114,281 @@ def soldadito_a(escala, levanta, alto):
         VH.Comp, VH.correa, VH.veta = viejos
 
 
-def boca_abierta(S):
-    """El de delante canta el paso («¡Un, dos!»): boca abierta bajo el bigote, con labio y dientes."""
-    hueco = S.elipse(56, 46.4, 3.0, 2.2)
-    S.pieza(hueco, VH.plano_color(S, "#3a1418"), perfil="#2a0e12")
-    S.pieza(S.elipse(56, 45.0, 2.4, 0.9) & hueco, VH.plano_color(S, "#f0e8dc"))
-    labio = S.elipse(56, 48.6, 2.6, 1.0) & ~hueco
-    S.pieza(labio, S.color(S.I_esfera(55.5, 48.2, 2.6, 1.0, spec=0.3), VH.MADERA_P), perfil=VH.MADERA_P[6])
+# ---------------------------------------------------------------- retoques en la rejilla de verdad
+# Piezas del soldadito de la base, por su orden de dibujo (siempre el mismo, a cualquier escala)
+LLAVE, COLLARIN, ENGRANAJE = (0, 2, 3, 4), 1, (5, 6, 7, 8)
+BOTAS = ((13, 14), (15, 16))
+CHAQUETA, CHARRETERAS, MANGA_I, CLAVIJA_I, BOCAMANGA_I, MANO_I = 17, (28, 29), 30, 31, 32, 36
+CABEZA, OJOS, BIGOTE, BARBOQUEJO, VISERA = 55, tuple(range(56, 64)), tuple(range(64, 70)), 70, 74
+PIELP = [rgb(c) for c in MADERA_P]
+
+
+def nat(S):
+    """Coordenadas de píxel de verdad (centros) del lienzo escalado."""
+    return S.ix + 0.5, S.iy + 0.5
+
+
+def filas(S, idx):
+    m = np.isin(S.dueno, idx); ys, xs = np.nonzero(m)
+    return (ys.min(), ys.max(), xs.min(), xs.max()) if len(ys) else None
+
+
+def pon(S, m, color, dueno=None):
+    S.rgb[m] = color if np.ndim(color) == 1 or (hasattr(color, "shape") and color.shape == (3,)) else color[m]
+    if dueno is not None: S.dueno[m] = dueno
+
+
+def cara(S, canta):
+    """Ojos, carrillos, nariz y boca píxel a píxel: cuenca en sombra bajo la visera, párpado pintado, iris azul con su
+    pupila y su brillo; boca bajo el bigote (abierta, cantando el paso, en el de delante)."""
+    s = S.escala
+    v0, v1, *_ = filas(S, (VISERA,))
+    b0, b1, *_ = filas(S, BIGOTE)
+    piel = np.isin(S.dueno, (CABEZA,) + OJOS + BIGOTE)
+    X, Y = nat(S)
+    I = np.clip(S.I_cil_v(54, 10, spec=0.5), 0, 1)
+    skin = S.color(I, MADERA_P, dither=0)
+    zona = piel & (S.iy > v1)
+    S.rgb[zona] = skin[zona]; S.dueno[zona] = CABEZA
+    r_lid = v1 + 1
+    cuenca = zona & (S.iy == r_lid)
+    S.rgb[cuenca] = (S.rgb[cuenca] * 0.72).astype(np.uint8)                 # la visera deja la frente y las cuencas en sombra
+    cl, cr = int(52 * s), int(60 * s)
+    ancho = 4 if s >= 0.6 else 3
+    LID = [rgb("#8a5a3a"), rgb("#5a3420"), rgb("#3a2012")]
+    BL, BL2 = rgb("#f4f2fa"), rgb("#c8c4d4")
+    IR, IR2, PUP, BRI = rgb("#7ab8f0"), rgb("#3a76c4"), rgb("#0a0a16"), rgb("#c4e6ff")
+    for c in (cl, cr):
+        cols = list(range(c - 2, c + 2)) if ancho == 4 else list(range(c - 1, c + 2))
+        lid = [LID[0]] + [LID[1]] * (ancho - 2) + [LID[2]]                   # párpado pintado, con su luz a la izquierda
+        # el globo con el iris (mira hacia donde marchan): brillo y pupila arriba, iris claro y oscuro abajo
+        f1 = [BL, BRI, PUP, BL] if ancho == 4 else [BRI, PUP, BL]
+        f2 = [BL2, IR2, IR, BL2] if ancho == 4 else [IR2, IR, BL2]
+        for k, x in enumerate(cols):
+            S.rgb[r_lid, x], S.rgb[r_lid + 1, x], S.rgb[r_lid + 2, x] = lid[k], f1[k], f2[k]
+            S.dueno[r_lid:r_lid + 3, x] = CABEZA
+    # carrillos con colorete y nariz de madera, si hay sitio entre los ojos y el bigote
+    r_c = r_lid + 3
+    if r_c < b0:
+        for c, d in ((cl, -1), (cr, 1)):
+            for x in (c + d, c + d * 2 if ancho == 4 else c + d):
+                if piel[r_c, x]: S.rgb[r_c, x] = (np.array(S.rgb[r_c, x], float) * 0.6 + np.array(rgb("#e07070")) * 0.4).astype(np.uint8)
+        cm = (cl + cr) // 2
+        S.rgb[r_c, cm] = PIELP[0]; S.rgb[r_c, cm + 1] = PIELP[3]
+        if r_c + 1 < b0: S.rgb[r_c + 1, cm + 1] = PIELP[4]
+    # bigote de dos mechones que se curvan hacia fuera (el de la izquierda, más a la luz) y la boca debajo
+    BIG = [rgb(c) for c in ["#d8aa78", "#a8784a", "#7a5030", "#4e3018", "#2e1a0a"]]
+    centro = (cl + cr) / 2
+    impar = abs(centro - round(centro)) < 0.01
+    medio = int(round(centro)) if impar else int(centro)
+    mitad = max(2, int(round((b1 - b0 + 1) * 0 + (cr - cl) / 2 + 0.6)))
+    f0 = [2, 0, 1, 2]; f1 = [3, 2, 1, 1]
+    for lado in (-1, 1):
+        luz = 0 if lado < 0 else 1
+        for k in range(mitad):
+            x = (medio - 1 - k if lado < 0 else medio + 1 + k) if impar else (medio - k if lado < 0 else medio + 1 + k)
+            for j, fila in enumerate((f0, f1)):
+                if k == 0 and j == 1: continue
+                if k == mitad - 1 and j == 0: continue                         # la punta se curva hacia abajo
+                y = b0 + j
+                if piel[y, x]: S.rgb[y, x] = BIG[min(4, fila[min(k, 3)] + luz)]; S.dueno[y, x] = CABEZA
+    if impar and piel[b0, medio]: S.rgb[b0, medio] = BIG[3]                     # la raya del bigote bajo la nariz
+    r_b = b0 + 2
+    xs_b = [medio] if impar and s < 0.55 else ([medio, medio + 1] if not impar else [medio - 1, medio])
+    if canta:                                                                 # «¡Un, dos!»: boca abierta, sin dientes
+        for x in xs_b: S.rgb[r_b, x] = rgb("#3a1418"); S.rgb[r_b + 1, x] = rgb("#c87868")
+        S.rgb[r_b, xs_b[-1]] = rgb("#6a2028")
+    else:
+        for x in xs_b: S.rgb[r_b, x] = rgb("#9a4a3c")
+        S.rgb[r_b, xs_b[-1]] = rgb("#7a3428")
+    S.dueno[r_b, xs_b] = CABEZA
+
+
+def engranaje(S):
+    """La rueda dentada del mecanismo, repintada a su tamaño: dientes iguales, llanta, alma rebajada con su cubo y el
+    eje de hierro en medio; latón con el brillo arriba a la izquierda. Sigue detrás del hombro y de la cabeza."""
+    s = S.escala
+    viejo = np.isin(S.dueno, ENGRANAJE)
+    X, Y = nat(S)
+    cx, cy = 73.4 * s, 38.6 * s + 2
+    R1 = 8.0 * s + 0.5; R0 = R1 - max(1.6, 2.4 * s)
+    r = np.hypot(X - cx, Y - cy); ang = np.arctan2(Y - cy, X - cx)
+    diente = np.cos(7 * (ang - 0.2)) > -0.1
+    G = r <= np.where(diente, R1, R0)
+    libre = viejo | (S.dueno < 0)
+    u = ((X - cx) + (Y - cy)) / (R1 * 1.4)
+    I = 0.6 - 0.4 * u
+    llanta = (r > R0 - 1.1) & (r <= R0)
+    alma = r <= R0 - 1.1
+    rc = max(1.25, 2.6 * s)
+    I = np.where(alma, I - 0.18, I)
+    I = np.where(llanta, I + 0.12 * np.sign(-u), I)
+    I = np.where(r > R0, 0.55 - 0.45 * np.cos(ang - math.atan2(LIGHT[1], LIGHT[0])), I)      # flancos de los dientes
+    cubo = r <= rc
+    Ic = S._I((X - cx + 0.3) / rc, (Y - cy + 0.3) / rc, np.sqrt(np.clip(1 - ((X - cx + 0.3) ** 2 + (Y - cy + 0.3) ** 2) / rc ** 2, 0, 1)) + 0.2, spec=0.8)
+    I = np.where(cubo, Ic, I)
+    col = S.color(np.clip(I, 0, 1), ORO, dither=0)
+    S.dueno[viejo] = -1
+    pinta = G & libre
+    S.rgb[pinta] = col[pinta]; S.dueno[pinta] = ENGRANAJE[0]
+    eje = (np.abs(X - cx) < 0.6) & (np.abs(Y - cy) < 0.6) & pinta
+    S.rgb[eje] = rgb(HIERRO[7])
+    bx, by = int(cx - (R0 - 0.6) * 0.72), int(cy - (R0 - 0.6) * 0.72)
+    if pinta[by, bx]: S.rgb[by, bx] = rgb("#fffbe8")                        # brillo del latón en la llanta
+
+
+def acorta_llave(S, dx):
+    """La llave de los de atrás, vista algo más de punta: las anillas y el vástago se acercan dx (en el dibujo
+    original) a la espalda siguiendo su eje, para que asomen por detrás del chacó del que va delante."""
+    s = S.escala
+    px, py = int(round(dx * s)), int(round(0.188 * dx * s))
+    if px == 0: return
+    m = np.isin(S.dueno, LLAVE)
+    col, due = S.rgb.copy(), S.dueno.copy()
+    S.dueno[m] = -1
+    m2 = np.roll(np.roll(m, py, 0), px, 1)
+    c2 = np.roll(np.roll(col, py, 0), px, 1); d2 = np.roll(np.roll(due, py, 0), px, 1)
+    ok = m2 & (S.dueno < 0)
+    S.rgb[ok] = c2[ok]; S.dueno[ok] = d2[ok]
+
+
+def mano_colgando(S):
+    """La mano que cuelga junto al muslo: dorso con luz arriba a la izquierda, dedos de distinto largo con su
+    sombra entre uno y otro y el pulgar por delante; y la bocamanga con grosor: borde de abajo vivo, galón y brillo."""
+    s = S.escala
+    X, Y = nat(S)
+    # bocamanga: cilindro de latón a lo largo de la manga, con el canto de abajo claro y la junta de arriba en sombra
+    bm = S.dueno == BOCAMANGA_I
+    if bm.any():
+        I = np.clip(S.I_cil((36, 50), (32, 77), 6, spec=0.9, brillo=16), 0, 1)
+        col = S.color(I, ORO, dither=0)
+        ys = np.nonzero(bm)[0]; y0, y1 = ys.min(), ys.max()
+        S.rgb[bm] = col[bm]
+        arriba = bm & ~np.roll(bm, 1, axis=0)
+        S.rgb[arriba] = (S.rgb[arriba] * 0.6).astype(np.uint8)
+        abajo = bm & ~np.roll(bm, -1, axis=0)
+        S.rgb[abajo & (X < X[bm].mean() + 1.5)] = rgb(ORO[1])
+        galon = bm & (S.iy == (y0 + y1) // 2 + 1) & ~abajo & ~arriba
+        S.rgb[galon] = (S.rgb[galon] * 0.72).astype(np.uint8)
+    # la mano, píxel a píxel (a este tamaño los dedos son columnas): dorso con luz arriba a la izquierda, nudillos,
+    # dedos de distinto largo con la sombra entre uno y otro, y el pulgar por delante, del lado del cuerpo
+    vieja = S.dueno == MANO_I
+    if not vieja.any(): return
+    grande = s >= 0.6
+    patron = MANO_G if grande else MANO_P
+    y0 = filas(S, (BOCAMANGA_I,))[1] + 1
+    x0 = np.nonzero(vieja)[1].min()
+    tono = {"a": PIELP[0], "b": PIELP[1], "c": PIELP[2], "d": PIELP[3], "e": PIELP[4], "n": rgb("#fff4ea")}
+    m = np.zeros((S.h, S.w), bool); col = np.zeros((S.h, S.w, 3), np.uint8)
+    for j, fila in enumerate(patron):
+        for i, ch in enumerate(fila):
+            if ch == "." or not (0 <= y0 + j < S.h and 0 <= x0 + i < S.w): continue
+            m[y0 + j, x0 + i] = True; col[y0 + j, x0 + i] = tono[ch]
+    tapa = np.isin(S.dueno, (BOCAMANGA_I, MANGA_I))
+    S.dueno[vieja & ~m] = -1
+    S.pieza(m & ~tapa, col, perfil=MADERA_P[6])
+
+
+# mano que cuelga: a = luz ... e = sombra, n = uña del pulgar; «.» = nada
+MANO_G = ["dcccd.",
+          "cbabcd",
+          "babbad",
+          "bcbcne",
+          "bdbdc.",
+          "c.c..."]
+MANO_P = ["dccd.",
+          "cbabd",
+          "babnd",
+          "bdbc.",
+          "c.c.."]
+
+
+def botas(S):
+    """Botas de charol repintadas fila a fila: rampa de cilindro, brillo especular vertical arriba a la izquierda,
+    la vuelta de la caña con su canto y la puntera con su brillo; los cantos de abajo, redondeados."""
+    X, Y = nat(S)
+    for (b, v) in BOTAS:
+        m = np.isin(S.dueno, (b, v))
+        if not m.any(): continue
+        ys = np.nonzero(m)[0]; y0, y1 = ys.min(), ys.max()
+        vm = S.dueno == v
+        yv1 = np.nonzero(vm)[0].max() if vm.any() else y0
+        I = np.zeros((S.h, S.w))
+        for y in range(y0, y1 + 1):
+            xs = np.nonzero(m[y])[0]
+            if not len(xs): continue
+            xa, xb = xs.min(), xs.max(); w = max(1, xb - xa)
+            t = ((np.arange(S.w) + 0.5) - (xa + 0.5)) / (w + 1) * 2 - 1
+            baja = np.clip(1 - (y - yv1) / max(1, y1 - yv1), 0, 1) * 0.5 + 0.5      # el brillo se apaga hacia el pie
+            Ii = (0.2 + 0.42 * np.clip(-t * 0.7 + 0.4, 0, 1) + 0.14 * np.clip((t - 0.6) / 0.4, 0, 1)
+                  + 0.85 * np.exp(-((t + 0.48) / 0.2) ** 2) * (y > yv1) * (y < y1 - 1) * baja)
+            I[y] = Ii
+        I[vm] += 0.18
+        I[vm & ~np.roll(vm, 1, axis=0)] += 0.3                                # canto de la vuelta
+        col = S.color(np.clip(I, 0, 1), NEGRO_B, dither=0)
+        S.rgb[m] = col[m]
+        bajo_v = m & ~vm & np.roll(vm, 1, axis=0)
+        S.rgb[bajo_v] = (S.rgb[bajo_v] * 0.5).astype(np.uint8)                # sombra bajo la vuelta
+        # puntera: el pie es la parte más ancha de abajo; brillo corto arriba a la izquierda y suela parda
+        fila_p = y1 - 2
+        xs = np.nonzero(m[fila_p])[0]
+        if len(xs) > 3: S.rgb[fila_p, xs[1]:xs[1] + 2] = rgb("#d8d8ec")
+        xs = np.nonzero(m[y1])[0]
+        S.rgb[y1, xs] = rgb("#2e221e")
+        if len(xs) > 2:                                                       # suela con las puntas redondeadas
+            S.dueno[y1, xs[0]] = -1; S.dueno[y1, xs[-1]] = -1
+
+
+def charreteras(S):
+    """Charreteras: almohadilla de latón con volumen y canto sobre el hombro, y los flecos que caen sobre la manga
+    (de largos distintos, cada uno con su luz)."""
+    s = S.escala
+    X, Y = nat(S)
+    S.dueno[np.isin(S.dueno, CHARRETERAS)] = CHAQUETA
+    delante = np.zeros((S.h, S.w), bool)
+    for i in range(BOCAMANGA_I + 4, len(S.piezas)): delante |= S.dueno == i          # mano, fusil, cabeza...: no se tapan
+    for d in (-1, 1):
+        x0, y0 = (56 + d * 18.6) * s, 46.6 * s + 2
+        rx, ry = max(3.0, 7.0 * s), max(1.6, 3.2 * s)
+        pad = ((X - x0) / rx) ** 2 + ((Y - y0) / ry) ** 2 <= 1
+        # flecos: cuelgan bajo la mitad de afuera de la almohadilla
+        fl = np.zeros((S.h, S.w), bool); fI = np.zeros((S.h, S.w))
+        largos = [2, 3, 2, 3, 3, 2, 3]
+        xs = np.arange(int(x0 - rx + 1), int(x0 + rx))
+        for j, x in enumerate(xs):
+            yb = int(y0 + ry * np.sqrt(max(0, 1 - ((x + 0.5 - x0) / rx) ** 2)) - 0.5)
+            L = largos[(j * 3 + (d > 0)) % len(largos)] if s >= 0.55 else 2
+            for k in range(L):
+                yy = yb + 1 + k
+                if 0 <= yy < S.h:
+                    fl[yy, x] = True
+                    fI[yy, x] = (0.8 if j % 2 == 0 else 0.5) - 0.18 * k - 0.15 * (x - x0) / rx
+        Ip = S._I((X - x0 + 0.8) / (rx * 1.2), (Y - y0 + 0.6) / (ry * 1.4), np.sqrt(np.clip(1 - ((X - x0) / rx) ** 2 - ((Y - y0) / ry) ** 2, 0, 1)) + 0.25, spec=0.8, brillo=14)
+        canto = pad & ~ndimage.binary_erosion(pad)
+        Ip = np.where(canto & (Y < y0), Ip + 0.15, Ip)
+        Ip = np.where(canto & (Y > y0), Ip - 0.2, Ip)
+        ok = ~delante
+        S.pieza(fl & ~pad & ok, S.color(np.clip(fI, 0, 1), ORO, dither=0), perfil=ORO[6])
+        S.pieza(pad & ok, S.color(np.clip(Ip, 0, 1), ORO, dither=0), perfil=ORO[7])
+        bx, by = int(x0 - rx * 0.45), int(y0 - ry * 0.45)
+        if pad[by, bx] and ok[by, bx]: S.rgb[by, bx] = rgb("#fffbe8")
 
 
 def tropa():
     C = Comp(128, 112)
     # de atrás (más pequeño, arriba a la derecha) a delante (más grande, abajo a la izquierda): van en columna, a paso;
-    # la llave de cada uno queda detrás del que le sigue y el fusil del de delante pasa por delante del de atrás
-    filas = [(0.50, 72, 0, -1, 14, False), (0.57, 37, 11, -1, 14, False), (0.66, 0, 24, -1, 14, True)]
+    # la llave de cada uno queda detrás del que le sigue y el fusil del de delante pasa por delante del de atrás.
+    # (escala, x, y, pierna que levanta, alto del paso, canta, cuánto se ve de punta la llave)
+    filas_ = [(0.50, 72, 0, -1, 14, False, 7.0), (0.57, 37, 11, -1, 14, False, 10.5), (0.66, 0, 24, -1, 14, True, 0.0)]
     previas = np.zeros((C.h, C.w), bool)
-    for s, ox, oy, lev, alto, grita in filas:
+    for s, ox, oy, lev, alto, grita, dx in filas_:
         S = soldadito_a(s, lev, alto)
-        if grita: boca_abierta(S)
+        acorta_llave(S, dx)
+        engranaje(S)
+        botas(S)
+        cara(S, grita)
+        mano_colgando(S)
+        charreteras(S)
         img = S.final(sombras=True)                                         # sombras y perfiles internos del soldadito
         sil = S.dueno >= 0
         m = np.zeros((C.h, C.w), bool); col = np.zeros((C.h, C.w, 3), np.uint8)
