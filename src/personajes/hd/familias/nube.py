@@ -12,20 +12,32 @@ RAYO = ["#ffffff", "#e8faff", "#9bdcff", "#58b4ec", "#2f7fcc", "#1e4f8c"]
 LLUVIA = ["#9bdcff", "#58b4ec", "#3a7ab8", "#2a5a94"]
 
 
-def bocanada(C, x, y, rx, ry, f=1.0, perfil=NUBE[6], bultos=5, rnd=None):
-    """Una masa de nube: un cuerpo blando y, por su borde de arriba, bocanadas más pequeñas que rompen el
-    contorno (coliflor). Todas se funden en una sola forma (union_I): se insinúan sin parecer globos.
-    f oscurece las que quedan abajo o detrás."""
-    partes = [(x, y, rx, ry)]
-    for k in range(bultos):                                                    # por el arco de arriba
-        a = math.pi * (1.08 + 0.84 * k / max(1, bultos - 1)) + (rnd.uniform(-0.12, 0.12) if rnd else 0)
-        r = min(rx, ry) * ((rnd.uniform(0.38, 0.5)) if rnd else 0.44)
-        partes.append((x + math.cos(a) * (rx - r * 0.7), y + math.sin(a) * (ry - r * 0.7), r * 1.12, r))
-    m, I = union_I(C, partes, spec=0.06, mezcla=0.5)
-    abajo = np.clip((C.yy - y) / ry, 0, 1)                                     # la panza de cada masa, cargada
-    I = I * (1 - 0.38 * abajo)
-    C.pieza(m, C.color(np.clip(I * f, 0, 1), NUBE, dither=0.45), perfil=perfil)
-    return m
+def nubarron(C, lobulos, relieves=()):
+    """La nube como un solo relieve: cada lóbulo es un bollo (media esfera achatada) y el conjunto toma, en
+    cada píxel, el bollo que más sobresale; los de delante tienen más altura (z). La luz sale de la normal de
+    ese relieve suavizado, así que entre bollos no hay líneas: el de detrás se hunde en sombra bajo el borde
+    del de delante (oclusión) y cada bollo tiene su luz arriba a la izquierda y su panza oscura.
+    lobulos: (x, y, rx, ry, z, rot). relieves: bultos que se suman encima (ceño, mejillas)."""
+    H = np.full((C.h, C.w), -1e3); m = np.zeros((C.h, C.w), bool)
+    for x, y, rx, ry, z, rot in lobulos:
+        dx, dy = C.xx - x, C.yy - y; c, s_ = math.cos(rot), math.sin(rot)
+        u, v = (dx * c + dy * s_) / rx, (-dx * s_ + dy * c) / ry
+        d2 = u * u + v * v; e = d2 <= 1
+        h = z + 0.85 * min(rx, ry) * np.sqrt(np.clip(1 - d2, 0, 1))
+        H = np.where(e & (h > H), h, H); m |= e
+    base = H.copy()
+    for x, y, rx, ry, alto, rot in relieves:
+        dx, dy = C.xx - x, C.yy - y; c, s_ = math.cos(rot), math.sin(rot)
+        u, v = (dx * c + dy * s_) / rx, (-dx * s_ + dy * c) / ry
+        H = H + alto * np.sqrt(np.clip(1 - u * u - v * v, 0, 1)) ** 0.7 * m
+    Hs = np.where(m, H, 0.0)
+    Hs = ndimage.gaussian_filter(Hs, 0.7)
+    gy, gx = np.gradient(Hs)
+    I = C._I(-gx * 0.9, -gy * 0.9, np.ones_like(gx), amb=0.16, spec=0.05)
+    lleno = ndimage.gaussian_filter(np.where(m, H, 0.0), 4.0) / np.maximum(ndimage.gaussian_filter(m.astype(float), 4.0), 0.2)
+    ocl = np.clip((lleno - H) / 5.0, 0, 1)                                    # hundido entre bollos: en sombra
+    I = I * (1 - 0.55 * ocl)
+    return m, I
 
 
 def rayo(C, pts, grosor=1, rama=False):
@@ -47,22 +59,36 @@ def rayo(C, pts, grosor=1, rama=False):
 
 def nube():
     C = CompLuz(128, 112); rnd = random.Random(111)
-    # ---- masas de atrás: la cresta del cumulonimbo, de atrás adelante
-    for x, y, rx, ry, f, b in [(66, 18, 16, 12, 0.95, 4), (50, 26, 21, 16, 0.92, 5), (82, 24, 21, 16, 0.9, 5),
-                               (28, 40, 17, 13, 0.88, 4), (102, 38, 18, 14, 0.82, 4)]:
-        bocanada(C, x, y, rx, ry, f, bultos=b, rnd=rnd)
-    # ---- masas de delante: la panza ancha, oscura y cargada
-    for x, y, rx, ry, f, b in [(16, 54, 13, 10, 0.78, 3), (112, 54, 13, 10, 0.7, 3), (40, 58, 18, 11, 0.74, 4),
-                               (90, 58, 18, 11, 0.68, 4), (64, 46, 29, 19, 0.92, 6), (64, 63, 22, 8, 0.6, 3)]:
-        bocanada(C, x, y, rx, ry, f, bultos=b, rnd=rnd)
-    # ---- jirones que cuelgan de la panza
-    for x, y, rx, ry in [(28, 65, 6, 3), (52, 70, 7, 3), (78, 70, 6, 2.6), (100, 64, 6, 3)]:
-        bocanada(C, x, y, rx, ry, 0.55, bultos=0)
-    nub = C.dueno >= 0
-    # ---- filo de plata: el borde de arriba a la izquierda de la cresta recoge la luz
-    arriba = nub & ~ndimage.shift(nub, (2, 1.5), order=0, cval=False)
-    C.rgb[arriba & (C.yy < 44) & ((C.xx + C.yy) % 3 != 0)] = rgb(NUBE[0])
-    # ---- relámpagos dentro de la nube: se encienden entre las masas e iluminan lo que tienen cerca
+    # ---- los bollos: cresta de atrás (baja), masas de los lados, la cara delante y la panza achatada
+    L = [  # x, y, rx, ry, z, rot
+        (60, 15, 11, 9.5, 0, 0), (75, 13, 9, 8, 0, 0.2), (46, 22, 12, 10, 0, -0.2), (88, 21, 13, 11, 1, 0.1),
+        (33, 31, 11, 9, 2, 0), (101, 32, 12, 10, 2, 0.15), (66, 23, 13, 10, 2, 0), (52, 30, 12, 9, 3, 0),
+        (19, 43, 12, 10, 3, 0.1), (110, 43, 12.5, 10, 3, -0.1), (36, 41, 13, 11, 5, 0), (92, 39, 14, 11, 5, 0),
+        (7, 54, 6.5, 6, 4, 0), (64, 47, 24, 17, 8, 0),
+        (20, 59, 11, 7, 9, 0.1), (37, 63, 11, 6.5, 10, -0.05), (54, 66, 10, 5.5, 11, 0), (72, 66, 11, 6, 11, 0.05),
+        (91, 62, 12, 7, 10, 0), (109, 57, 10, 6.5, 9, -0.1), (121, 51, 5.5, 5, 6, 0),
+    ]
+    # ceño: dos bollos que bajan hacia el centro y se aprietan; mejillas de nube bajo los ojos
+    EX, EY = 11.5, 48
+    R = [(64 - EX + 1, EY - 7, 10.5, 4.6, 5.5, 0.3), (64 + EX - 1, EY - 7, 10.5, 4.6, 5.5, -0.3),
+         (64 - EX + 1, EY + 5.5, 8, 3.2, 2.8, -0.12), (64 + EX - 1, EY + 5.5, 8, 3.2, 2.8, 0.12),
+         ]
+    m, I = nubarron(C, L, R)
+    # las cuencas: la propia nube se hunde en sombra alrededor de cada ojo
+    for d in (-1, 1):
+        dd = np.sqrt(((C.xx - 64 - d * EX) / 10.5) ** 2 + ((C.yy - EY) / 6.5) ** 2)
+        I = I * (1 - 0.42 * np.clip(1 - dd, 0, 1) ** 0.8)
+    # el pliegue del entrecejo: los dos bollos del ceño se aprietan y dejan una sombra honda entre ellos
+    dd = np.sqrt(((C.xx - 64) / 2.6) ** 2 + ((C.yy - EY + 5) / 5.5) ** 2)
+    I = I * (1 - 0.5 * np.clip(1 - dd, 0, 1))
+    I = I * (1 - 0.32 * np.clip((C.yy - 40) / 30, 0, 1))                         # la panza, cargada y más oscura
+    C.pieza(m, C.color(np.clip(I, 0, 1), NUBE, dither=0.3), perfil=None)
+    nub = m
+    # ---- filo de plata: el canto de arriba a la izquierda de la cresta recoge la luz
+    arriba = nub & ~ndimage.shift(nub, (1, 1), order=0, cval=False)
+    C.rgb[arriba & (C.yy < 46) & (C.xx < 100)] = rgb(NUBE[1])
+    C.rgb[arriba & (C.yy < 30) & (C.xx < 80) & ((C.xx + C.yy) % 2 == 0)] = rgb(NUBE[0])
+    # ---- relámpagos dentro de la nube: se encienden entre los bollos e iluminan lo que tienen cerca
     def fogonazo(cx, cy, r, trazos):
         zona = nub & C.elipse(cx, cy, r, r * 0.8)
         d = np.sqrt((C.xx - cx) ** 2 + (C.yy - cy) ** 2) / r
@@ -70,61 +96,69 @@ def nube():
         C.rgb[zona] = (C.rgb[zona] * (1 - f[:, None]) + np.array(rgb("#7c9ee0")) * f[:, None]).astype(np.uint8)
         for pts in trazos:
             C.trazo(pts, RAYO[2], solo=nub); C.trazo(pts[1:-1], RAYO[0], solo=nub)
-    fogonazo(101, 40, 12, [[(96, 33), (99, 38), (97, 41), (102, 46)], [(99, 38), (104, 36)]])
-    fogonazo(27, 44, 10, [[(30, 38), (27, 43), (29, 44), (25, 49)]])
+    fogonazo(101, 36, 12, [[(96, 29), (99, 34), (97, 37), (102, 42)], [(99, 34), (104, 32)]])
+    fogonazo(27, 40, 10, [[(30, 34), (27, 39), (29, 40), (25, 45)]])
     # la panza, encendida por dentro donde salen los rayos
     for cx in (38, 92):
-        zona = nub & C.elipse(cx, 68, 16, 9)
-        d = np.sqrt(((C.xx - cx) / 16) ** 2 + ((C.yy - 70) / 9) ** 2)
+        zona = nub & C.elipse(cx, 66, 16, 9)
+        d = np.sqrt(((C.xx - cx) / 16) ** 2 + ((C.yy - 68) / 9) ** 2)
         f = np.clip(1 - d, 0, 1)[zona] * 0.45
         C.rgb[zona] = (C.rgb[zona] * (1 - f[:, None]) + np.array(rgb("#6a8ad0")) * f[:, None]).astype(np.uint8)
-    # ---- la cara: ceño de nubarrón y dos ojos de relámpago; el ángulo de dentro, más bajo (enfado)
-    cara = C.dueno >= 0
+    # ---- los ojos de relámpago: almendra que asoma bajo el ceño, iris cian con pupila oscura y un brillo
+    ceño = np.zeros_like(nub)
+    for (x, y, rx, ry, _, rot) in R[:2]:
+        ceño |= C.elipse(x, y + 0.6, rx * 0.93, ry * 0.93, rot)
     for d in (-1, 1):                                    # d apunta hacia fuera: ex + d*k es el lado de fuera
-        ex, ey = 64 + d * 11.5, 48
-        C.oscurece(C.elipse(ex, ey, 10, 6) & cara, 0.68)                                    # cuenca honda
-        C.oscurece(C.elipse(ex, ey + 0.5, 8, 4.4) & cara, 0.75)
-        ctrl = [(ex - d * 7.5, ey + 0.6), (ex - d * 2, ey - 2.2), (ex + d * 4, ey - 3.6), (ex + d * 7.5, ey - 2.4),
-                (ex + d * 4, ey + 2.4), (ex - d * 3, ey + 2.8)]
-        globo = C.poly(curva(ctrl, 6))
-        di = np.sqrt(((C.xx - ex) / 7.5) ** 2 + ((C.yy - ey) / 3.4) ** 2)
+        ex, ey = 64 + d * EX, EY
+        alm = C.poly(curva([(ex - d * 7, ey + 0.6), (ex - d * 2, ey - 3.6), (ex + d * 4, ey - 4.2), (ex + d * 7.8, ey - 1.6),
+                            (ex + d * 4, ey + 3), (ex - d * 3, ey + 3.2)], 6)) & ~ceño
+        # el ojo enciende la cuenca: un halo azul suave alrededor de la almendra
+        dist = ndimage.distance_transform_edt(~alm)
+        halo = nub & ~alm & (dist < 4)
+        fh = (np.clip(1 - dist / 4, 0, 1) * 0.35)[halo]
+        C.rgb[halo] = (C.rgb[halo] * (1 - fh[:, None]) + np.array(rgb("#5a86d8")) * fh[:, None]).astype(np.uint8)
+        # globo: blanco azulado que se apaga hacia los rabillos y bajo el párpado
+        di = np.sqrt(((C.xx - ex) / 7.5) ** 2 + ((C.yy - ey - 0.8) / 3.6) ** 2)
         col = np.zeros((C.h, C.w, 3), np.uint8)
-        for k, c in enumerate(["#ffffff", "#d8f4ff", "#9bdcff", "#58b4ec", "#2f7fcc"]):
-            col[di >= k * 0.22] = rgb(c)
-        C.pieza(globo, col)
-        # iris de chispa y, en medio, la pupila: un relámpago oscuro y fino
-        ix, iy = ex - d * 0.6, ey - 0.2
-        C.pieza(C.elipse(ix, iy, 2.8, 2.8) & globo, C.color(C.I_esfera(ix - 0.6, iy - 0.6, 2.8, 2.8, spec=0.6),
-                tonos(["#ffffff", "#bff0ff", "#58b4ec", "#2a6ab8"], 6), dither=0))
-        C.px([(ix + 1, iy - 2), (ix, iy - 1), (ix + 1, iy), (ix, iy + 1), (ix - 1, iy + 2)], "#0e1a3a")
-        C.px([(ix - 2, iy - 1.5)], "#ffffff")                                                 # brillo
-        # párpado de abajo: reborde de nube con grosor que recorta la almendra
-        pinf = C.poly(curva([(ex - d * 8, ey + 0.8), (ex, ey + 2.6), (ex + d * 8, ey - 1), (ex + d * 8, ey + 2.6), (ex, ey + 5.4), (ex - d * 7, ey + 4)], 6))
-        C.pieza(pinf, C.color(C.I_esfera(ex - 1, ey + 2.4, 8, 2.8, spec=0.05) * 0.8, NUBE, dither=0.3), perfil=NUBE[8])
-        C.trazo([(ex - d * 5, ey + 2.4), (ex + d * 5, ey + 1)], "#4a6aa8", solo=pinf)          # el ojo ilumina su reborde
-        # ceño: bocanada gorda y oscura que baja hacia el centro y tapa el párpado de arriba
-        ceja = C.poly(curva([(ex - d * 10, ey - 1.6), (ex - d * 2, ey - 8.5), (ex + d * 6, ey - 11), (ex + d * 11, ey - 8),
-                             (ex + d * 8, ey - 3.6), (ex + d * 1, ey - 2.6), (ex - d * 6, ey + 0.6)], 6))
-        Ic = C.I_esfera(ex + d * 2 - 1, ey - 8, 11, 5.5, spec=0.08) * 0.78
-        C.pieza(ceja, C.color(np.clip(Ic, 0, 1), NUBE, dither=0.35), perfil=NUBE[9])
-        C.trazo(curva([(ex - d * 7, ey - 3.6), (ex - d * 1, ey - 8.4), (ex + d * 6, ey - 10)], 4, cerrada=False), NUBE[2], solo=ceja)
-        C.trazo([(ex - d * 4, ey - 1.4), (ex + d * 6, ey - 3.6)], "#5878b8", solo=ceja)         # el brillo del ojo, debajo
+        for k, c in enumerate(["#e8faff", "#c4ecff", "#9bdcff", "#6cbcf0"]):
+            col[di >= 0.25 + k * 0.22] = rgb(c)
+        col[di < 0.25] = rgb("#e8faff")
+        C.rgb[alm] = col[alm]
+        # iris: degradado cian, más claro abajo (brilla por dentro), anillo oscuro, pupila y brillo
+        ix, iy = ex - d * 0.8, ey - 0.2
+        ri = np.sqrt(((C.xx - ix) / 3.4) ** 2 + ((C.yy - iy) / 3.4) ** 2)
+        iris = alm & (ri <= 1)
+        t = np.clip((C.yy - (iy - 3)) / 6, 0, 1)
+        IRIS = ["#1e4f8c", "#2f7fcc", "#3fa2e4", "#58b4ec", "#8ad2f8"]
+        k = np.clip((t * 3.2 + (1 - ri) * 1.2 + (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] - 0.5) * 0.5).round(), 0, 4).astype(int)
+        colI = np.array([rgb(c) for c in IRIS])[k]
+        colI[ri > 0.82] = rgb("#1e4f8c")
+        C.rgb[iris] = colI[iris]
+        pup = alm & (((C.xx - ix) / 1.3) ** 2 + ((C.yy - iy - 0.2) / 2.1) ** 2 <= 1)
+        C.rgb[pup] = rgb("#0a1430")
+        C.px([(ix - 1.6, iy - 1.4)], "#ffffff"); C.px([(ix + 1.2, iy + 1.6)], "#bff0ff")
+        # el párpado de nube echa sombra sobre la parte alta del ojo
+        sombra = alm & ndimage.binary_dilation(ceño, iterations=2) & ~ndimage.binary_dilation(ceño, iterations=0)
+        C.rgb[sombra] = (C.rgb[sombra] * 0.62).astype(np.uint8)
+        # rabillos: la almendra se cierra con la nube de alrededor, sin marco
+        rab = alm & ~ndimage.binary_erosion(alm, iterations=1) & (np.abs(C.xx - ex) > 5)
+        C.rgb[rab] = (C.rgb[rab] * 0.75).astype(np.uint8)
+        # el canto de abajo del ceño recoge el resplandor del ojo
+        filo = ceño & ndimage.binary_dilation(alm, iterations=1)
+        C.tinte(filo, "#7ea4e8", 0.45)
         # chispas que se escapan por el rabillo de fuera
-        C.px([(ex + d * 9, ey - 3), (ex + d * 10, ey - 4), (ex + d * 11, ey - 4), (ex + d * 11, ey - 2)], RAYO[2])
-        C.px([(ex + d * 10, ey - 4)], RAYO[0])
-    # entrecejo fruncido: el pliegue hondo entre las dos cejas
-    C.oscurece(C.elipse(64, 44, 2.6, 4) & cara, 0.6)
-    C.trazo([(64, 39), (63.6, 42), (64.4, 46)], NUBE[9], solo=cara); C.px([(65, 40), (65, 41)], NUBE[4])
+        C.px([(ex + d * 9, ey - 2), (ex + d * 10, ey - 3), (ex + d * 10, ey - 4), (ex + d * 11, ey - 4)], RAYO[3])
+        C.px([(ex + d * 10, ey - 3)], RAYO[1])
     # ---- los rayos que suelta, nacen de la panza encendida
-    rayo(C, [(38, 72), (36, 80), (41, 83), (35, 95), (39, 97), (33, 108)], grosor=2)
+    rayo(C, [(38, 70), (36, 80), (41, 83), (35, 95), (39, 97), (33, 108)], grosor=2)
     rayo(C, [(36, 80), (29, 86), (30, 90)], rama=True)
-    rayo(C, [(92, 72), (95, 81), (90, 84), (97, 96), (93, 98), (98, 109)], grosor=2)
+    rayo(C, [(92, 69), (95, 81), (90, 84), (97, 96), (93, 98), (98, 109)], grosor=2)
     rayo(C, [(96, 96), (103, 101), (103, 104)], rama=True)
     # ---- lluvia: trazos inclinados, más claros arriba, que se pierden hacia abajo
     for k in range(26):
-        x = 10 + k * 4.4 + rnd.uniform(-1.5, 1.5); y0 = 70 + rnd.uniform(0, 26) + (k % 3) * 3
-        L = rnd.randint(3, 6)
-        pts = [(x - j * 0.4, y0 + j) for j in range(L)]
+        x = 10 + k * 4.4 + rnd.uniform(-1.5, 1.5); y0 = 72 + rnd.uniform(0, 24) + (k % 3) * 3
+        L_ = rnd.randint(3, 6)
+        pts = [(x - j * 0.4, y0 + j) for j in range(L_)]
         C.luz(pts[:2], LLUVIA[0]); C.luz(pts[2:], LLUVIA[1] if y0 < 86 else LLUVIA[2])
     return C
 
