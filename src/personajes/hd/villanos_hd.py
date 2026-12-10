@@ -669,7 +669,8 @@ def _espina(C, pts, r_fn, asim=0.0, paso=0.3):
         if r <= 0.05: continue
         j0, j1 = max(0, i - 1), min(n - 1, i + 1); tx, ty = xs[j1] - xs[j0], ys[j1] - ys[j0]; tl = math.hypot(tx, ty) + 1e-9
         cx, cy = xs[i] - ty / tl * asim * r, ys[i] + tx / tl * asim * r
-        y0, y1 = max(0, int(cy - r - 1)), min(C.h, int(cy + r + 2)); x0, x1 = max(0, int(cx - r - 1)), min(C.w, int(cx + r + 2))
+        k_ = getattr(C, "s", 1.0)                                                  # lienzos a escala (villanos_tramo6.CompE)
+        y0, y1 = max(0, int((cy - r - 1) * k_)), min(C.h, int((cy + r + 2) * k_)); x0, x1 = max(0, int((cx - r - 1) * k_)), min(C.w, int((cx + r + 2) * k_))
         if y0 >= y1 or x0 >= x1: continue
         d = np.hypot(C.xx[y0:y1, x0:x1] - cx, C.yy[y0:y1, x0:x1] - cy) / r
         upd = (d <= 1) & (d < D[y0:y1, x0:x1])
@@ -2382,6 +2383,18 @@ def _tramo5(k):
 
 
 GUIONES.update({k: _tramo5(k) for k in ("V_AVISPAS", "V_MOSCAS", "V_VIGIA_GEL", "V_CANON_HIELO", "B_CANGREJO", "B_MIMO", "V_CICLOPE_HONDA")})
+
+
+def _tramo6(k):
+    """Villanos 44–55 (en villanos_tramo6.py)."""
+    def f():
+        import villanos_tramo6
+        return villanos_tramo6.GUIONES6[k]()
+    return f
+
+
+GUIONES.update({k: _tramo6(k) for k in ("V_SETAS", "V_VIGIA_PIEDRA", "V_MURC_HOJALATA", "V_TROPA", "V_ANGUILA_R", "V_ESC_HIELO",
+                                        "V_CANON_CRISTAL", "V_OJO_PRESUMIDO", "V_TOPOS", "B_HIDRA", "V_BANDIDO_ARENA", "V_MEDUSA_CH")})
 
 
 if __name__ == "__main__":

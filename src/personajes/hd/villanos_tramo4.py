@@ -390,23 +390,41 @@ def concha_hojalata(C, m, fr, vuelta, cx, cy, R, rs, rnd):
     pts = [(cx - 14, cy - R + 6), (cx - 10, cy - R - 4), (cx, cy - R - 7.4), (cx + 10, cy - R - 4.6), (cx + 15, cy - R + 5)]
     pts = curva(pts, 6, cerrada=False)
     for p, q in zip(pts, pts[1:]): asa |= C.capsula(p, q, 1.9)
-    asa &= ~m | (C.yy < cy - R + 6)
+    asa &= ~m | (np.hypot(C.xx - cx, C.yy - cy) > R - 3.0)
     I = np.clip(C.I_borde(asa, R=2, spec=0.7) * 0.8 + 0.15, 0, 1)
     C.pieza(asa, C.color(I, HOJALATA, dither=0.2), perfil=HOJALATA[9])
     C.trazo([(x - 0.6, y - 1.0) for x, y in pts], HOJALATA[0], solo=asa)
-    for x, y in (pts[0], pts[-1]):
-        C.pieza(C.elipse(x, y + 1, 2.0, 1.8), C.color(C.I_esfera(x - 0.5, y + 0.5, 2.0, 1.8, spec=0.8), HOJALATA, dither=0), perfil=HOJALATA[9])
+    # dónde se sujeta: en cada punta, una orejeta de chapa soldada a la concha (sigue su curva), con dos remaches; el
+    # asa entra en ella y la orejeta echa su sombra sobre la concha
+    for p0 in (pts[0], pts[-1]):
+        a0 = math.atan2(cy - p0[1], p0[0] - cx)
+        ore = m & (np.hypot(C.xx - cx, C.yy - cy) > R - 7.5) & (np.abs(np.arctan2(cy - C.yy, C.xx - cx) - a0) < 0.13)
+        ore |= C.elipse(cx + math.cos(a0) * (R - 7.5), cy - math.sin(a0) * (R - 7.5), 3.6, 2.2, rot=-a0 + math.pi / 2) & m
+        Io = np.clip(C.I_borde(ore, R=2.2, spec=0.6) * 0.75 + 0.2, 0, 1)
+        C.pieza(ore, C.color(Io, HOJALATA, dither=0.15), perfil=HOJALATA[9])
+        C.oscurece(np.roll(np.roll(ore, 2, 0), 1, 1) & m & ~ore, 0.7)                 # su sombra sobre la concha
+        for t in (R - 2.4, R - 5.6):                                                  # los dos remaches
+            x, y = cx + math.cos(a0) * t, cy - math.sin(a0) * t
+            C.pieza(C.elipse(x, y, 1.3, 1.3), C.color(C.I_esfera(x - 0.4, y - 0.4, 1.4, 1.4, spec=0.8), HOJALATA, dither=0), perfil=HOJALATA[9])
     # el pitorro: un tubo que sale de la concha hacia arriba y atrás, con la alcachofa agujereada en la punta
-    a, b = (cx + 22, cy + 26), (cx + 41.6, cy - 1)
+    a, b = (cx + 22, cy + 26), (cx + 35.0, cy + 4.0)
     tubo = C.capsula(a, b, 3.6, 2.2)
     C.pieza(tubo, C.color(np.clip(C.I_cil(a, b, 3.0, spec=0.7) * 0.9, 0, 1), HOJALATA, dither=0.2), perfil=HOJALATA[9])
     C.pieza(C.elipse(a[0], a[1], 5.0, 3.0, rot=0.6), C.color(np.clip(C.I_esfera(a[0] - 1.5, a[1] - 1.5, 5.4, 3.6, spec=0.6), 0, 1), HOJALATA, dither=0.2), perfil=HOJALATA[9])
     for t in (0.3, 0.62):                                                           # remaches del collar del pitorro
         C.px([(a[0] + (b[0] - a[0]) * 0.02 - 3 + t * 6, a[1] - 1 + t * 2)], HOJALATA[1])
-    ro = C.elipse(b[0] + 0.6, b[1] - 1.6, 4.4, 2.6, rot=-1.05)
-    C.pieza(ro, C.color(np.clip(C.I_esfera(b[0] - 0.6, b[1] - 3.0, 4.8, 3.4, spec=0.6) * 0.8 + 0.1, 0, 1), HOJALATA, dither=0.2), perfil=HOJALATA[9])
-    for dx, dy in ((0.0, -1.2), (1.2, -3.2), (1.6, -0.2), (-0.6, -3.6), (0.6, -5.0)):
-        C.px([(b[0] + dx, b[1] + dy)], HOJALATA[8])
+    # la alcachofa: un embudo que se abre al final del pitorro y la tapa redonda agujereada, de cara (perpendicular
+    # al tubo), para que se lea regadera y no un palo con punta
+    ux, uy = (b[0] - a[0]), (b[1] - a[1]); n_ = math.hypot(ux, uy); ux, uy = ux / n_, uy / n_
+    e0 = (b[0] - ux * 1.0, b[1] - uy * 1.0); e1 = (b[0] + ux * 4.6, b[1] + uy * 4.6)
+    emb = C.capsula(e0, e1, 2.2, 5.8)
+    C.pieza(emb, C.color(np.clip(C.I_cil(e0, e1, 4.0, spec=0.7) * 0.9, 0, 1), HOJALATA, dither=0.2), perfil=HOJALATA[9])
+    rot = math.atan2(uy, ux)
+    tapa = C.elipse(e1[0] + ux * 0.8, e1[1] + uy * 0.8, 3.2, 7.4, rot=rot)
+    C.pieza(tapa, C.color(np.clip(C.I_esfera(e1[0] - 2.4, e1[1] - 2.4, 5.0, 7.0, spec=0.5) * 0.7 + 0.25, 0, 1), HOJALATA, dither=0.15), perfil=HOJALATA[9])
+    vx, vy = -uy, ux
+    for t, q in ((-4.6, 1.2), (-1.6, 1.2), (1.6, 1.2), (4.6, 1.2), (-3.1, -0.2), (0.0, -0.2), (3.1, -0.2)):   # los agujeros de la tapa
+        C.px([(e1[0] + ux * (0.6 + q) + vx * t, e1[1] + uy * (0.6 + q) + vy * t)], HOJALATA[10])
 
 
 GUIONES4["C29"] = caracol
@@ -475,15 +493,9 @@ def sapo(var=None):
     corona de chapa. var="brasas": el Sapo de brasas (43), la misma forma en carbón, con grietas de fuego y el buche
     al rojo."""
     C = Comp(128, 112); rnd = random.Random(30); rs = np.random.RandomState(30)
-    PG = {None: PIEDRA_G, "gel": PIEDRA_V, "brasas": PIEDRA_C}[var]
-    PZ = {None: PANZA_S, "gel": PANZA_V, "brasas": PANZA_C}[var]
-    if var == "gel":                                                                    # el charco de baba, bajo los pies
-        charco, Ich = union_I(C, [(30, 107.6, 12, 3.4), (50, 106.6, 14, 4.0), (72, 106.8, 14, 4.0), (94, 107.8, 12, 3.2), (112, 108.6, 5, 2.0), (14, 108.8, 4, 1.8)], spec=0.5)
-        charco &= C.yy < 111.5
-        I = np.clip(Ich * 0.6 + 0.1, 0, 1)
-        C.pieza(charco, C.color(I, BABA, dither=0.3), perfil=BABA[7])
-        C.rgb[charco & ~np.roll(charco, 1, 0)] = rgb(BABA[0])
-        for x, y in ((28, 106), (98, 106), (60, 108), (44, 109), (84, 109)): C.px([(x, y), (x + 1, y)], "#ffffff")
+    PG, PZ = PIEDRA_G, PANZA_S                                                          # las variantes conservan la roca de C30
+    if var == "gel":
+        _charco_baba(C)
     # las patas de atrás: gordas y dobladas, con los pies de tres dedos bien abiertos en el suelo
     for d in (-1, 1):
         X = lambda v, d=d: 64 + d * v
@@ -506,6 +518,10 @@ def sapo(var=None):
     nx = ((sem[:, 0] - 64) / 40 + rs.uniform(-0.3, 0.3, len(sem)))[cel]; ny = ((sem[:, 1] - 58) / 40 + rs.uniform(-0.3, 0.2, len(sem)))[cel]
     If = C._I(nx, ny, np.ones_like(nx), spec=0.05)
     Icu = np.clip(I * 0.28 + Ib * 0.42 + If * 0.4 - 0.17, 0, 1)
+    # el hombro derecho, bajo el musgo: una cara de roca en sombra, no un agujero (se le sube el valor y lleva luz en
+    # la arista de arriba a la izquierda, más abajo)
+    k_h = cel[50, 96]; cara_h = cel == k_h
+    Icu = np.where(cara_h, np.clip(0.2 + Ib * 0.22 + If * 0.12 - np.clip((C.xx - 96) / 40, 0, 0.1), 0, 1), Icu)
     colc = C.color(Icu, PG, dither=0.35)
     # la panza: un canto rodado, liso y claro, pero de piedra: contorno algo irregular, dos caras que se encuentran
     # en una arista suave, poros y dos desconchones en el canto
@@ -513,17 +529,32 @@ def sapo(var=None):
                                    (80, 95.4), (68, 98.6), (55, 97.6), (44, 91.6), (37.4, 82), (37, 73)], 8))
     for x, y, r in ((47.4, 95.0, 3.8), (90.8, 69.6, 3.6)):                                # desconchones del canto
         panza &= ~C.elipse(x, y, r, r * 0.8, rot=0.5)
-    Ip = C.I_esfera(58, 70, 34, 28, spec=0.22, brillo=6) * 0.8
-    cara2 = C.yy - 62 > (C.xx - 70) * 2.6                                                # la otra cara, más a la sombra
-    Ip = np.where(cara2 & (C.xx > 66), Ip * 0.86, Ip + 0.04)
-    colc[panza] = C.color(np.clip(Ip, 0, 1), PZ, dither=0.3)[panza]
+    # unas pocas placas irregulares de piedra pulida (no gajos): cada una se inclina un poco a su manera
+    rp = np.random.RandomState(301)
+    Ip = C.I_esfera(60, 72, 42, 36, spec=0.22, brillo=6) * 0.86
+    semp = np.array([(46, 64), (68, 61), (84, 74), (52, 86), (72, 89), (60, 74.5)], float)
+    ruido = ndimage.gaussian_filter(rp.rand(C.h, C.w), 2.2) * 9.0
+    dvp = np.sqrt((C.xx[..., None] - semp[:, 0]) ** 2 + (C.yy[..., None] - semp[:, 1]) ** 2 * 1.3) + ruido[..., None] * np.array([1, -1, 1, -1, 1, 0.5])
+    celp = np.argmin(dvp, axis=2); dsp = np.sort(dvp, axis=2)
+    incl = np.array([0.06, 0.02, -0.07, 0.0, -0.05, 0.05])
+    Ip = np.clip(Ip + incl[celp], 0, 1)
+    colc[panza] = C.color(Ip, PZ, dither=0.3)[panza]
     C.pieza(cuerpo, colc, perfil=PG[9])
     cuerpo_rgb = C.rgb.copy(); i_cuerpo = len(C.piezas) - 1
     C.rgb[panza & ~ndimage.binary_erosion(panza) & ~(~np.roll(cuerpo, -1, 0))] = rgb(PZ[5])
-    # la arista entre las dos caras de la panza: la luz a trozos en el filo y la cara de la derecha en sombra
-    filo = panza & cara2 & ~np.roll(cara2, 1, 1) & (C.xx > 66)
-    C.rgb[filo & ndimage.binary_erosion(panza, iterations=2) & (rs.rand(C.h, C.w) < 0.75)] = rgb(PZ[0])
-    C.rgb[np.roll(filo, 1, 1) & panza & ~filo] = rgb(PZ[4])
+    rs.rand(C.h, C.w)                                                                  # (mantiene la serie aleatoria de antes)
+    # las juntas entre placas: un surco fino, partido, con el labio de arriba a la izquierda con luz
+    junta_p = panza & ((dsp[..., 1] - dsp[..., 0]) < 1.0) & ndimage.binary_erosion(panza, iterations=2)
+    junta_p &= ndimage.gaussian_filter(rp.rand(C.h, C.w), 1.6) > 0.5
+    C.rgb[junta_p] = rgb(PZ[3])
+    # dos grietas que cruzan las placas, quebradas: el surco oscuro, su lado en sombra y el labio con luz
+    for pts in ([(45, 62), (49, 67), (48, 72), (54, 77), (55, 83), (60, 89)], [(74, 58), (77, 64), (83, 67), (85, 73), (89, 78)]):
+        sur = np.zeros((C.h, C.w), bool)
+        for a, b in zip(pts, pts[1:]): sur |= C.capsula(a, b, 0.55)
+        sur &= ndimage.binary_erosion(panza, iterations=2)
+        C.rgb[np.roll(sur, 1, 1) & panza & ~sur] = rgb(PZ[3])
+        C.rgb[sur] = rgb(PZ[5])
+        C.rgb[np.roll(np.roll(sur, -1, 1), -1, 0) & panza & ~sur & (rp.rand(C.h, C.w) < 0.6)] = rgb(PZ[1])
     # los desconchones: el hueco de piedra más oscura, con el labio de abajo en sombra y el de arriba con luz
     for x, y, r in ((47.4, 95.0, 3.8), (90.8, 69.6, 3.6)):
         h = C.elipse(x, y, r, r * 0.8, rot=0.5) & cuerpo & ~C.elipse(x - 1, y - 1, r * 0.9, r * 0.7, rot=0.5)
@@ -537,6 +568,12 @@ def sapo(var=None):
     arista = cuerpo & ~panza & ((dsv[..., 1] - dsv[..., 0]) < 1.0) & ndimage.binary_erosion(cuerpo, iterations=2)
     C.rgb[arista & (C.xx + C.yy < 140) & (rs.rand(C.h, C.w) < 0.75)] = rgb(PG[1])
     C.rgb[arista & (C.xx + C.yy >= 140) & (rs.rand(C.h, C.w) < 0.6)] = rgb(PG[7])
+    filo_h = cara_h & ((np.roll(cel, 1, 0) != k_h) | (np.roll(cel, 1, 1) != k_h)) & ndimage.binary_erosion(cuerpo, iterations=2) & ~panza
+    C.rgb[filo_h & (rs.rand(C.h, C.w) < 0.8)] = rgb(PG[3])
+    C.rgb[np.roll(np.roll(filo_h, 1, 0), 1, 1) & cara_h & ~filo_h & ~panza] = rgb(PG[6])
+    ys_h, xs_h = np.where(cara_h & ndimage.binary_erosion(cuerpo, iterations=3) & ~panza)
+    for k in np.random.RandomState(302).choice(len(xs_h), min(6, len(xs_h)), replace=False):   # poros en la cara de sombra
+        C.px([(xs_h[k], ys_h[k])], PG[9]); C.px([(xs_h[k] + 1, ys_h[k] + 1)], PG[5])
     # roca: verrugas, poros, desconchones pequeños y musgo
     verrugas(C, cuerpo & ~panza & ~C.elipse(64, 52, 32, 8) & ~C.elipse(44, 28, 10, 9) & ~C.elipse(84, 28, 10, 9), 12, rs, PG, 1.6, 2.8)
     por = ndimage.binary_erosion(cuerpo, iterations=2) & ~panza & (rs.rand(C.h, C.w) < 0.018)
@@ -549,9 +586,8 @@ def sapo(var=None):
         for x0, y0, w in ((52, 17.6, 6), (90, 18.4, 5), (100, 44, 4)):
             for k in range(int(w * 1.6)):
                 mechon(C, x0 + rnd.uniform(0, w), y0 + rnd.uniform(-1, 1.5), -math.pi / 2 + rnd.uniform(-0.7, 0.7), rnd.uniform(1.4, 3.0), 1.2, MUSGO, MUSGO[6])
-    if var == "brasas":
-        _brasas_sapo(C, cuerpo, panza, rnd, rs)
     # los brazos, en jarras: del hombro al codo, que sale por fuera, y la mano apoyada en la cadera
+    manos = np.zeros((C.h, C.w), bool); brazos = np.zeros((C.h, C.w), bool)
     for d in (-1, 1):
         X = lambda v, d=d: 64 + d * v
         f = 1.0 if d < 0 else 0.84
@@ -560,7 +596,7 @@ def sapo(var=None):
         # el hombro nace de la bola: se repinta el cuerpo por encima del arranque, sin junta
         hombro = C.elipse(X(30), 57, 6, 7) & cuerpo
         C.rgb[hombro] = cuerpo_rgb[hombro]; C.dueno[hombro] = i_cuerpo
-        mano_cadera(C, X, d, f, PG)
+        manos |= mano_cadera(C, X, d, f, PG); brazos |= m
     # la boca de galán: ancha de sapo, con la comisura de la derecha subida en media sonrisa
     boca_l = curva([(30, 50), (40, 54.4), (54, 56.6), (68, 56.4), (82, 53.6), (92, 48.4), (95, 45.2)], 6, cerrada=False)
     for (x, y) in boca_l:
@@ -572,7 +608,9 @@ def sapo(var=None):
     C.oscurece(C.elipse(64, 69.6, 17, 2.2) & cuerpo & ~pap, 0.88)
     C.trazo(curva([(54, 61), (60, 59.6), (66, 59.8)], 4, cerrada=False), PZ[0], solo=cuerpo)
     if var == "brasas":
-        _buche_brasa(C, cuerpo, panza, pap)
+        _brasas_sapo(C, cuerpo, panza, brazos, manos)
+    if var == "gel":
+        _sombras_charca(C)
     # los ojos en sus cúpulas de piedra: uno entornado de galán, el otro guiñado
     iris = {None: ["#fffbd0", "#ffe070", "#f0b030", "#c87818", "#8a4a10", "#4a2408"],
             "gel": ["#f8ffd0", "#e0f880", "#b4e040", "#7cb020", "#4a7414", "#24400a"],
@@ -585,8 +623,9 @@ def sapo(var=None):
     for x, y in gui: C.rgb[C.elipse(x, y, 0.9, 0.9)] = rgb(TINTA)
     C.trazo([(91.4, 28.4), (93.4, 26.8)], TINTA); C.trazo([(90.6, 27.2), (92.0, 25.2)], TINTA)    # pestañita del guiño
     C.trazo(curva([(75, 22.4), (82, 20.0), (90, 21.4)], 4, cerrada=False), PG[8], solo=cuerpo)
-    # moflete de orgullo, en el lado de la luz
-    C.tinte(C.elipse(32, 46, 4.6, 2.6) & cuerpo, "#d88a70" if var != "brasas" else "#ff6a3a", 0.3)
+    # dos coloretes de orgullo, dentro de la cara, bajo los ojos y simétricos
+    for x0 in (42.0, 86.0):
+        C.tinte(C.elipse(x0, 39.6, 4.0, 2.0) & cuerpo, "#d88a70" if var != "brasas" else "#ff6a3a", 0.32)
     # la panza pulida brilla, y él lo sabe: un brillo pequeño de canto rodado y sus destellos
     C.rgb[C.elipse(51.6, 70.6, 1.6, 1.0) & panza] = rgb("#ffffff")
     estrella(C, 49, 69, 2)
@@ -613,47 +652,105 @@ def mano_cadera(C, X, d, f, PG):
         nuevo = mm & ~dedos_m; Id[nuevo] = Ii[nuevo]; dedos_m |= mm; ejes.append((a, b, ux, uy))
     mano = dorso | dedos_m
     I = np.where(dedos_m & ~dorso, Id, C.I_esfera(wx - 1, wy - 1.2, 4.8, 4.4, spec=0.2))
-    C.pieza(mano, C.color(np.clip(I * f, 0, 1), PG, dither=0.2), perfil=PG[9])
+    C.pieza(mano, C.color(np.clip(I * f, 0, 1), PG, dither=0.2), perfil=PG[9]); mano_m = mano
     for (a, b, ux, uy), (a2, b2, ux2, uy2) in zip(ejes, ejes[1:]):                     # surcos entre dedo y dedo
         mx, my = (ux + ux2) / 2, (uy + uy2) / 2; n = math.hypot(mx, my); mx, my = mx / n, my / n
         C.trazo([(wx + mx * 3.6, wy + my * 3.6), (wx + mx * 9.0, wy + my * 9.0)], PG[9], solo=mano)
     for a, b, ux, uy in ejes:
         C.px([(wx + ux * 3.0 - 0.6, wy + uy * 3.0 - 0.8)], PG[1])                      # nudillo con luz
         C.px([(b[0] - 0.8, b[1] - 1.0)], PG[2])                                        # luz en la yema
+    return mano_m
 
 
-def _brasas_sapo(C, cuerpo, panza, rnd, rs):
-    """Carbón: las aristas de las facetas se abren en grietas al rojo, sobre todo hacia abajo, donde quema más."""
-    from villanos_hd import grietas_ardientes
-    grietas_ardientes(C, cuerpo & ~panza, [[(30, 60), (34, 66), (32, 72), (36, 78)], [(98, 60), (94, 66), (97, 72)],
-                                           [(58, 18), (62, 22), (60, 26)], [(88, 40), (92, 46)], [(40, 40), (36, 44)],
-                                           [(72, 36), (76, 40), (74, 44)]], ancho=1.4, alcance=4)
-    # ceniza clara en los altos de la cabeza (la costra que se enfría arriba)
-    for x, y in ((40, 18), (46, 16), (86, 17), (80, 18), (64, 23), (58, 22)):
-        C.px([(x, y), (x + 1, y)], "#b8a8b0")
+OJOS_SAPO = None
 
 
-def _buche_brasa(C, cuerpo, panza, pap):
-    """El buche al rojo (la bolsa de la garganta, bajo la boca) y la panza de carbón con las grietas encendidas; el
-    calor tiñe el carbón de alrededor."""
-    rs = np.random.RandomState(43)
-    sem = np.array([(rs.uniform(38, 90), rs.uniform(60, 98)) for _ in range(7)])
-    dv = np.sqrt((C.xx[..., None] - sem[:, 0]) ** 2 + (C.yy[..., None] - sem[:, 1]) ** 2)
-    ds = np.sort(dv, axis=2)
-    junta = panza & ((ds[..., 1] - ds[..., 0]) < 1.1) & ndimage.binary_erosion(panza, iterations=2)
-    junta &= ndimage.gaussian_filter(rs.rand(C.h, C.w), 2.0) > 0.47                     # grietas partidas, no una red
-    from villanos_tramo3 import grietas_juntas
-    grietas_juntas(C, junta, panza)
-    buche = cuerpo & C.elipse(64, 63.4, 19, 7.6)
-    d = ndimage.distance_transform_edt(~buche); halo = cuerpo & ~buche & (d < 4)
-    f = np.clip(1 - d / 4, 0, 1)[halo] * 0.55
-    C.rgb[halo] = (C.rgb[halo] * (1 - f[:, None]) + np.array(rgb("#d8401a")) * f[:, None]).astype(np.uint8)
-    I = np.clip(C.I_esfera(60, 61, 20, 9, spec=0.5, brillo=8) * 0.75 + 0.25, 0, 1)
-    pinta(C, buche, C.color(I, BRASA, dither=0.3))
-    C.rgb[buche & ~np.roll(buche, -1, 0)] = rgb(BRASA[6])
-    for x, y in ((70, 66), (76, 63), (52, 66)):                                         # escamitas de costra
-        C.px([(x, y), (x + 1, y)], CARBON[4])
-    C.rgb[C.elipse(56, 60.6, 1.6, 0.9) & buche] = rgb("#ffffff")
+def _fuera_cara(C):
+    """Lo que no se toca al pasar el material nuevo: los ojos y la boca."""
+    return ~(C.elipse(44, 28.2, 9.4, 8.4) | C.elipse(84, 29, 9.4, 6) | C.poly(curva([(28, 48), (60, 54), (96, 43), (97, 49), (60, 59.4), (28, 52.6)], 4)))
+
+
+def _mezcla(C, m, color, f):
+    """Mezcla el color con un factor por píxel (f: mapa 0..1)."""
+    f = f[m][:, None]; C.rgb[m] = (C.rgb[m] * (1 - f) + np.array(rgb(color), float) * f).astype(np.uint8)
+
+
+def _brasas_sapo(C, cuerpo, panza, brazos, manos):
+    """El Sapo de brasas: la misma roca de C30 en las luces, chamuscada y oscurecida solo alrededor de las grietas de
+    brasa y en la barriga; el brillo repartido por las grietas (nada de óvalo liso), reflejos naranjas cálidos en la
+    roca cercana y un rebote naranja en los dedos y en la cara interna de los brazos. El buche, al rojo bajo la costra."""
+    sil = (C.dueno >= 0) & _fuera_cara(C)
+    rb = np.random.RandomState(431)
+    br = np.zeros((C.h, C.w), bool)
+    for pts in ([(28, 58), (32, 64), (30, 70), (34, 77), (33, 84)], [(100, 56), (96, 62), (99, 68), (97, 75)],
+                [(60, 19), (63, 24), (61, 29), (64, 35)], [(90, 37), (94, 43), (92, 49)], [(37, 36), (33, 41), (34, 45)],
+                [(40, 95), (46, 100), (45, 104)], [(86, 98), (91, 94), (95, 96)], [(22, 88), (26, 93), (24, 99)],
+                [(105, 87), (102, 93), (104, 98)], [(72, 40), (76, 44), (75, 48)]):
+        for a, b in zip(pts, pts[1:]): br |= C.capsula(a, b, 0.75)
+    for pts in ([(45, 62), (49, 67), (48, 72), (54, 77), (55, 83), (60, 89)], [(74, 58), (77, 64), (83, 67), (85, 73), (89, 78)]):
+        for a, b in zip(pts, pts[1:]): br |= C.capsula(a, b, 0.75)                     # las dos grietas de la panza, que ahora arden
+    # juntas de la panza y del buche, partidas: más grietas abajo, donde quema más
+    sem = np.array([(rb.uniform(40, 90), rb.uniform(58, 98)) for _ in range(9)])
+    dv = np.sqrt((C.xx[..., None] - sem[:, 0]) ** 2 + (C.yy[..., None] - sem[:, 1]) ** 2); ds = np.sort(dv, axis=2)
+    jun = panza & ((ds[..., 1] - ds[..., 0]) < 1.0) & ndimage.binary_erosion(panza, iterations=2)
+    jun &= ndimage.gaussian_filter(rb.rand(C.h, C.w), 2.0) > 0.5
+    buche = cuerpo & C.elipse(64, 63.6, 18, 7.0)
+    semb = np.array([(rb.uniform(48, 80), rb.uniform(58, 69)) for _ in range(7)])
+    dvb = np.sqrt((C.xx[..., None] - semb[:, 0]) ** 2 + (C.yy[..., None] - semb[:, 1]) ** 2 * 2.2); dsb = np.sort(dvb, axis=2)
+    junb = buche & ((dsb[..., 1] - dsb[..., 0]) < 1.1) & (ndimage.gaussian_filter(rb.rand(C.h, C.w), 1.4) > 0.42)
+    br = (br | jun | junb) & sil
+    # chamuscado: el carbón se come la roca cerca de las grietas y en la barriga; las luces lejanas siguen siendo roca
+    d = ndimage.distance_transform_edt(~br)
+    f = np.clip(1 - d / 7, 0, 1) ** 0.9 * 0.82
+    f = np.maximum(f, np.where(panza, 0.58, 0)); f = np.maximum(f, np.where(buche, 0.66, 0))
+    f = ndimage.gaussian_filter(f, 0.8)
+    _mezcla(C, sil & ~br, "#2a1a20", f)
+    # el buche, al rojo bajo la costra: un resplandor que se apaga hacia el borde, sin canto duro
+    gb = np.clip(1 - ((C.xx - 63) / 19) ** 2 - ((C.yy - 63.6) / 8.4) ** 2, 0, 1) ** 0.8
+    _mezcla(C, sil & cuerpo & ~br & (gb > 0), "#b8301a", gb * 0.55)
+    # reflejos cálidos: la roca junto a la grieta se tiñe de naranja, y las luces de la roca se calientan
+    halo = sil & ~br & (d < 3.2)
+    _mezcla(C, halo, "#e0581e", np.clip(1 - d / 3.2, 0, 1) * 0.55)
+    L = C.rgb.astype(float).mean(axis=2) / 255
+    _mezcla(C, sil & (L > 0.62) & ~br, "#ffc890", np.full((C.h, C.w), 0.22))
+    # rebote naranja de la barriga en los dedos y en la cara interna de los brazos
+    reb = np.clip(1 - np.abs(C.xx - 64) / 34, 0, 1) * np.clip((C.yy - 60) / 18, 0, 1)
+    _mezcla(C, (manos | brazos) & sil & ~br, "#ff7a2a", np.clip(reb * 0.55 + np.where(manos, 0.12, 0), 0, 0.5))
+    # las grietas: borde rojo, cuerpo naranja y núcleo amarillo donde la grieta es más ancha
+    C.rgb[br] = rgb(BRASA[4])
+    nuc = br & (np.roll(br, 1, 0) | np.roll(br, 1, 1)) & (np.roll(br, -1, 0) | np.roll(br, -1, 1))
+    C.rgb[nuc] = rgb(BRASA[3])
+    C.rgb[nuc & ndimage.binary_erosion(br, iterations=1)] = rgb(BRASA[1])
+    C.rgb[nuc & (gb > 0.35)] = rgb(BRASA[1])                                             # el buche, lo más caliente
+    for x, y in ((70, 66), (56, 61), (77, 62)):                                         # escamitas de costra sobre el buche
+        C.px([(x, y), (x + 1, y)], CARBON[5])
+    for x, y in ((40, 18), (46, 16), (86, 17), (80, 18), (64, 23)):                      # ceniza clara en los altos
+        C.px([(x, y)], "#d8ccc4")
+
+
+def _sombras_charca(C):
+    """Rey sapo: la roca de C30 se queda en la luz; el verde de charca entra solo en las sombras y en el rebote de
+    abajo, que viene del charco de baba."""
+    sil = (C.dueno >= 0) & _fuera_cara(C)
+    L = C.rgb.astype(float).mean(axis=2) / 255
+    _mezcla(C, sil, "#2c4e26", np.clip((0.46 - L) / 0.46, 0, 1) * 0.5)
+    _mezcla(C, sil & (C.yy > 92), "#7ac040", np.clip((C.yy - 92) / 18, 0, 1) * 0.3)
+
+
+def _charco_baba(C):
+    """El charco de baba bajo los pies: goterones redondos que se juntan (no una banda), con el canto claro, un
+    brillo largo y gotas sueltas alrededor."""
+    lob = [(16, 107.6, 5, 2.6), (28, 107.0, 6.4, 3.4), (40, 107.8, 5.4, 2.6), (52, 106.4, 7, 4.0), (64, 105.4, 9, 5.0),
+           (77, 106.2, 7, 4.2), (89, 107.6, 5.4, 2.8), (100, 107.0, 6.4, 3.4), (111, 108.0, 4.4, 2.4)]
+    charco, Ich = union_I(C, lob, spec=0.5, mezcla=0.7)
+    I = np.clip(Ich * 0.65 + 0.12, 0, 1)
+    C.pieza(charco, C.color(I, BABA, dither=0.3), perfil=BABA[7])
+    for x, y, r in ((8.0, 109.0, 1.8), (120.0, 109.2, 1.7), (3.6, 108.6, 1.1), (124.8, 108.8, 1.0), (66.0, 98.6, 1.2)):   # gotas sueltas
+        g = C.elipse(x, y, r * 1.2, r)
+        C.pieza(g, C.color(np.clip(C.I_esfera(x - 0.4, y - 0.5, r * 1.3, r * 1.1, spec=0.6) * 0.8 + 0.2, 0, 1), BABA, dither=0), perfil=BABA[7])
+    C.rgb[charco & ~np.roll(charco, 1, 0) & np.roll(charco, -1, 0)] = rgb(BABA[1])
+    for x0, x1, y in ((24, 29, 104.8), (48, 53, 103.8), (58, 66, 101.6), (96, 101, 104.8)):                 # brillos
+        C.trazo([(x0, y), (x1, y - 0.4)], "#ffffff", solo=charco)
 
 
 def _baba_rey(C, cuerpo, rnd):
@@ -666,6 +763,12 @@ def _baba_rey(C, cuerpo, rnd):
                         (32, 22, 9, 2.6), (97, 23, 11, 2.8),                           # de las cúpulas
                         (46, 55.6, 6, 2.4), (62, 57.6, 9, 2.8), (82, 54.4, 5, 2.2)], rnd)   # de la boca
     baba = (top | chorros) & ~(C.yy > 80)
+    # la roca mojada junto a la baba: más oscura y verdosa, con algún brillo de humedad
+    d = ndimage.distance_transform_edt(~baba); moj = (C.dueno >= 0) & ~baba & (d < 4.5) & _fuera_cara(C)
+    _mezcla(C, moj, "#3e6a2c", np.clip(1 - d / 4.5, 0, 1) * 0.42)
+    rw = np.random.RandomState(371)
+    ys, xs = np.where(moj & (d > 1.5) & (d < 3) & (C.yy > 30))
+    for k in rw.choice(len(xs), min(8, len(xs)), replace=False): C.px([(xs[k], ys[k])], "#e4f4c8")
     pinta_baba(C, baba)
     for x, y in ((40, 18), (60, 22), (88, 18), (64, 38), (97, 32), (61, 64)):              # brillos y burbujas
         C.px([(x, y)], "#ffffff")
