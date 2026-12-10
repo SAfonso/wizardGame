@@ -2360,6 +2360,18 @@ def _tramo3(k):
 
 GUIONES.update({k: _tramo3(k) for k in ("V_MURC_BRASAS", "V_CUBITO", "B_OJO", "V_ESC_CRISTAL", "V_LIMO", "B_GIGANTE", "V_CAZO_COBRE")})
 
+
+
+def _tramo4(k):
+    """Los villanos 26–33 están en villanos_tramo4.py; se cargan al pedirlos."""
+    def f():
+        import villanos_tramo4
+        return villanos_tramo4.GUIONES4[k]()
+    return f
+
+
+GUIONES.update({k: _tramo4(k) for k in ("C26", "C27", "C29", "C30", "B_NUBE", "B_TORRE")})
+
 if __name__ == "__main__":
     import sys
     for k in (sys.argv[1:] or list(GUIONES)):

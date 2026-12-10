@@ -355,9 +355,11 @@ def anguila():
     C.rgb[cola & ~ndimage.binary_erosion(cola) & (C.xx > 121)] = rgb(ALETA[1])                    # canto fino y claro
     # ---- el cuerpo: un tubo que se estrecha; lomo azul oscuro, vientre claro, brillo húmedo
     m, t, lado, I, (sx_, sy_, snx, sny, st) = _tubo_espina(C, espina, r_fn)
-    col = C.color(np.clip(I * 0.66, 0, 1), ANG, dither=0.3)
+    # junto a la cabeza el lomo sigue en el azul marino de la cabeza y se aclara poco a poco hacia el cuerpo
+    g = np.clip((t - 0.04) / 0.26, 0, 1) ** 0.8
+    col = C.color(np.clip(I * (0.4 + 0.26 * g), 0, 1), ANG, dither=0.3)
     vient = m & (lado > 0.35)
-    cv = C.color(np.clip(I * 0.8 + 0.25, 0, 1), VIENTRE, dither=0.3)
+    cv = C.color(np.clip(I * 0.8 + 0.25 - 0.18 * (1 - g), 0, 1), VIENTRE, dither=0.3)
     col[vient] = cv[vient]
     # la cresta dorsal: una aleta fina y ondulada que crece del propio lomo (sin tinta entre los dos: es un solo tubo)
     xs_, ys_ = sx_, sy_
@@ -383,7 +385,7 @@ def anguila():
     brillo = m & (np.abs(lado + 0.55) < 0.1) & (t < 0.9) & (np.sin(t * 60) > -0.4)
     C.rgb[brillo] = rgb(ANG[0])
     # ---- las rayas que chisporrotean: bandas de luz eléctrica que cruzan el lomo, con su halo en la piel
-    rayas = np.zeros((C.h, C.w), bool)
+    rayas = np.zeros((C.h, C.w), bool); fuerza = np.zeros((C.h, C.w))
     for tc in (0.16, 0.28, 0.40, 0.52, 0.64, 0.76, 0.88):
         k = int(tc * (len(sx_) - 1))
         x0, y0, nx0, ny0 = sx_[k], sy_[k], snx[k], sny[k]
@@ -392,12 +394,17 @@ def anguila():
         r0 = r_fn(tc)
         a = (x0 - nx0 * r0 * 1.1, y0 - ny0 * r0 * 1.1); mid = (x0 + tx0 * r0 * 0.45 - nx0 * r0 * 0.2, y0 + ty0 * r0 * 0.45 - ny0 * r0 * 0.2)
         b = (x0 - tx0 * 0.2 + nx0 * r0 * 0.3, y0 - ty0 * 0.2 + ny0 * r0 * 0.3)
-        rayas |= (C.capsula(a, mid, 1.0) | C.capsula(mid, b, 1.0)) & m & (lado < 0.4)
-    dd = ndimage.distance_transform_edt(~rayas)
+        r1 = (C.capsula(a, mid, 1.0) | C.capsula(mid, b, 1.0)) & m & (lado < 0.4)
+        rayas |= r1; fuerza[r1] = np.clip((tc - 0.08) / 0.3, 0, 1)                  # las primeras chispas, apenas encendidas
+    dd, (iy, ix) = ndimage.distance_transform_edt(~rayas, return_indices=True)
+    fz = fuerza[iy, ix]
     halo = m & (dd < 3.4) & ~rayas
-    f = np.clip(1 - dd / 3.4, 0, 1)[halo] * 0.6
+    f = (np.clip(1 - dd / 3.4, 0, 1) * 0.6 * fz)[halo]
     C.rgb[halo] = (C.rgb[halo] * (1 - f[:, None]) + np.array(rgb(CHISPA[3])) * f[:, None]).astype(np.uint8)
-    C.rgb[rayas] = rgb(CHISPA[2]); C.rgb[rayas & ndimage.binary_erosion(rayas | ~m)] = rgb(CHISPA[0])
+    fr = fuerza[rayas][:, None]
+    C.rgb[rayas] = (C.rgb[rayas] * (1 - fr) + np.array(rgb(CHISPA[2])) * fr).astype(np.uint8)
+    C.rgb[rayas & ndimage.binary_erosion(rayas | ~m) & (fuerza > 0.75)] = rgb(CHISPA[0])
+    cuerpo_rgb = C.rgb.copy(); i_cuerpo = len(C.piezas) - 1
     # ---- aleta del pecho, detrás de la cabeza
     pec = C.poly(curva([(44, 46), (50, 47), (54, 54), (50, 58), (44, 54)], 5))
     C.pieza(pec, C.color(np.clip(0.8 - np.abs(np.sin((C.xx - C.yy) / 1.8)) * 0.3, 0, 1), ALETA, dither=0.2), perfil=ALETA[6])
@@ -408,6 +415,14 @@ def anguila():
     gar = cab & (C.yy > 37 + (C.xx - 30) * 0.12)
     colc[gar] = C.color(np.clip(Ic * 0.8 + 0.25, 0, 1), VIENTRE, dither=0.3)[gar]
     C.pieza(cab, colc, perfil=ANG[10])
+    # la nuca se funde con el cuerpo: sin perfil ni sombra de contacto entre los dos, y el color pasa de uno a otro
+    # a lo largo de unos píxeles (la cabeza y el cuerpo son la misma pieza)
+    solo_cuerpo = m & ~cab
+    db = ndimage.distance_transform_edt(~solo_cuerpo)
+    junta = cab & m & (C.xx > 30) & (db < 8)
+    C.dueno[cab] = i_cuerpo
+    w = (np.clip(1 - db / 8, 0, 1) ** 0.8 * 0.75)[junta][:, None]
+    C.rgb[junta] = (C.rgb[junta] * (1 - w) + cuerpo_rgb[junta] * w).astype(np.uint8)
     # boca: un tajo ancho en cuña que se abre hacia el morro, garganta oscura y lengua
     boca = C.poly(curva([(3, 33), (14, 34.6), (26, 36.4), (31, 37.6), (25, 40.8), (14, 43.4), (5, 42.6)], 6))
     yb = np.clip((C.xx - 3) / 28, 0, 1)

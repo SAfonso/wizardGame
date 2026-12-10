@@ -182,7 +182,8 @@ def cubito():
     nuevo = np.clip(v * frio * 0.9 + claro * np.clip(lum - 0.55, 0, 1) * 0.5 + np.array([4, 12, 26]), 0, 255)
     sin_ojos = roca.copy()
     for x0 in (46, 82): sin_ojos &= ~C.elipse(x0, 58.5, 10.6, 9.4)
-    C.rgb[sin_ojos] = nuevo[sin_ojos].astype(np.uint8)
+    # toda la roca, también el párpado plano y la cuenca: los ojos se vuelven a pintar enteros en el paso 6
+    C.rgb[roca] = nuevo[roca].astype(np.uint8)
     # 2) costra de hielo vidriado por arriba y por la izquierda: lámina translúcida con su canto y un brillo nítido
     costra = roca & (C.yy < 40 + (C.xx - 64) * 0.08 + 4 * np.sin(C.xx / 9)) | (roca & (C.xx < 20 + 3 * np.sin(C.yy / 4.5) + (C.yy - 40) * -0.08) & (C.yy < 74))
     costra &= sin_ojos
@@ -271,6 +272,47 @@ def drusa(C, x, y, angs, rnd):
         prisma(C, (x + math.cos(a) * -1.2, y + math.sin(a) * -1.2), a, L, W)
 
 
+def desconchon(C, x, y, angs, rnd, cap, rx=7.6, ry=5.2):
+    """Cristales que asoman de un desconchón de la chapa: un trozo de chapa saltado de borde mellado, con el grosor
+    de la chapa a la vista (la pared de arriba a la izquierda en sombra, la de abajo a la derecha con luz), un labio
+    levantado, grietas que salen de él y los prismas brotando de dentro, con su cara de la luz arriba a la izquierda
+    y sombra de contacto sobre el fondo del agujero y la chapa."""
+    rs = np.random.RandomState(rnd.randrange(10 ** 6))
+    pts = []
+    for k in range(11):
+        a = 2 * math.pi * k / 11 + rs.uniform(-0.15, 0.15); r = 1 + rs.uniform(-0.28, 0.12) * (1 if k % 2 else 0.4)
+        pts.append((x + math.cos(a) * rx * r, y + math.sin(a) * ry * r))
+    hueco = C.poly(pts) & cap
+    # la pared de la chapa, dentro del borde: arriba a la izquierda en sombra, abajo a la derecha con luz
+    canto = hueco & ~ndimage.binary_erosion(hueco)
+    sombra_c = canto & (((C.xx - x) / rx + (C.yy - y) / ry) < 0.2)
+    pinta(C, hueco, C.color(np.clip(0.2 + (C.yy - y + ry) / (2 * ry) * 0.12, 0, 1), CRISTAL, dither=0.2))
+    fondo = hueco & ~ndimage.binary_dilation(canto)
+    C.rgb[fondo] = rgb("#1e1030")
+    C.rgb[sombra_c] = rgb("#140a20")
+    C.rgb[canto & ~sombra_c] = rgb(HOJA_V[3])
+    C.rgb[canto & ~sombra_c & (((C.xx - x) / rx + (C.yy - y) / ry) > 0.9)] = rgb(HOJA_V[1])
+    # alrededor: la chapa se ha abombado al saltar; borde de arriba a la izquierda claro, sombra hacia abajo a la derecha
+    fuera = ndimage.binary_dilation(hueco, iterations=1) & ~hueco & cap
+    C.rgb[fuera & (((C.xx - x) / rx + (C.yy - y) / ry) < -0.3) & (rs.rand(C.h, C.w) < 0.6)] = rgb(HOJA_V[1])
+    C.oscurece(fuera & (((C.xx - x) / rx + (C.yy - y) / ry) > 0.6), 0.72)
+    # grietas que salen del desconchón: surco oscuro y el labio de abajo con luz
+    for a in (rs.uniform(2.6, 3.0), rs.uniform(-0.5, -0.1), rs.uniform(1.2, 1.7)):
+        L = rs.uniform(3.5, 5.5); x0, y0 = x + math.cos(a) * rx * 0.95, y + math.sin(a) * ry * 0.95
+        q = [(x0, y0), (x0 + math.cos(a + 0.4) * L * 0.5, y0 + math.sin(a + 0.4) * L * 0.5), (x0 + math.cos(a - 0.2) * L, y0 + math.sin(a - 0.2) * L)]
+        C.trazo([(u + 0.8, v + 0.8) for u, v in q], HOJA_V[6], solo=cap & ~ndimage.binary_dilation(hueco))   # el lado en sombra
+        C.trazo(q, HOJA_V[9], solo=cap & ~hueco)
+    # los cristales, de dentro afuera: la base queda en el fondo del agujero
+    for a, L, W in angs:
+        prisma(C, (x + math.cos(a) * -0.4, y + 1.8 + math.sin(a) * -0.4), a, L, W)
+    # el labio de chapa de abajo, levantado, tapa la base de los cristales: salen de dentro
+    lab = C.poly([(x - rx * 0.95, y + ry * 0.15), (x - rx * 0.4, y + ry * 0.55), (x + rx * 0.3, y + ry * 0.6), (x + rx * 0.95, y + ry * 0.1),
+                  (x + rx * 1.0, y + ry * 0.55), (x + rx * 0.4, y + ry * 1.15), (x - rx * 0.4, y + ry * 1.1), (x - rx * 1.0, y + ry * 0.6)]) & cap
+    It = np.clip(0.85 - (C.yy - y - ry * 0.3) / (ry * 0.9) * 0.45 - (C.xx - x) / rx * 0.15, 0, 1)
+    C.pieza(lab, C.color(It, HOJA_V, dither=0.2), perfil=HOJA_V[8])
+    C.rgb[_borde_hacia(lab, 0, -1) & lab] = rgb(HOJA_V[0])
+
+
 def esc_cristal():
     """El escarabajo de hojalata (T12 arreglado), la misma forma y la misma chapa, pulida como un espejo: los
     reflejos y las sombras tiran a violeta, y del caparazón le brotan drusas de cristales violeta. El Relumbrón
@@ -286,9 +328,12 @@ def esc_cristal():
         for x, y, angs in [(33, 31, [(-2.25, 17, 3.6), (-1.7, 12, 2.8), (-2.85, 9, 2.4)]),
                            (50, 22, [(-1.8, 15, 3.4), (-1.3, 10, 2.6), (-2.3, 9, 2.4)]),
                            (80, 22, [(-1.35, 15, 3.4), (-1.85, 10, 2.6), (-0.85, 9, 2.4)]),
-                           (96, 32, [(-0.9, 17, 3.6), (-1.45, 12, 2.8), (-0.3, 9, 2.4)]),
-                           (89, 52, [(-0.55, 10, 2.6), (-1.05, 7, 2.0)]), (39, 52, [(-2.6, 10, 2.6), (-2.1, 7, 2.0)])]:
+                           (96, 32, [(-0.9, 17, 3.6), (-1.45, 12, 2.8), (-0.3, 9, 2.4)])]:
             drusa(C, x, y, angs, rnd)
+        # en el centro de cada élitro, los cristales asoman de un desconchón de la chapa
+        for x, y, angs in [(39, 50, [(-2.0, 11, 2.8), (-1.45, 8, 2.2), (-2.6, 7, 2.0)]),
+                           (89, 50, [(-1.15, 11, 2.8), (-1.7, 8, 2.2), (-0.55, 7, 2.0)])]:
+            desconchon(C, x, y, angs, rnd, cap)
 
     def cara(C, cab):
         for x0, s_ in ((56.4, 1), (71.6, -1)):
@@ -698,46 +743,130 @@ GUIONES3["B_OJO"] = ojo_volador
 
 
 # ---------------------------------------------------------------- 24 B_GIGANTE gigante de piedra (144x168)
-PIEDRA_G = tonos(["#d8d0bc", "#b4aa94", "#8e8470", "#6c6454", "#4e483c", "#34302a", "#201c18"], 11)
+# roca con cambio de matiz: luces de arena cálida, sombras que se enfrían hacia el violeta
+PIEDRA_G = tonos(["#ece2c8", "#cbbf9f", "#a89c80", "#877d68", "#686056", "#4c4650", "#33303e", "#1e1c28"], 11)
 NUBE_G = tonos(["#ffffff", "#eeeaf8", "#d4cee6", "#b0a8cc", "#8a82aa", "#686088"], 9)
 OJO_G = ["#fffce0", "#fff0a0", "#f4d860", "#d8b030", "#a07a18", "#5a400a"]
-
-
-def bloque(C, pts, rnd, n=4, f=1.0, ramp=PIEDRA_G, perfil=True):
-    """Un bloque de piedra tallado y gastado: contorno curvo con las esquinas comidas, caras (facetas) que reciben la
-    luz cada una a su manera sobre el volumen del bloque, aristas con la luz a trozos, poros y algún desconchón."""
-    m = C.poly(curva(pts, 6))
-    ys, xs = np.where(m)
-    if not len(xs): return m
-    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
-    sem = [(rnd.uniform(x0, x1), rnd.uniform(y0, y1)) for _ in range(n)]
-    S = np.array(sem); d = np.sqrt((C.xx[..., None] - S[:, 0]) ** 2 + (C.yy[..., None] - S[:, 1]) ** 2)
-    cel = np.argmin(d, axis=2); ds = np.sort(d, axis=2)
-    nx = np.zeros_like(C.xx); ny = np.zeros_like(C.xx)
-    for k in range(n):
-        nx[cel == k] = rnd.uniform(-0.6, 0.4); ny[cel == k] = rnd.uniform(-0.6, 0.3)
-    I = C._I(nx, ny, np.ones_like(nx), spec=0.08) * 0.45 + C.I_borde(m, R=6) * 0.6
-    C.pieza(m, C.color(np.clip(I * f, 0, 1), ramp, dither=0.4), perfil=ramp[9] if perfil else None)
-    arista = m & ((ds[..., 1] - ds[..., 0]) < 1.0) & ndimage.binary_erosion(m, iterations=2)
-    C.rgb[arista & (rs_(C, rnd) < 0.7)] = rgb(ramp[1] if f > 0.8 else ramp[3])
-    C.rgb[np.roll(arista, 1, 0) & m & ~arista] = rgb(ramp[7])
-    filo = m & ~np.roll(m, 1, 0) & ~np.roll(m, 1, 1)                                 # canto de arriba a la izquierda, a trozos
-    C.rgb[filo & (rs_(C, rnd) < 0.75)] = rgb(ramp[0] if f > 0.8 else ramp[2])
-    for _ in range(int(len(xs) / 40)):                                              # poros y motas
-        k = rnd.randrange(len(xs)); C.px([(xs[k], ys[k])], rnd.choice([ramp[7], ramp[8], ramp[2]]))
-    return m
 
 
 def rs_(C, rnd):
     return np.random.RandomState(rnd.randrange(10 ** 6)).rand(C.h, C.w)
 
 
-def nube(C, bollos, rnd):
+def roca_g(C, pts, rnd, n=5, f=1.0, mordiscos=(), grietas=2, ramp=PIEDRA_G, perfil=True, R=7):
+    """Un bloque de roca del gigante (como la Piedrecita): el canto irregular con esquinas comidas, facetas que
+    reciben la luz cada una a su manera sobre el volumen del bloque, aristas con la luz a trozos, grietas con su
+    lado en sombra y su labio con luz, desconchones y roca porosa. mordiscos: (x, y, r) que se come del contorno."""
+    rs = np.random.RandomState(rnd.randrange(10 ** 6))
+    m0 = C.poly(curva(pts, 6))
+    sd = ndimage.distance_transform_edt(m0) - ndimage.distance_transform_edt(~m0)
+    ruido = ndimage.gaussian_filter(rs.rand(C.h, C.w), 1.3); ruido = (ruido - ruido.mean()) / (ruido.std() + 1e-9)
+    m = (sd + ruido * 1.1) > 0.3                                                    # canto mellado, nunca una regla
+    by, bx = np.where(m0 & ~ndimage.binary_erosion(m0))
+    extra = [(bx[k], by[k], rs.uniform(1.4, 2.6)) for k in rs.choice(len(bx), min(len(bx), 4), replace=False)] if len(bx) else []
+    for (x, y, r) in list(mordiscos) + extra:                                        # esquinas comidas y desconchones del canto
+        bocado = C.elipse(x, y, r * rs.uniform(0.9, 1.3), r * rs.uniform(0.7, 1.0), rot=rs.uniform(0, 3))
+        m &= ~bocado
+    m = ndimage.binary_opening(m) & m0 | (m & ~m0 & ndimage.binary_erosion(ndimage.binary_dilation(m0)))
+    ys, xs = np.where(m)
+    if not len(xs): return m
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max(); cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    w, h = max(1, x1 - x0), max(1, y1 - y0)
+    sem = [(rs.uniform(x0 + 2, x1 - 2), rs.uniform(y0 + 2, y1 - 2)) for _ in range(n)]
+    S = np.array(sem); d = np.sqrt((C.xx[..., None] - S[:, 0]) ** 2 + (C.yy[..., None] - S[:, 1]) ** 2)
+    cel = np.argmin(d, axis=2); ds = np.sort(d, axis=2)
+    nx = np.zeros_like(C.xx); ny = np.zeros_like(C.xx)
+    for k, (sx, sy) in enumerate(sem):                                              # cada faceta, inclinada según su sitio
+        nx[cel == k] = (sx - cx) / w * 0.9 + rs.uniform(-0.3, 0.3)
+        ny[cel == k] = (sy - cy) / h * 0.9 + rs.uniform(-0.35, 0.15)
+    If = C._I(nx, ny, np.ones_like(nx), spec=0.06)
+    Ib = C.I_borde(m, R=R)                                                          # el bloque es un volumen redondeado
+    I = If * 0.5 + Ib * 0.6 + 0.04 - 0.14 * np.clip((C.yy - y0) / h, 0, 1) + 0.12 * (C.w / 2 - C.xx) / C.w   # la luz, de arriba a la izquierda
+    C.pieza(m, C.color(np.clip(I * f, 0, 1), ramp, dither=0.45), perfil=ramp[9] if perfil else None)
+    interior = ndimage.binary_erosion(m, iterations=2)
+    # aristas entre facetas: la faceta que mira a la luz se queda la arista clara; la otra, el filo oscuro
+    arista = interior & ((ds[..., 1] - ds[..., 0]) < 1.0)
+    i2 = np.argsort(d, axis=2)[..., 1]
+    lum = np.array([C._I(np.array(nx[cel == k].mean() if (cel == k).any() else 0), np.array(ny[cel == k].mean() if (cel == k).any() else 0), np.array(1.0)) for k in range(n)])
+    clara = lum[cel] >= lum[i2]
+    trozos = rs.rand(C.h, C.w) < 0.75
+    C.rgb[arista & clara & trozos] = rgb(ramp[1] if f > 0.8 else ramp[3])
+    C.rgb[arista & ~clara & (rs.rand(C.h, C.w) < 0.55)] = rgb(ramp[7])
+    # el canto de arriba a la izquierda recibe la luz a trozos; el de abajo a la derecha, un filo de sombra
+    filo = m & (~np.roll(m, 1, 0) | ~np.roll(m, 1, 1))
+    C.rgb[filo & (rs.rand(C.h, C.w) < 0.7)] = rgb(ramp[0] if f > 0.8 else ramp[2])
+    filo2 = m & ~filo & (~np.roll(m, 2, 0) | ~np.roll(m, 2, 1))
+    C.rgb[filo2 & (rs.rand(C.h, C.w) < 0.35)] = rgb(ramp[1] if f > 0.8 else ramp[3])
+    bajo = m & (~np.roll(m, -1, 0) | ~np.roll(m, -1, 1)) & ~filo
+    C.rgb[bajo & (rs.rand(C.h, C.w) < 0.8)] = rgb(ramp[8])
+    # desconchones: lascas que faltan; la pared de arriba a la izquierda en sombra, el fondo algo más oscuro
+    for _ in range(max(1, int(w * h / 500))):
+        k = rs.randint(len(xs)); px_, py_ = xs[k], ys[k]
+        if not interior[py_, px_]: continue
+        lasca = C.elipse(px_, py_, rs.uniform(2.2, 3.6), rs.uniform(1.4, 2.4), rot=rs.uniform(0, 3)) & interior
+        lasca &= ndimage.gaussian_filter(rs.rand(C.h, C.w), 0.7) < 0.55
+        C.oscurece(lasca, 0.84)
+        C.rgb[lasca & ~np.roll(lasca, 1, 0) | lasca & ~np.roll(lasca, 1, 1)] = rgb(ramp[8])
+        C.rgb[lasca & ~np.roll(lasca, -1, 0) & (rs.rand(C.h, C.w) < 0.8)] = rgb(ramp[2])
+    # grietas: del canto hacia dentro, quebradas; el surco oscuro, su lado en sombra y el labio con luz
+    for _ in range(grietas):
+        k = rs.randint(len(xs))
+        bx_, by_ = xs[k], ys[k]
+        a = math.atan2(cy - by_, cx - bx_) + rs.uniform(-0.7, 0.7); L = rs.uniform(0.25, 0.45) * min(w, h) + 3
+        q = [(bx_, by_)]
+        for j in range(1, 4):
+            a += rs.uniform(-0.6, 0.6); q.append((q[-1][0] + math.cos(a) * L / 3, q[-1][1] + math.sin(a) * L / 3))
+        dentro = m & ~filo
+        C.trazo([(u - 1, v) for u, v in q[:-1]], ramp[7], solo=dentro)                   # el lado en sombra
+        C.trazo(q, ramp[10], solo=dentro)                                               # el surco
+        C.trazo([(u + 1, v + 1) for u, v in q[:-1]], ramp[1] if f > 0.8 else ramp[2], solo=dentro & (rs.rand(C.h, C.w) < 0.7))
+    # roca porosa: hoyitos oscuros con el borde de abajo a la luz, y motas de mineral
+    hoyos = interior & (rs.rand(C.h, C.w) < 0.022)
+    C.rgb[hoyos] = rgb(ramp[8])
+    C.rgb[np.roll(np.roll(hoyos, 1, 0), 1, 1) & interior & ~hoyos & (rs.rand(C.h, C.w) < 0.6)] = rgb(ramp[2])
+    C.rgb[interior & (rs.rand(C.h, C.w) < 0.004)] = rgb("#c8c0d4")
+    return m
+
+
+def contacto(C, m, sobre, n=3, f=0.62):
+    """Sombra de contacto a mano: oscurece lo que hay en 'sobre' justo junto a la máscara m (hueco donde nace)."""
+    dt = ndimage.distance_transform_edt(~m)
+    for k in range(1, n + 1):
+        C.oscurece(sobre & ~m & (dt <= k) & (dt > k - 1), f + (1 - f) * (k - 1) / n)
+
+
+def nube(C, bollos, rnd, perfil=True):
     """Una nube de bocanadas redondas que se solapan, con la luz arriba y la panza en sombra lila."""
     m, I = union_I(C, bollos, spec=0.15, mezcla=0.55)
     I = I * (1 - 0.25 * np.clip((C.yy - min(b[1] for b in bollos)) / 14, 0, 1))
-    C.pieza(m, C.color(np.clip(I * 0.8 + 0.28, 0, 1), NUBE_G, dither=0.35), perfil=NUBE_G[7])
+    C.pieza(m, C.color(np.clip(I * 0.8 + 0.28, 0, 1), NUBE_G, dither=0.35), perfil=NUBE_G[7] if perfil else None)
     return m
+
+
+def puno(C, d, X, rnd):
+    """Un puño de roca cerrado, colgando: la masa de la mano, cuatro dedos doblados con sus nudillos y el pulgar
+    cruzado por delante, del lado del cuerpo."""
+    f = 0.84 if d > 0 else 1.0
+    mano = roca_g(C, [(X(37), 111), (X(55), 108.6), (X(65), 113), (X(67.4), 124), (X(64), 131), (X(48), 132.4), (X(37.4), 128), (X(35.4), 119)],
+                  rnd, 4, f, mordiscos=[(X(66), 111, 2.4)], grietas=1, R=5)
+    # cuatro dedos doblados: rollos de piedra en fila bajo los nudillos, cada uno con su luz y su junta en sombra
+    dedos_ = np.zeros((C.h, C.w), bool)
+    for k in range(4):
+        xc = X(63.2 - k * 6.4); top = 122.4 + k * 0.5; bot = top + 7.4 - abs(k - 1.5) * 0.6
+        dd = C.capsula((xc, top), (xc + d * 0.4, bot), 3.3, 3.0)
+        dedos_ |= dd
+        Id = C.I_cil((xc, top), (xc, bot), 3.4, spec=0.12) * 0.78 + 0.12 - (C.yy - top) / 30
+        C.pieza(dd, C.color(np.clip(Id * f, 0, 1), PIEDRA_G, dither=0.35), perfil=PIEDRA_G[9])
+        # el nudillo: la falange de arriba asoma redonda y pilla la luz
+        nud = C.elipse(xc - 0.8, top + 1.6, 2.0, 1.4) & dd
+        C.rgb[nud] = rgb(PIEDRA_G[1] if f > 0.9 else PIEDRA_G[2])
+        C.rgb[C.elipse(xc + 0.4, top + 4.6, 3.4, 0.6) & dd] = rgb(PIEDRA_G[7])        # el pliegue de la segunda falange
+    # el pulgar: cruza por delante de los dedos desde el lado del cuerpo
+    a, b = (X(37.8), 117), (X(47.6), 125.6)
+    pul = C.capsula(a, b, 3.4, 3.0)
+    C.pieza(pul, C.color(np.clip(C.I_cil(a, b, 3.4, spec=0.12) * 0.8 + 0.14, 0, 1) * f, PIEDRA_G, dither=0.35), perfil=PIEDRA_G[9])
+    C.rgb[C.elipse(b[0] - d * 0.6, b[1] - 0.6, 1.6, 1.2) & pul] = rgb(PIEDRA_G[2])     # la yema, gastada
+    return mano | dedos_ | pul
 
 
 def gigante():
@@ -745,29 +874,44 @@ def gigante():
     # nubes por detrás de la cabeza: la cabeza vive entre ellas
     nube(C, [(30, 20, 10, 7), (42, 14, 11, 8.6), (56, 16, 9, 7), (22, 26, 7, 5), (48, 24, 10, 6)], rnd)
     nube(C, [(96, 14, 10, 7.6), (110, 18, 12, 8.4), (124, 24, 9, 6.4), (102, 25, 10, 6), (118, 29, 7, 4.6)], rnd)
-    # piernas: dos pilares cortos de bloques, con los pies anchos
-    for x0 in (48, 82):
-        bloque(C, [(x0, 118), (x0 + 16, 117), (x0 + 18, 132), (x0 + 17, 146), (x0 + 1, 147), (x0 - 1, 132)], rnd, 3, 0.78)
-        bloque(C, [(x0 - 4, 146), (x0 + 10, 143.6), (x0 + 22, 146), (x0 + 23, 158), (x0 + 20, 165), (x0 + 2, 165.6), (x0 - 5, 162), (x0 - 6, 152)], rnd, 3, 0.9)
-    # brazos: hombro, antebrazo y puño, cada uno un bloque; cuelgan junto al cuerpo
+    # brazos: cada uno, brazo y antebrazo de una pieza que se solapan (sin juntas de muñeco), y el puño; nacen bajo
+    # los hombros y el pecho, que los tapan
+    brazos = np.zeros((C.h, C.w), bool)
     for d in (-1, 1):
-        X = lambda v: 72 + d * v
-        bloque(C, [(X(46), 74), (X(58), 72), (X(62), 86), (X(60), 104), (X(48), 106), (X(44), 90)], rnd, 3, 0.82 if d > 0 else 0.95)
-        bloque(C, [(X(44), 100), (X(60), 100), (X(66), 108), (X(66), 124), (X(58), 132), (X(46), 131), (X(40), 122), (X(40), 108)], rnd, 4, 0.82 if d > 0 else 0.98)
-        for k in range(3):                                                             # nudillos: rebordes del puño
-            y = 114 + k * 5
-            C.trazo([(X(42), y), (X(46), y - 1.6), (X(52), y - 0.6)], PIEDRA_G[7])
-        bloque(C, [(X(36), 50), (X(52), 46), (X(64), 52), (X(66), 66), (X(60), 78), (X(46), 80), (X(36), 70)], rnd, 4, 0.85 if d > 0 else 1.0)
-    # el tronco: un bloque grande de pecho sobre otro de vientre, con la junta en sombra
-    bloque(C, [(40, 96), (72, 94), (104, 96), (106, 108), (102, 121), (72, 123), (42, 121), (38, 108)], rnd, 5, 0.88)
-    bloque(C, [(34, 50), (52, 42), (72, 40), (92, 42), (110, 50), (112, 72), (106, 96), (72, 100), (38, 96), (32, 72)], rnd, 7, 1.0)
-    # musgo en los hombros y en las juntas: matas con hebras
-    for x0, y0, w in [(38, 48, 14), (96, 46, 12), (60, 41, 8), (78, 96, 10), (50, 120, 8)]:
-        for k in range(int(w * 1.4)):
-            x = x0 + rnd.uniform(0, w); y = y0 + rnd.uniform(-1, 2)
-            mechon(C, x, y, -math.pi / 2 + rnd.uniform(-0.7, 0.7), rnd.uniform(1.6, 3.6), 1.4, MUSGO, MUSGO[6])
-    # la cabeza: un bloque más pequeño (está muy lejos, allá arriba), con la frente en saliente
-    cab = bloque(C, [(51, 14), (72, 8.6), (93, 14), (96.4, 30), (93, 46.6), (72, 50), (51, 46.6), (47.6, 30)], rnd, 4, 1.0)
+        X = lambda v, d=d: 72 + d * v
+        f = 0.84 if d > 0 else 1.0
+        brazos |= roca_g(C, [(X(36), 56), (X(52), 53), (X(61), 60), (X(63), 78), (X(61), 97), (X(50), 101), (X(40), 96), (X(37), 76)], rnd, 4, f,
+                         mordiscos=[(X(62), 96, 2.4)], grietas=2)
+        ante = roca_g(C, [(X(40), 88), (X(56), 86), (X(64.6), 93), (X(66), 108), (X(62.6), 117), (X(48), 119), (X(39.6), 112), (X(38.6), 98)], rnd, 4, f,
+                      mordiscos=[(X(65), 92, 2.2), (X(39), 116, 2.0)], grietas=2)
+        brazos |= ante
+        contacto(C, ante, brazos & ~ante, 2, 0.7)
+        brazos |= puno(C, d, X, rnd)
+    # piernas: un pilar corto cada una y el pie ancho delante, con los dedos marcados
+    piernas = np.zeros((C.h, C.w), bool)
+    for x0 in (48, 82):
+        piernas |= roca_g(C, [(x0 - 1, 116), (x0 + 17, 115), (x0 + 19, 130), (x0 + 18, 146), (x0, 147), (x0 - 2, 131)], rnd, 3, 0.8, grietas=2)
+        pie = roca_g(C, [(x0 - 5, 144.6), (x0 + 10, 142), (x0 + 23, 144.6), (x0 + 24.4, 156), (x0 + 21.6, 165), (x0 + 2, 165.8), (x0 - 6, 162), (x0 - 7.2, 151)],
+                     rnd, 4, 0.92, mordiscos=[(x0 - 7, 145, 2.4), (x0 + 24.6, 146, 2.0)], grietas=1, R=5)
+        for xd in (x0 + 4.6, x0 + 10.6, x0 + 16.4):                                    # los dedos: tajos desde abajo
+            C.trazo([(xd, 165.4), (xd + 0.3, 161.4), (xd - 0.2, 159.4)], PIEDRA_G[10], solo=pie)
+            C.trazo([(xd - 1, 165.4), (xd - 0.7, 161.4)], PIEDRA_G[7], solo=pie)
+            C.trazo([(xd + 1, 164.4), (xd + 1.3, 161.6)], PIEDRA_G[2], solo=pie)
+        contacto(C, pie, piernas, 2, 0.7)
+        piernas |= pie
+    # el tronco: el vientre y, encima, el pecho, con la junta en sombra; tapan el nacimiento de brazos y piernas
+    vientre = roca_g(C, [(40, 93), (72, 91), (104, 93), (107.4, 108), (102, 122.4), (72, 124.4), (42, 122.4), (36.6, 108)], rnd, 5, 0.88,
+                     mordiscos=[(37, 121, 2.6), (107, 121, 2.4)], grietas=2)
+    pecho = roca_g(C, [(33, 50), (46, 45), (60, 46), (72, 48), (84, 46), (98, 45), (111, 50), (113.4, 70), (107, 96), (72, 101), (37, 96), (30.6, 70)],
+                   rnd, 7, 1.0, mordiscos=[(31, 96, 3.0), (110, 97, 3.0)], grietas=3, R=9)
+    contacto(C, vientre | pecho, brazos | piernas, 3, 0.6)
+    contacto(C, pecho, vientre, 2, 0.66)
+    # la cabeza: más pequeña (está allá arriba), hundida entre los hombros; la barbilla echa sombra en el pecho
+    cab = roca_g(C, [(49.6, 17), (56, 10.6), (66, 8.4), (74, 9.8), (84, 8.6), (92.6, 12.6), (96.6, 21), (96.2, 34), (93.6, 46), (80, 49.8), (64, 50.2),
+                     (51, 46.6), (48, 36), (47.4, 25)], rnd, 4, 1.0, mordiscos=[(50.2, 10.8, 3.2), (96.4, 11.6, 2.6), (49, 48.6, 2.2)], grietas=1, R=8)
+    bajo_barbilla = ndimage.shift(cab.astype(float), (2.6, 0.8), order=0) > 0
+    C.oscurece(pecho & ~cab & bajo_barbilla, 0.58)
+    C.oscurece(pecho & ~cab & (ndimage.shift(cab.astype(float), (4.4, 1.4), order=0) > 0) & ~bajo_barbilla, 0.8)
     # la cara, de dibujo y altiva: ojos de piedra que miran abajo, entornados de desdén, iris de luz amarilla
     for x0, s in ((62.6, 1), (81.4, -1)):
         C.oscurece(C.elipse(x0, 29.6, 8.6, 7.0) & cab, 0.75)
@@ -777,17 +921,42 @@ def gigante():
     # ceja: una sola losa recta y pesada, apenas arqueada (no se enfada: desprecia)
     ceja = C.poly(curva([(50.4, 23.6), (62, 19.6), (72, 20.6), (82, 19.6), (93.6, 23.6), (90, 26.2), (72, 24.8), (54, 26.2)], 5)) & cab
     C.pieza(ceja, C.color(np.clip(0.95 - (C.yy - 19.6) / 6, 0, 1), PIEDRA_G, dither=0.2), perfil=PIEDRA_G[9])
+    C.rgb[ceja & ~np.roll(ceja, 1, 0) & (rs_(C, rnd) < 0.7)] = rgb(PIEDRA_G[0])
     C.oscurece(np.roll(ceja, 2, 0) & ~ceja & cab, 0.7)
     nariz = C.poly(curva([(70.4, 28), (74, 29), (75.6, 37), (72.4, 39.2), (68.8, 37.8)], 4)) & cab
-    C.pieza(nariz, C.color(C.I_esfera(70.6, 31, 6, 8, spec=0.1), PIEDRA_G, dither=0.2), perfil=PIEDRA_G[9])
-    # boca grande y simple: un tajo de desdén, recto y apretado, con una comisura subida
-    boca = C.poly(curva([(59, 42.0), (66, 42.6), (74, 42.6), (82, 41.4), (86.4, 39.0), (84.6, 42.6), (78, 45.0), (70, 45.6), (62, 44.8)], 4)) & cab
-    pinta(C, boca, C.color(np.clip(0.4 - (C.yy - 42) / 6, 0, 1), PIEDRA_G[5:], dither=0))
-    C.rgb[_borde_hacia(boca, 0, -1) & boca] = rgb("#1e1814")
-    C.rgb[np.roll(boca, 1, 0) & ~boca & cab] = rgb(PIEDRA_G[1])                      # el labio de abajo, con luz
-    C.px([(58.4, 41.6)], "#1e1814")
-    # una nube por delante que le envuelve el cuello y los hombros: entre nubes
-    nube(C, [(42, 42, 7, 4.4), (51, 45, 6, 3.6), (94, 45, 6, 3.6), (102, 41, 7, 4.2)], rnd)
+    C.pieza(nariz, C.color(np.clip(C.I_esfera(70.6, 31, 6, 8, spec=0.1) * 0.8 + 0.22, 0, 1), PIEDRA_G, dither=0.2), perfil=PIEDRA_G[9])
+    C.oscurece(ndimage.shift(nariz.astype(float), (1.6, 1.4), order=0).astype(bool) & ~nariz & cab, 0.7)
+    # boca de dibujo, grande: una abertura oscura torcida en desdén (la comisura de la derecha subida), con dos
+    # dientes de piedra arriba y un labio de roca grueso abajo, que pilla la luz
+    boca = C.poly(curva([(57.4, 41.6), (64, 42.8), (72, 42.8), (80, 41.2), (86.6, 37.6), (86.4, 41.2), (82.4, 45.0), (74, 47.0), (65, 47.0), (59.4, 45.2)], 4)) & cab
+    pinta(C, boca, C.color(np.clip(0.42 - (C.yy - 42) / 7, 0, 1), PIEDRA_G[6:], dither=0.2))
+    C.rgb[boca & (C.yy > 45.0) & (C.xx > 63) & (C.xx < 76)] = rgb("#3a2c2a")           # algo de luz rebotada al fondo
+    C.rgb[_borde_hacia(boca, 0, -1) & boca] = rgb("#16120e")                            # la roca de arriba echa sombra dentro
+    for x0, x1 in ((63.0, 67.4), (68.6, 73.0)):
+        di = C.poly([(x0, 42.6), (x1, 42.6), (x1 - 0.3, 45.2), (x0 + 0.5, 45.4)]) & boca
+        pinta(C, di, C.color(np.clip(0.86 - (C.xx - x0) / (x1 - x0) * 0.35, 0, 1), PIEDRA_G, dither=0))
+        C.rgb[di & ~np.roll(di, -1, 0)] = rgb(PIEDRA_G[5])
+    labio = (ndimage.binary_dilation(boca, iterations=2) & ~boca & cab & (C.yy > 44.4)) | (C.poly(curva([(60, 46.6), (72, 48.6), (82, 46.0), (84, 47.6), (72, 50.4), (61, 48.6)], 4)) & cab & ~boca)
+    pinta(C, labio, C.color(np.clip(0.95 - (C.yy - 45.6) / 4.6 * 0.7, 0, 1), PIEDRA_G, dither=0.25))
+    C.rgb[labio & ~np.roll(labio | boca, 1, 0)] = rgb(PIEDRA_G[0])
+    C.oscurece(np.roll(labio, 1, 0) & ~labio & ~boca & cab, 0.7)
+    C.px([(56.8, 41.0), (87.4, 37.0)], "#16120e")
+    # los hombros: dos peñas que suben a los lados de la cabeza y la tapan por abajo (la cabeza se hunde entre ellos)
+    hombros = np.zeros((C.h, C.w), bool)
+    for d in (-1, 1):
+        X = lambda v, d=d: 72 + d * v
+        hombros |= roca_g(C, [(X(62), 58), (X(57), 43), (X(45), 36), (X(30), 35), (X(22.6), 39), (X(20), 47), (X(23), 56), (X(33), 62), (X(48), 66), (X(60), 66)],
+                          rnd, 5, 1.0 if d < 0 else 0.86, mordiscos=[(X(58), 42, 2.6), (X(21), 40, 2.0)], grietas=2, R=8)
+    contacto(C, hombros, cab | pecho | brazos, 3, 0.58)
+    # musgo en las juntas y en lo alto de los hombros: matas con hebras
+    for x0, y0, w in [(14, 40, 14), (116, 39, 12), (49, 46, 6), (90, 46, 6), (64, 99, 10), (44, 121, 8), (90, 122, 6)]:
+        for k in range(int(w * 1.4)):
+            x = x0 + rnd.uniform(0, w); y = y0 + rnd.uniform(-1, 2)
+            mechon(C, x, y, -math.pi / 2 + rnd.uniform(-0.7, 0.7), rnd.uniform(1.6, 3.6), 1.4, MUSGO, MUSGO[6])
+    # una bocanada que cruza por delante de la coronilla y se deshace en bolas cada vez más pequeñas
+    nube(C, [(42, 18.0, 6.6, 4.4), (49.2, 16.2, 5.6, 3.8), (55.6, 15.2, 4.4, 3.1), (60.8, 14.8, 3.2, 2.4)], rnd)
+    for x, y, r in ((65.6, 14.0, 2.4), (70.0, 14.8, 1.8), (73.8, 13.8, 1.3)):
+        nube(C, [(x, y, r, r * 0.9)], rnd)
     return C
 
 
