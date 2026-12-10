@@ -132,30 +132,85 @@ def cobre_pulido(C, vis, forma):
 
 
 def cardenillo(C, zona, semilla, dens=0.5, metal=None):
-    """Costra de cardenillo metida en una junta o un rincón: grumos con relieve (canto claro arriba a la
-    izquierda, cuerpo verde, canto oscuro abajo a la derecha) que arrojan una sombra fina sobre el cobre;
-    en la sombra del cazo se oscurece."""
-    ru = ruido(C, semilla, 0.9)
-    zona = zona & (ruido(C, semilla + 500, 1.6) > 0.35 - dens * 1.2)            # a trozos: no hace tira
+    """Costra de cardenillo metida en una junta: una masa continua e irregular que engorda y adelgaza a lo
+    largo de la junta (sin trozos sueltos ni pastillas), con relieve (canto claro arriba a la izquierda,
+    cuerpo verde en dos o tres tonos, canto oscuro abajo a la derecha), una sombra fina sobre el cobre y un
+    velo verde translúcido alrededor que la funde con el metal; en la sombra del cazo se oscurece."""
+    ru = ruido(C, semilla, 0.9); rl = ruido(C, semilla + 500, 2.4)
+    if metal is not None: zona = zona & metal
     dt = ndimage.distance_transform_edt(zona)
-    m = zona & (ru + dt * 0.6 > 1.0 - dens * 1.9)
-    m = ndimage.binary_opening(m, structure=np.ones((2, 2))) | (m & ndimage.binary_erosion(zona))
-    m = ndimage.binary_closing(m, structure=np.ones((2, 2))) & zona
-    if metal is not None: m &= metal
+    m = zona & (0.45 * ru + 0.8 * rl + dt * 0.7 > 1.25 - dens * 1.9)
+    m = ndimage.binary_closing(m, structure=[[0, 1, 0], [1, 1, 1], [0, 1, 0]]) & zona
+    lab, n = ndimage.label(m)                                                    # fuera los granos sueltos
+    for j in range(1, n + 1):
+        if (lab == j).sum() < 4: m[lab == j] = False
     if not m.any(): return m
     h = ndimage.gaussian_filter(m.astype(float), 0.8) + 0.25 * ru * m
     gy, gx = np.gradient(h)
     I = C._I(-gx * 2.8, -gy * 2.8, np.ones_like(gx), spec=0.15)
     luz = np.clip(_lum(C.rgb.astype(float)) / 170, 0, 1)
-    col = C.color(np.clip(I * 0.6 + luz * 0.45 - 0.05, 0, 1), VERDIN, dither=0.0)
+    col = C.color(np.clip(I * 0.55 + luz * 0.4 + 0.08 * ru - 0.08, 0, 1), VERDIN, dither=0.5)
     sh = lambda k, d: ndimage.shift(k.astype(float), d, order=0) > 0
-    sombra = sh(m, (1, 1)) & ~m & (C.dueno >= 0)
-    C.oscurece(sombra, 0.62)
+    alrededor = ndimage.binary_dilation(m, iterations=1) & ~m & (C.dueno >= 0)
+    if metal is not None: alrededor &= metal
+    C.tinte(alrededor & (ru > -0.4), VERDIN[4], 0.3)                             # velo: el verde se come el cobre del borde
+    C.oscurece(sh(m, (1, 1)) & ~m & (C.dueno >= 0), 0.7)
     C.rgb[m] = col[m]
     C.rgb[m & ~sh(m, (1, 1)) & (luz > 0.5)] = rgb(VERDIN[1])
     C.rgb[m & ~sh(m, (1, 1)) & (luz <= 0.5)] = rgb(VERDIN[2])                    # canto de arriba a la izquierda
     C.rgb[m & ~sh(m, (-1, -1))] = rgb(VERDIN[5])                                 # canto de abajo a la derecha
     return m
+
+
+def ala_pulida(C, u, w, r, ang, cupula=False):
+    """Intensidad de una chapa redonda pulida vista casi de canto (el ala de la tapa o su cazoleta): el
+    reflejo va en bandas que siguen la elipse; claro arriba a la izquierda, núcleo oscuro hacia abajo a la
+    derecha y, en el filo de la derecha, la luz rebotada cálida del cazo. Todo en tránsitos suaves."""
+    rr = np.clip(r, 0, 1)
+    luz = np.cos(ang - math.radians(-150))                                       # 1 arriba a la izquierda, -1 abajo a la derecha
+    I = 0.46 + 0.2 * luz * rr ** 0.7
+    I = I + 0.2 * np.exp(-((rr - 0.8) / 0.14) ** 2) * np.clip(luz, 0, 1) ** 1.5      # banda clara que sigue la curva
+    I = I - 0.2 * np.exp(-((rr - 0.6) / 0.18) ** 2) * np.clip(-luz + 0.2, 0, 1)      # núcleo oscuro
+    I = I - 0.14 * np.clip(u, 0, 1) ** 1.2                                       # la mitad derecha se apaga poco a poco
+    reb = np.exp(-((rr - 0.95) / 0.07) ** 2) * np.clip(np.cos(ang - math.radians(25)), 0, 1)
+    I = I + 0.24 * reb                                                           # rebote cálido en el filo de la derecha
+    I = I - 0.1 * np.clip((rr - 0.9) / 0.1, 0, 1) * np.clip(np.sin(ang), 0, 1) * (not cupula)   # el filo de delante gira
+    return I + 0.02 * ruido(C, 31 + cupula, 1.4)                                 # el pulido a mano, no de fábrica
+
+
+def especular_arco(C, vis, r, ang, r0, dr, a0, a1, fuerza=1.0):
+    """Especular alargado que sigue la curva de una chapa redonda: un arco de radio r0 entre los ángulos a0 y
+    a1 (grados), más grueso y más blanco en el centro y que se afila hacia las puntas."""
+    a0, a1 = math.radians(a0), math.radians(a1); am = (a0 + a1) / 2; ha = (a1 - a0) / 2
+    da = np.angle(np.exp(1j * (ang - am)))
+    t = np.clip(1 - (da / ha) ** 2, 0, 1)
+    e = np.exp(-((r - r0) / (dr * (0.4 + 0.6 * t))) ** 2) * t * fuerza
+    for lim, c in ((0.22, COBRE[2]), (0.4, COBRE[1]), (0.62, COBRE[0]), (0.85, "#fff6f0")):
+        C.rgb[vis & (e > lim)] = rgb(c)
+
+
+def casquillo(C, i, metal):
+    """El casquillo del asa en cobre: un tubo que abraza el mango y está a la sombra del cazo, así que va en
+    tonos medios y oscuros; un brillo fino solo en su canto de arriba, una boca más oscura donde entra la
+    madera, un anillo de refuerzo y su perfil en el tono más oscuro del cobre."""
+    ca_, cb_ = (104, 64.6), (111.8, 60.4)
+    vis = (C.dueno == i)
+    L = math.hypot(cb_[0] - ca_[0], cb_[1] - ca_[1]); ux, uy = (cb_[0] - ca_[0]) / L, (cb_[1] - ca_[1]) / L
+    t = (C.xx - ca_[0]) * ux + (C.yy - ca_[1]) * uy                              # posición a lo largo del tubo
+    q = np.clip(((C.xx - ca_[0]) * -uy + (C.yy - ca_[1]) * ux) / 3.8, -1, 1)     # de través: -1 arriba, 1 abajo
+    k = _perfil([(-1, 4.0), (-0.65, 3.2), (-0.35, 3.6), (-0.05, 4.6), (0.35, 5.6), (0.7, 6.6), (0.88, 6.0), (1, 5.4)], q)   # índice en la rampa
+    k = k + 0.5 * np.clip((t - 2) / (L - 2), 0, 1)                               # se aleja de la luz hacia el mango
+    k = np.clip(np.round(k + (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] - 0.5) * 0.35), 0, 9).astype(int)
+    C.rgb[vis] = np.array([rgb(c) for c in COBRE])[k][vis]
+    C.oscurece(vis & (np.abs(t - 3.2) < 0.6), 0.72)                               # anillo de refuerzo: ranura
+    C.tinte(vis & (np.abs(t - 4.2) < 0.5), COBRE[3], 0.5)                         # y su filo de luz
+    C.oscurece(vis & (t > L + 1.6), 0.7)                                          # la boca, a la sombra del mango
+    filo = vis & ~(ndimage.shift(vis.astype(float), (1, 0), order=0) > 0)          # el filo lo pinta el perfil:
+    arriba = vis & (ndimage.shift(filo.astype(float), (1, 0), order=0) > 0) & ~filo   # el brillo va justo debajo
+    C.rgb[arriba & (t > -1) & (t < L - 0.5)] = rgb(COBRE[3])                      # el canto de arriba coge la luz
+    C.rgb[arriba & (t > 0.5) & (t < 3.5)] = rgb(COBRE[2])
+    C.piezas[i] = (C.piezas[i][0], COBRE[7])
+    return vis
 
 
 def chorrete(C, x0, y0, L, w, vis, forma, desvio=0.0):
@@ -225,42 +280,45 @@ def cazo_cobre():
     vd = (C.dueno == _idx(C, disco | canto)) & disco
     u = (C.xx - 62) / 48; w_ = (C.yy - 34 + (C.xx - 62) * 0.05) / 7
     r = np.sqrt(u * u + w_ * w_); ang = np.arctan2(w_, u)
-    It = 0.5 + 0.18 * np.cos(ang + 2.3) * np.clip(r, 0, 1) - 0.3 * np.clip((r - 0.82) / 0.18, 0, 1) * np.clip(np.sin(ang) + 0.6, 0, 1)
-    It = It - 0.16 * np.clip(u, 0, 1)
-    It = It + 0.28 * np.exp(-((r - 0.72) / 0.1) ** 2) * np.clip(-np.cos(ang + 0.85), 0, 1) ** 2      # banda clara arriba a la izquierda
-    It = It - 0.2 * np.exp(-((r - 0.5) / 0.12) ** 2) * np.clip(np.cos(ang + 0.85), 0, 1)              # núcleo oscuro abajo a la derecha
-    C.rgb[vd] = C.color(np.clip(It, 0, 1), COBRE, dither=0.1)[vd]
-    es = np.exp(-((r - 0.74) / 0.07) ** 2 - ((ang - math.radians(-128)) / 0.2) ** 2)
-    C.rgb[vd & (es > 0.3)] = rgb(COBRE[1]); C.rgb[vd & (es > 0.6)] = rgb("#fff6f0")
+    It = ala_pulida(C, u, w_, r, ang)
+    C.rgb[vd] = C.color(np.clip(It, 0, 1), COBRE, dither=0.55)[vd]
+    reb_t = np.exp(-((r - 0.95) / 0.08) ** 2) * np.clip(np.cos(ang - math.radians(25)), 0, 1)
+    C.tinte(vd & (reb_t > 0.35), "#e8743a", 0.22)                                 # el rebote tira a naranja
+    especular_arco(C, vd, r, ang, 0.84, 0.08, -178, -108)                        # el especular largo del ala
+    especular_arco(C, vd, r, ang, 0.93, 0.04, 18, 40, fuerza=0.45)                # su eco, apagado, al otro lado
     perfil_canto = disco & ~(ndimage.shift(disco.astype(float), (-1, 0), order=0) > 0) & (C.xx < 92)
-    C.rgb[perfil_canto & (C.xx < 50)] = rgb(COBRE[1]); C.rgb[perfil_canto & (C.xx >= 50)] = rgb(COBRE[3])   # el canto, con perfil claro
+    C.rgb[perfil_canto & (C.xx < 40)] = rgb(COBRE[1]); C.rgb[perfil_canto & (C.xx >= 40) & (C.xx < 66)] = rgb(COBRE[2])
+    C.rgb[perfil_canto & (C.xx >= 66)] = rgb(COBRE[4])                            # el canto: claro a la luz y se apaga
     cup = C.elipse(62, 30, 22, 6); vc = C.dueno == _idx(C, cup)
     uc = (C.xx - 62) / 22; wc = (C.yy - 30) / 6; rc = np.sqrt(uc * uc + wc * wc); ac = np.arctan2(wc, uc)
-    Ic = 0.48 + 0.2 * np.cos(ac + 2.3) * rc - 0.18 * np.clip(uc, 0, 1) + 0.3 * np.exp(-((rc - 0.65) / 0.14) ** 2) * np.clip(-np.cos(ac + 0.85), 0, 1) ** 2
-    C.rgb[vc] = C.color(np.clip(Ic, 0, 1), COBRE, dither=0.1)[vc]
-    C.px([(52, 27.5), (53, 27)], "#fff6f0"); C.px([(54, 27)], COBRE[0])
-    # cardenillo: en las juntas, alrededor de los remaches y en los rincones a la sombra
+    Ic = ala_pulida(C, uc, wc, rc, ac, cupula=True)
+    C.rgb[vc] = C.color(np.clip(Ic, 0, 1), COBRE, dither=0.55)[vc]
+    especular_arco(C, vc, rc, ac, 0.72, 0.1, -160, -112)                          # el de la cazoleta sigue su curva
+    # el casquillo del asa, de cobre en tonos medios, y los perfiles interiores del cobre en su tono más oscuro
+    i_casq = _idx(C, C.capsula((104, 64.6), (111.8, 60.4), 3.9, 3.6))
+    vcasq = casquillo(C, i_casq, metal)
+    for i, (m, p) in enumerate(C.piezas):
+        if p in (HIERRO[8], HIERRO[9]) and ((C.dueno == i) & metal).any(): C.piezas[i] = (m, COBRE[7])
+    # cardenillo: solo en las juntas (la costura y sus remaches, la placa del asa, el casquillo, el pie del
+    # pomo y donde nacen las patas), en masas irregulares que siguen la junta; nada en la chapa lisa
     chapa = metal.copy()
     for i in remaches: chapa &= ~ndimage.binary_dilation(C.dueno == i)
-    sombra_lado = np.clip((C.xx - 50) / 50, 0, 1)                                 # a la derecha hay más
-    for x in (22, 43, 64, 85):                                                    # media luna bajo cada remache
-        anillo = C.elipse(x + 0.6, 58.2, 4.2, 3.8) & ~C.elipse(x, 57, 2.7, 2.7) & (C.yy > 56.5)
-        cardenillo(C, anillo & cuerpo, 10 + x, 0.55 + 0.3 * (x > 60), chapa)
-    seam = cuerpo & (np.abs(C.yy - 54.4) < 1.6) & (ruido(C, 4, 2.0) + sombra_lado * 1.6 > 0.7)    # la costura, a trozos
-    cardenillo(C, seam, 1, 0.65, chapa)
-    cardenillo(C, cuerpo & (C.yy < 53) & (C.yy > 49.5) & ((C.xx < 22) | (C.xx > 94)), 2, 0.3, chapa)   # bajo el reborde, en los lados
-    placa = C.dueno == next(i for i, (m, p) in enumerate(C.piezas) if p == HIERRO[9] and 90 < m.sum() < 130 and C.xx[m].mean() < 103)
-    marco = ndimage.binary_dilation(placa, iterations=3) & ~placa & cuerpo
-    cardenillo(C, marco & (C.xx < 102) & (C.yy > 60), 3, 0.45, chapa)
+    sombra_lado = np.clip((C.xx - 40) / 60, 0, 1)                                 # a la derecha, en la sombra, hay más
+    for x, d in ((22, 0.35), (43, 0.6), (64, 0.45), (85, 0.8)):                   # media luna bajo cada remache, cada una distinta
+        anillo = C.elipse(x + 0.6, 58.2, 4.2, 3.8) & ~C.elipse(x, 57, 2.7, 2.7) & (C.yy > 56.5) & (C.xx > x - 2 + (x % 3))
+        cardenillo(C, anillo & cuerpo, 10 + x, d, chapa)
+    gros = 0.6 + 0.9 * np.clip(ndimage.gaussian_filter1d(np.random.RandomState(9).rand(C.w), 3.5)[None, :] * 4 - 1.6, 0, 1) + 0.8 * sombra_lado
+    seam = cuerpo & (C.yy > 54.6) & (C.yy - 54.6 < gros)                         # la costura: un reguero que engorda y adelgaza
+    cardenillo(C, seam & (C.xx > 24), 1, 0.55, chapa)
+    placa = C.dueno == next(i for i, (m, p) in enumerate(C.piezas) if p == COBRE[7] and 90 < m.sum() < 130 and C.xx[m].mean() < 103)
     for x, y in ((99.4, 60.6), (99.8, 66.4)):
         cardenillo(C, C.elipse(x + 0.5, y + 0.7, 2.6, 2.4) & ~C.elipse(x, y, 1.3, 1.3) & placa, 4 + int(y), 0.7, chapa)
-    casq = metal & (C.xx > 110) & (C.yy < 66) & (C.yy > 56)
-    cardenillo(C, casq, 5, 0.6, chapa)
-    cardenillo(C, metal & canto & ((C.xx < 22) | (C.xx > 100)), 6, 0.35, chapa)       # donde la tapa asienta, a los lados
-    cardenillo(C, metal & ndimage.binary_dilation(cup, iterations=2) & ~cup & disco & (C.xx > 64) & (C.yy > 30), 7, 0.55, chapa)   # junta de la cazoleta
+    junta_casq = ndimage.binary_dilation(vcasq, iterations=3) & ~vcasq & (placa | cuerpo) & (C.yy > C.xx * -0.54 + 120.5)
+    junta_casq &= C.elipse(104.5, 67.6, 5.5, 3.2) | C.elipse(110.5, 65.2, 3.2, 2.2)   # un grumo donde casquillo, placa y panza se juntan
+    cardenillo(C, junta_casq, 5, 0.8, metal)
     cardenillo(C, vc & C.elipse(62, 24.8, 5.6, 2.4) & ~C.elipse(61, 23.4, 3.2, 1.6), 8, 0.6, chapa)                              # al pie del pomo
-    for x, y in ((37, 86.5), (64, 90.5), (91, 86.5)):                             # donde las patas se meten bajo la panza
-        cardenillo(C, cuerpo & C.elipse(x + 1.5, y + 0.6, 4.5, 2.2) & (C.yy > y - 1.0), 20 + int(x), 0.2, chapa)
+    for x, y, d in ((37, 86.5, 0.15), (64, 90.5, 0.0), (91, 86.5, 0.25)):         # donde las patas se meten bajo la panza
+        cardenillo(C, cuerpo & C.elipse(x + 2.0, y + 0.8, 4.0, 2.0) & (C.yy > y - 0.5) & (C.xx > x - 1.5), 20 + int(x), d, chapa)
     # chorretes que bajan de la costura y de los remaches, siguiendo la panza
     for x, y, L, w, d in [(23.0, 60, 10, 1.8, -0.3), (86.2, 60.5, 14, 2.0, 0.3), (65, 60, 6, 1.3, 0.2), (101, 69.5, 8, 1.5, -0.2), (108.5, 56, 8, 1.4, 0.3)]:
         chorrete(C, x, y, L, w, cuerpo & ~bajo, forma, d)
@@ -271,8 +329,9 @@ def cazo_cobre():
         C.rgb[vis] = C.color(np.clip(C.I_esfera(cx - r * 0.3, cy - r * 0.35, r * 1.4, r * 1.4, spec=0.6, brillo=8) * 0.62 + 0.3, 0, 1), COBRE, dither=0)[vis]
         sombra = (ndimage.shift(vis.astype(float), (1, 1), order=0) > 0) & ~vis & metal
         C.oscurece(sombra, 0.62)
-        C.rgb[vis & C.elipse(cx - r * 0.35, cy - r * 0.4, r * 0.6, r * 0.55)] = rgb(COBRE[1])
-        C.px([(cx - r * 0.4, cy - r * 0.45)], "#fff6f0"); C.px([(cx + r * 0.5, cy + r * 0.55)], COBRE[6])
+        en_sombra = cx > 95                                                       # los de la placa, en el lado oscuro
+        C.rgb[vis & C.elipse(cx - r * 0.35, cy - r * 0.4, r * 0.6, r * 0.55)] = rgb(COBRE[3 if en_sombra else 1])
+        C.px([(cx - r * 0.4, cy - r * 0.45)], COBRE[2] if en_sombra else "#fff6f0"); C.px([(cx + r * 0.5, cy + r * 0.55)], COBRE[6])
     return C
 
 
