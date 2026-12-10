@@ -12,6 +12,8 @@ PAPEL = tonos(["#fffaee", "#f2e8cc", "#dccca4", "#bca67e", "#94805e", "#685640",
 REVES = tonos(["#e4d2aa", "#c4ae84", "#9c8662", "#705c42", "#46382a"], 8)        # el reverso del papel, sin tinta
 PELUSA = tonos(["#e8dccb", "#cbbca6", "#a89886", "#84766a", "#62564e", "#443a38", "#2a2226"], 10)
 TINTA_R = ["#c8786a", "#a8463e", "#86302e", "#5e1c20", "#3e1018"]                 # tinta roja de los sellos
+LACRE = tonos(TINTA_R, 7)
+PATA = tonos(["#b4a494", "#867868", "#5e5250", "#3e3438", "#241e24"], 8)          # patas: quitina parda bajo la pelusa
 OJO_P = ["#ffe6a0", "#e0a048", "#a86426", "#6a3814", "#2e160a"]                    # ojo compuesto, ámbar
 
 
@@ -32,7 +34,7 @@ def borde_roto(pts, rotos, rnd, n=10, prof=2.4):
     return out, tramo_roto
 
 
-def hoja_papel(C, pts, rotos, raiz, punta, ancho, rnd, ang_texto, doblez=None, mancha=None):
+def hoja_papel(C, pts, rotos, raiz, punta, ancho, rnd, ang_texto, doblez=None, mancha=None, arrugas=(), paso=3.0, comba=0.0):
     """Una página arrancada que hace de ala: curvada, con un pliegue a lo largo, texto impreso y bordes gastados."""
     contorno, roto = borde_roto(pts, rotos, rnd)
     m = C.poly(contorno)
@@ -56,26 +58,49 @@ def hoja_papel(C, pts, rotos, raiz, punta, ancho, rnd, ang_texto, doblez=None, m
         sg = -1 if ((cxm - qx) * (-ly) + (cym - qy) * lx) > 0 else 1
         esquina = m & (lado_d * sg > 0)
         m = m & ~esquina
+    # arrugas: cada una cambia el plano del papel (un lado mira más a la luz que el otro)
+    cortes = []
+    for (q0, q1) in arrugas:
+        lx, ly = q1[0] - q0[0], q1[1] - q0[1]; ll = math.hypot(lx, ly); lx, ly = lx / ll, ly / ll
+        dc = (C.xx - q0[0]) * (-ly) + (C.yy - q0[1]) * lx
+        tc = ((C.xx - q0[0]) * lx + (C.yy - q0[1]) * ly) / ll
+        en = (tc > -0.05) & (tc < 1.05)
+        luz_lado = ((-ly) * -0.62 + lx * -0.78) > 0
+        I = np.where(en, I + np.sign(dc) * (0.07 if luz_lado else -0.07) * np.clip(np.abs(dc) / 3, 0, 1), I)
+        cortes.append((dc, en, luz_lado, q0, q1, (-ly, lx)))
+    I = np.clip(I, 0, 1)
     col = C.color(I, PAPEL, dither=0.3)
     C.pieza(m, col, perfil=PAPEL[8])
     vis = m.copy()
-    # renglones impresos, en el sentido de la página, con márgenes; las letras siguen la luz del papel
+    # renglones impresos que siguen la superficie: se doblan en el lomo, se combean con la hoja y se cortan en las arrugas
     ca, sa = math.cos(ang_texto), math.sin(ang_texto)
     u = (C.xx - ax) * ca + (C.yy - ay) * sa; v = -(C.xx - ax) * sa + (C.yy - ay) * ca
-    dentro = ndimage.binary_erosion(m, iterations=3)
-    fila = np.floor(v / 3).astype(int)
-    renglon = dentro & ((v - fila * 3) < 1.05)
+    v = v + np.abs(s) * ancho * 0.22 + comba * (t - 0.5) ** 2 * L * 0.12          # el renglón sigue el lomo y la curva de la hoja
+    hueco = np.abs(s * ancho) < 1.0                                               # en el pliegue no hay letra
+    for (dc, en, _, _, _, _) in cortes:
+        v = v + np.where(en & (dc > 0), 1.3, 0.0)                                 # al otro lado de la arruga el renglón no casa
+        hueco |= en & (np.abs(dc) < 0.9)
+    dentro = ndimage.binary_erosion(m, iterations=3) & ~hueco
+    fila = np.floor(v / paso).astype(int)
+    renglon = dentro & ((v - fila * paso) < 1.05)
     texto = np.zeros_like(renglon)
     ui = np.round(u).astype(int)
+    semilla = int(ang_texto * 1000) + int(paso * 10)
     for f in np.unique(fila[renglon]):
-        r2 = random.Random(int(f) * 7919 + int(ang_texto * 100))
+        r2 = random.Random(int(f) * 7919 + semilla)
         on = np.zeros(400, bool); x = r2.randint(0, 3) if r2.random() < 0.85 else r2.randint(4, 7)   # sangría de párrafo
-        while x < 400:
-            w = r2.randint(2, 7); on[x:x + w] = True; x += w + r2.choice((1, 1, 2))
+        largo = 400 if r2.random() > 0.15 else r2.randint(180, 215)               # alguna línea acaba antes: fin de párrafo
+        while x < largo:
+            w = r2.randint(1, 6) if paso < 3 else r2.randint(2, 7); on[x:x + w] = True; x += w + r2.choice((1, 1, 2))
         sel = renglon & (fila == f)
         texto[sel] = on[np.clip(ui[sel] + 200, 0, 399)]
     texto &= (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] < 0.9)          # trazo de letra irregular
-    C.rgb[texto] = (C.rgb[texto].astype(float) * 0.5 + np.array(rgb("#2e2620")) * 0.22).astype(np.uint8)
+    a_t = (0.12 + 0.5 * I)[texto][:, None]                                         # en la sombra la letra casi se pierde
+    C.rgb[texto] = (C.rgb[texto] * (1 - a_t) + np.array(rgb("#2e2620")) * a_t).astype(np.uint8)
+    for (dc, en, luz_lado, q0, q1, (nx_, ny_)) in cortes:                           # la arruga: arista clara y surco oscuro
+        o = 1 if luz_lado else -1
+        C.trazo([q0, q1], PAPEL[2], solo=m)
+        C.trazo([(q0[0] - nx_ * o, q0[1] - ny_ * o), (q1[0] - nx_ * o, q1[1] - ny_ * o)], PAPEL[6], solo=m)
     # el papel viejo amarillea y se mancha desde los bordes
     d = ndimage.distance_transform_edt(m)
     amar = m & (d < 4.5)
@@ -86,13 +111,20 @@ def hoja_papel(C, pts, rotos, raiz, punta, ancho, rnd, ang_texto, doblez=None, m
         j = rnd.randrange(len(xs)); x, y = xs[j], ys[j]
         e = C.elipse(x, y, rnd.uniform(1, 2.2), rnd.uniform(0.8, 1.6)) & m
         C.tinte(e, "#b08850", 0.35)
-    # en los bordes rotos asoman las fibras claras del papel
+    # el canto: claro (con las fibras del papel roto) solo donde mira a la luz; abajo a la derecha, oscuro
     fibra = np.zeros_like(m)
     for (a, b, r) in zip(contorno, contorno[1:] + contorno[:1], roto):
         if r: fibra |= C.capsula(a, b, 1.3)
+    sm = ndimage.gaussian_filter(m.astype(float), 1.3); gy, gx = np.gradient(sm)
+    nn = np.hypot(gx, gy) + 1e-9; luz = ((-gx / nn) * -0.62 + (-gy / nn) * -0.78)
     borde = m & ~ndimage.binary_erosion(m)
-    C.rgb[fibra & borde] = rgb(PAPEL[0])
-    C.rgb[fibra & m & ~borde & ndimage.binary_dilation(borde) & ((C.xx + C.yy) % 3 == 0)] = rgb("#fffdf6")
+    C.rgb[borde & fibra & (luz > 0.25)] = rgb(PAPEL[0])
+    C.rgb[borde & ~fibra & (luz > 0.25)] = rgb(PAPEL[1])
+    C.rgb[borde & fibra & (luz <= 0.25) & (luz > -0.2)] = rgb(PAPEL[4])
+    C.rgb[borde & (luz <= -0.2)] = rgb(PAPEL[7])
+    seg = m & ~borde & ndimage.binary_dilation(borde)
+    C.rgb[fibra & seg & (luz > 0.25) & ((C.xx + C.yy) % 3 == 0)] = rgb("#fffdf6")
+    C.oscurece(seg & (luz < -0.3), 0.88)                                           # el canto en sombra tiene grosor
     # el pliegue: arista clara del lado de la luz y surco oscuro del otro
     pl = [(ax + ux * L * 0.08, ay + uy * L * 0.08), (ax + ux * L * 0.95, ay + uy * L * 0.95)]
     luz_arriba = (px_ * -0.55 + py_ * -0.65) > 0                                 # qué lado del pliegue mira a la luz
@@ -112,7 +144,12 @@ def hoja_papel(C, pts, rotos, raiz, punta, ancho, rnd, ang_texto, doblez=None, m
             sel = sello & (tono == k)
             C.rgb[sel] = (np.array(rgb(c)) * (0.55 + 0.45 * base[sel].mean(axis=1, keepdims=True))).astype(np.uint8)
         C.px([(mx - mr * 0.35, my - mr * 0.35)], "#e0a090")                    # la tinta brilla un poco: aún está fresca
-        C.trazo([(mx + mr * 0.6, my + mr * 0.9), (mx + mr * 0.8, my + mr * 1.5)], TINTA_R[2], solo=m)   # un chorrito corrido
+        # una gota de lacre que se escurrió del sello: cuello fino, cuerpo gordo abajo, brillo
+        gx0, gy0 = mx + mr * 0.5, my + mr * 0.75; gbx, gby = mx + mr * 0.75, my + mr * 1.95; gr = 2.1
+        gm = C.poly(curva([(gx0 - 1.3, gy0 - 0.6), (gx0 - 0.4, gy0 + 1.6), (gbx - gr, gby - 0.2), (gbx - gr * 0.5, gby + gr * 0.9),
+                           (gbx + gr * 0.6, gby + gr * 0.8), (gbx + gr, gby - 0.3), (gx0 + 1.0, gy0 + 1.0), (gx0 + 1.6, gy0 - 0.4)], 5))
+        C.pieza(gm, C.color(C.I_esfera(gbx - 0.6, gby - 0.8, gr * 1.4, gr * 1.6, spec=0.55, brillo=10), LACRE, dither=0), perfil=LACRE[6])
+        C.px([(gbx - 0.6, gby - 0.6)], "#ffd8cc"); C.px([(gx0 - 0.2, gy0 + 0.6)], LACRE[1])
     # la esquina doblada encima, por su reverso, sin texto y con su sombra
     if esquina is not None and esquina.any():
         ref = np.zeros_like(esquina)
@@ -138,23 +175,46 @@ def polilla():
     alas_inf = [(70, 44), (86, 46), (102, 52), (113, 62), (115, 73), (109, 84), (97, 91), (85, 90), (77, 80), (71, 64)]
     alas_sup = [(70, 40), (76, 26), (88, 13), (104, 5), (117, 7), (124, 15), (122, 28), (115, 37), (103, 46), (87, 51), (72, 51)]
     espejo = lambda pts: [(128 - x, y) for x, y in pts]
-    hoja_papel(C, espejo(alas_inf), {3, 4, 5, 6}, (58, 50), (26, 84), 13, rnd, -0.85)
-    hoja_papel(C, alas_inf, {3, 4, 5, 6}, (70, 50), (102, 84), 13, rnd, 0.62)
-    hoja_papel(C, espejo(alas_sup), {5, 6, 7}, (58, 44), (8, 12), 15, rnd, 0.42, mancha=(30, 26, 5.6),
-               doblez=((3, 25), (23, 5)))
-    hoja_papel(C, alas_sup, {5, 6, 7}, (70, 44), (120, 12), 15, rnd, -0.5, mancha=(98, 26, 5.6))
-    # ---- patas colgando: fémur, tibia peluda y tarso con uñas; nacen tapadas por el tórax
+    n0 = len(C.piezas)
+    hoja_papel(C, espejo(alas_inf), {3, 4, 5, 6}, (58, 50), (26, 84), 13, rnd, -0.85, paso=3.4, comba=1.0,
+               arrugas=[((36, 58), (44, 86))])
+    hoja_papel(C, alas_inf, {3, 4, 5, 6}, (70, 50), (102, 84), 13, rnd, 0.62, paso=2.8, comba=-1.2,
+               arrugas=[((96, 52), (82, 80)), ((104, 66), (112, 78))])
+    n1 = len(C.piezas)
+    ala_si = hoja_papel(C, espejo(alas_sup), {5, 6, 7}, (58, 44), (8, 12), 15, rnd, 0.42, mancha=(30, 26, 5.6),
+                        doblez=((3, 25), (23, 5)), paso=3.2, comba=1.4, arrugas=[((44, 22), (30, 46))])
+    ala_sd = hoja_papel(C, alas_sup, {5, 6, 7}, (70, 44), (120, 12), 15, rnd, -0.5, mancha=(98, 26, 5.6), paso=3.0, comba=-0.8,
+                        arrugas=[((86, 18), (106, 40)), ((112, 10), (118, 30))])
+    # sombra de contacto: las alas de arriba tapan la luz a las de abajo en una franja bajo su borde
+    inf = (C.dueno >= n0) & (C.dueno < n1)
+    sup = (C.dueno >= n1)
+    C.rgb[inf] = (C.rgb[inf] * 0.9).astype(np.uint8)                              # las de atrás, un punto más apagadas
+    hecho = np.zeros_like(inf)
+    for k, f in enumerate(np.linspace(0.5, 0.97, 16) ** 0.9):
+        sh = ndimage.shift(sup.astype(float), (k + 1, (k + 1) * 0.55), order=0) > 0
+        sel = inf & sh & ~sup & ~hecho
+        C.rgb[sel] = (C.rgb[sel] * f).astype(np.uint8); hecho |= sel
+    # ---- patas colgando: fémur, rodilla, tibia con espolones y tarso en artejos con uñas; nacen bajo el tórax
     for d in (-1, 1):
-        for (a, b, c, e_), f in [(((64 + d * 4, 47), (64 + d * 9, 54), (64 + d * 10, 62), (64 + d * 9, 67)), 0.78),
-                                 (((64 + d * 5, 45), (64 + d * 11, 50), (64 + d * 13, 57), (64 + d * 13, 62)), 0.88),
-                                 (((64 + d * 6, 43), (64 + d * 11, 45), (64 + d * 14, 51), (64 + d * 15, 55)), 1.0)]:
-            for p, q, r0, r1 in [(a, b, 1.9, 1.6), (b, c, 1.8, 1.3), (c, e_, 1.0, 0.8)]:
-                mm = C.capsula(p, q, r0, r1)
-                C.pieza(mm, C.color(np.clip(C.I_cil(p, q, r0, spec=0.25) * f * 1.1, 0, 1), PELUSA, dither=0.1), perfil=PELUSA[8])
-            for k in range(3):                                                    # pelillos de la tibia
-                t = 0.25 + k * 0.25; x = b[0] + (c[0] - b[0]) * t; y = b[1] + (c[1] - b[1]) * t
-                C.px([(x + d * 1.6, y - 0.6)], PELUSA[3 if f < 1 else 2])
-            C.px([(e_[0] - 1, e_[1] + 1), (e_[0] + 1, e_[1] + 1)], PELUSA[8])     # uñas del tarso
+        for raiz, rod, tob, punta, f in [((64 + d * 4, 41), (64 + d * 12.5, 40.5), (64 + d * 17, 45.5), (64 + d * 19.5, 50.5), 1.0),
+                                         ((64 + d * 5, 46), (64 + d * 14, 50), (64 + d * 17.5, 57), (64 + d * 18.5, 63), 0.92),
+                                         ((64 + d * 5, 51), (64 + d * 12, 59), (64 + d * 14.5, 67.5), (64 + d * 13.5, 74.5), 0.84)]:
+            for p0, p1, r0, r1 in [(raiz, rod, 1.9, 1.4), (rod, tob, 1.25, 1.0)]:      # fémur y tibia: cilindros
+                mm = C.capsula(p0, p1, r0, r1)
+                C.pieza(mm, C.color(np.clip(C.I_cil(p0, p1, r0, spec=0.35) * f, 0, 1), PATA, dither=0.1), perfil=PATA[7])
+            C.pieza(C.elipse(rod[0], rod[1], 1.6, 1.5), C.color(np.clip(C.I_esfera(rod[0] - 0.5, rod[1] - 0.6, 1.7, 1.6, spec=0.5) * f, 0, 1), PATA, dither=0),
+                    perfil=PATA[7])                                                 # la rodilla, una bola con su brillo
+            for k in (0.4, 0.7):                                                    # espolones de la tibia
+                x = rod[0] + (tob[0] - rod[0]) * k; y = rod[1] + (tob[1] - rod[1]) * k
+                C.px([(x + d * 1.6, y + 0.4)], PATA[5]); C.px([(x + d * 2.3, y + 1.2)], PATA[6])
+            q = tob                                                                 # tarso: tres artejos que menguan, con su junta
+            for k in range(3):
+                q1 = (tob[0] + (punta[0] - tob[0]) * (k + 1) / 3, tob[1] + (punta[1] - tob[1]) * (k + 1) / 3)
+                r = 0.85 - k * 0.12
+                C.pieza(C.capsula(q, q1, r, r * 0.85), C.color(np.clip(C.I_cil(q, q1, r, spec=0.3) * f, 0, 1), PATA, dither=0), perfil=PATA[7])
+                C.px([q1], PATA[7]); q = q1
+            C.px([(punta[0] - 0.8, punta[1] + 0.8), (punta[0] + 0.8, punta[1] + 0.9)], PATA[7])   # uñas
+            C.px([(rod[0] - 0.6, rod[1] - 0.7)], PATA[0])
     # ---- abdomen: anillos que se estrechan, cada uno con su volumen y un fleco de pelusa
     seg = [(64, 52, 7.4, 4.8), (64, 58, 7.2, 4.6), (64, 64, 6.6, 4.4), (64, 70, 5.8, 4.2), (64, 75.5, 4.8, 3.8), (64, 80.5, 3.4, 3.2)]
     abd_m, abd_I = union_I(C, seg, spec=0.15, mezcla=0.55)
