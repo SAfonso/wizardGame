@@ -366,11 +366,179 @@ def lengua(C, x, y, w, h, lean=0.0, onda=0.0):
 
 
 # ---------------------------------------------------------------- T01 diablillo de la chimenea (128x128)
+MORT = tonos(["#7c6c6a", "#5e5052", "#44383e", "#2e242c", "#1e161c"], 8)
+HOYO = ["#1a0e12", "#2a1214", "#4a1a14", "#7a2a14", "#b8461a"]
+
+
+def concavo(C, m, cx, cy, rx, ry, ramp, f=1.0):
+    """Desconchón: hueco cóncavo; con luz de arriba a la izquierda, su pared de arriba queda en sombra y la de abajo, clara."""
+    if not m.any(): return
+    nx = -(C.xx - cx) / rx; ny = -(C.yy - cy) / ry
+    nz = np.sqrt(np.clip(1 - nx * nx - ny * ny, 0, 1)) + 0.35
+    I = C._I(nx * 0.9, ny * 0.9, nz) * f
+    C.rgb[m] = C.color(np.clip(I, 0, 1), ramp, dither=0.25)[m]
+
+
+def poros(C, m, n, oscuro, claro, rnd):
+    """Poros de piedra o barro cocido: un punto hundido con su borde de abajo a la derecha iluminado."""
+    ys, xs = np.nonzero(m)
+    if not len(xs): return
+    for _ in range(n):
+        i = rnd.randrange(len(xs)); x, y = xs[i], ys[i]
+        if m[min(y + 1, C.h - 1), min(x + 1, C.w - 1)]:
+            C.px([(x, y)], oscuro); C.px([(x + 1, y + 1)], claro)
+
+
+def chorretones(C, m, semilla, y0, y1, f=0.7):
+    """Hollín que escurre hacia abajo en churretes verticales, más denso arriba."""
+    rs = np.random.RandomState(semilla)
+    n = ndimage.gaussian_filter(rs.rand(C.h, C.w), (5, 0.7)); n = (n - n.min()) / (n.max() - n.min() + 1e-9)
+    umbral = 0.45 + 0.5 * np.clip((C.yy - y0) / (y1 - y0), 0, 1)
+    C.oscurece(m & (n > umbral), f)
+    C.oscurece(m & (n > umbral + 0.12), 0.8)
+
+
+def ladrillo_m(C, x0, y0, x1, y1, rnd, r=1.4):
+    """Ladrillo de esquinas romas y cantos algo torcidos (cada uno distinto)."""
+    j = lambda a=0.35: rnd.uniform(-a, a)
+    xm = (x0 + x1) / 2
+    pts = [(x0 + r + j(), y0 + j(0.25)), (xm + j(), y0 + j(0.3)), (x1 - r + j(), y0 + j(0.25)), (x1 + j(0.2), y0 + r + j()),
+           (x1 + j(0.2), y1 - r + j()), (x1 - r + j(), y1 + j(0.25)), (xm + j(), y1 + j(0.3)), (x0 + r + j(), y1 + j(0.25)),
+           (x0 + j(0.2), y1 - r + j()), (x0 + j(0.2), y0 + r + j())]
+    return C.poly(curva(pts, 4))
+
+
+def relieve(C, m, R):
+    """Pendiente de un canto redondeado de radio R: (gx, gy) para sumar a una normal."""
+    dt = ndimage.distance_transform_edt(m); t = np.clip(dt / R, 0, 1)
+    hgt = ndimage.gaussian_filter(np.sqrt(1 - (1 - t) ** 2) * R, 0.7)
+    gy, gx = np.gradient(hgt)
+    return gx, gy
+
+
+def chimenea(C, rnd):
+    """Cuerpo de la chimenea: mortero hundido y ladrillos con volumen, poros, desconchones y hollín."""
+    rs = np.random.RandomState(5)
+    # el mortero va por detrás, un poco más estrecho que los ladrillos: los cantos de la chimenea los dibujan ellos
+    mort = C.poly([(21.5, 81), (106.5, 81), (106.9, 92), (106.5, 104), (106.8, 116), (106.4, 128), (21.4, 128), (21.1, 116), (21.8, 104), (21.3, 92)])
+    roturas = C.elipse(108.6, 100.5, 4.6, 5) | C.elipse(19.4, 114, 3.8, 4.4) | C.elipse(108.4, 123, 2.6, 2.6)   # cantos rotos
+    mort &= ~roturas
+    tex = ndimage.gaussian_filter(rs.rand(128, 128), 0.8)
+    Im = 0.42 + (tex - 0.5) * 0.5 - 0.12 * (C.xx - 20) / 88
+    C.pieza(mort, C.color(np.clip(Im, 0, 1), MORT, dither=0.4), perfil=MORT[7])
+    ruido = ndimage.gaussian_filter(rs.rand(128, 128), 0.9) - 0.5
+    ladrillos = np.zeros((128, 128), bool)
+    for fila, y in enumerate(range(81, 128, 8)):
+        off = 0 if fila % 2 == 0 else 9
+        for x in range(20 - off, 108, 18):
+            x0, x1 = max(20 + rnd.uniform(-1.1, 0.6), x + 1), min(108 + rnd.uniform(-0.6, 1.1), x + 16.4)
+            if x1 - x0 < 3: continue
+            yb0, yb1 = y + 1 + rnd.uniform(-0.2, 0.3), y + 7 + rnd.uniform(-0.3, 0.2)
+            b = ladrillo_m(C, x0, yb0, x1, yb1, rnd) & ~roturas
+            # esquina rota: falta un trozo y asoma el mortero (en los cantos, muerde la silueta)
+            if rnd.random() < 0.3:
+                ex, ey = rnd.choice([x0, x1]), rnd.choice([yb0, yb1])
+                b &= ~C.elipse(ex, ey, rnd.uniform(2, 3.2), rnd.uniform(1.6, 2.4))
+            gx, gy = relieve(C, b, 2.2)
+            tx, ty = rnd.uniform(-0.12, 0.12), rnd.uniform(-0.1, 0.1)                    # no todos asientan igual
+            I = C._I(-gx * 1.7 + tx + ruido * 0.12, -gy * 1.7 + ty + ruido * 0.12, np.ones_like(gx), spec=0.1)
+            I = I * rnd.uniform(0.86, 1.06) * (1.06 - 0.22 * (C.xx - 20) / 88)              # la luz cae de la izquierda
+            C.pieza(b, C.color(np.clip(I, 0, 1), LADR, dither=0.3))
+            ladrillos |= b
+            # desconchón cóncavo en la cara
+            if rnd.random() < 0.35:
+                cx, cy = rnd.uniform(x0 + 3, x1 - 3), rnd.choice([yb0 + 1.6, yb1 - 1.6])
+                rx, ry = rnd.uniform(1.8, 3), rnd.uniform(1.2, 1.8)
+                concavo(C, b & C.elipse(cx, cy, rx, ry), cx, cy, rx, ry, LADR, f=0.8)
+            # grieta fina
+            if rnd.random() < 0.2:
+                cx = rnd.uniform(x0 + 3, x1 - 3)
+                C.trazo([(cx, yb0 + 1), (cx + rnd.uniform(-1, 1), yb0 + 3), (cx + rnd.uniform(-1.5, 1.5), yb1 - 1)], LADR[7], solo=b)
+    poros(C, ladrillos, 30, LADR[6], LADR[2], rnd)
+    for _ in range(18):                                                                     # granos claros de arcilla
+        x, y = rnd.uniform(20, 108), rnd.uniform(81, 128)
+        if ladrillos[int(y), int(x)] and C.rgb[int(y), int(x)].sum() > 250: C.px([(x, y)], LADR[1])
+    muro = mort | ladrillos
+    # la losa vuela sobre el muro: sombra arrojada bajo ella y hollín que escurre
+    C.oscurece(muro & (C.yy < 83), 0.68)
+    C.oscurece(muro & (C.yy >= 83) & (C.yy < 85), 0.84)
+    chorretones(C, muro, 11, 78, 108, 0.8)
+    return muro
+
+
+def losa_remate(C, rnd):
+    """Losa de piedra del remate: canto romo e irregular, cara de arriba con el hueco del tiro y cara frontal.
+    Devuelve (atrás, delante): la parte de atrás se pinta antes que el diablillo y la de delante, después."""
+    sil = C.poly(curva([(16, 63.2), (30, 62.2), (44, 62.9), (58, 62.1), (76, 62.6), (90, 61.9), (104, 62.8), (112.5, 62.4), (116.2, 64.2),
+                        (117.6, 68), (116.8, 72.5), (117.4, 76.4), (115.6, 80.2), (108, 81.2), (98, 80.4), (86, 81.3), (72, 80.6),
+                        (56, 81.4), (42, 80.6), (30, 81.3), (19, 80.6), (12.6, 80.2), (10.6, 76.6), (11.4, 72), (10.4, 67.4), (12.4, 64)], 5))
+    for e in [(116.8, 79.2, 2.6, 2.2), (62, 81.6, 3.4, 1.6), (11.4, 63.6, 2.6, 2.4), (104, 62.0, 3.6, 1.4), (26, 81.4, 2.4, 1.4), (10.4, 72, 1.4, 2.2), (82, 61.8, 2.4, 1)]:
+        sil &= ~C.elipse(*e)                                                                   # mordiscos del canto
+    ye = 71.6 + 0.35 * np.sin(C.xx * 0.27) + 0.25 * np.sin(C.xx * 0.71 + 1)                   # la arista, algo ondulada
+    ye = ye + 1.6 * np.clip((C.xx - 113) / 4, 0, 1) ** 2 + 1.6 * np.clip((15 - C.xx) / 4, 0, 1) ** 2   # que se redondea en las esquinas
+    s = np.clip((C.yy - ye + 1.5) / 3, 0, 1); s = s * s * (3 - 2 * s)
+    gx, gy = relieve(C, sil, 2.6)
+    rs = np.random.RandomState(7)
+    ruido = ndimage.gaussian_filter(rs.rand(128, 128), 1.6) - 0.5
+    nx = -gx * 1.0 + ruido * 0.5
+    ny = (1 - s) * -0.8 + s * 0.2 - gy * 1.0 + ruido * 0.5
+    nz = (1 - s) * 0.6 + s * 1.0
+    I = C._I(nx, ny, nz, spec=0.12)
+    I = I + 0.16 * np.exp(-((C.yy - ye) / 0.9) ** 2)                                       # arista clara
+    I = I * (1.04 - 0.14 * (C.xx - 12) / 105) * (1 - 0.18 * np.clip((C.yy - ye - 2) / 7, 0, 1))   # la cara frontal se apaga hacia abajo
+    col = C.color(np.clip(I, 0, 1), LOSA, dither=0.35)
+    # el hueco del tiro en la cara de arriba: hollín negro y, al fondo, el resplandor de las brasas
+    hoyo = C.elipse(64, 65.4, 31, 3) & sil
+    th = np.clip((C.yy - 63) / 7, 0, 1)
+    idx = np.clip((th * (len(HOYO) - 0.01) + (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] - 0.5) * 0.7).astype(int), 0, len(HOYO) - 1)
+    col[hoyo] = np.array([rgb(c) for c in HOYO])[idx][hoyo]
+    atras = sil & ((C.yy < 65.4) | hoyo)
+    delante = sil & ~atras
+    ia = len(C.piezas)
+    C.pieza(atras, col, perfil=LOSA[8])
+    return (sil, ia), delante, col, ye
+
+
+def losa_delante(C, sil_ia, delante, col, ye, rnd):
+    sil, ia = sil_ia
+    idl = len(C.piezas)
+    C.pieza(delante, col)
+    # labio del tiro: la piedra que hace de borde delante del hueco, con su canto iluminado
+    labio = delante & ndimage.binary_dilation(C.elipse(64, 65.4, 31, 3), iterations=1) & (C.yy > 65.4)
+    C.rgb[labio] = (np.array(rgb(LOSA[1])) * 0.6 + C.rgb[labio] * 0.4).astype(np.uint8)
+    pegado = ~sil & (C.dueno >= 0) & ndimage.binary_dilation(delante, iterations=1) & (C.yy < 70)
+    C.oscurece(pegado, 0.55)                                                               # el diablillo se hunde tras el labio
+    sil = sil & ((C.dueno == ia) | (C.dueno == idl))                                       # solo la piedra que se ve
+    # desconchones: en la cara, en la arista y en las esquinas
+    for cx, cy, rx, ry in [(99, 77, 3.6, 2), (24, 75.4, 2.6, 1.6), (40, 72, 3.2, 1.6), (84.5, 71.8, 2.6, 1.4), (108, 66, 2.6, 1.4), (19, 67, 2.2, 1.2)]:
+        concavo(C, sil & C.elipse(cx, cy, rx, ry), cx, cy, rx, ry, LOSA, f=0.85)
+    # grietas: oscuras con el labio de abajo iluminado
+    for pts in [[(57, 81), (58, 78.4), (57.4, 76.2), (59, 74)], [(110, 81), (108.6, 78), (109.4, 75.6)], [(70, 63), (72, 64.4)]]:
+        C.trazo([(x + 1, y + 0.6) for x, y in pts], LOSA[2], solo=sil)
+        C.trazo(pts, LOSA[8], solo=sil)
+    poros(C, sil & ~C.elipse(64, 65.4, 32, 4), 18, LOSA[6], LOSA[1], rnd)
+    # hollín: mancha alrededor del tiro y churretes que bajan por la cara frontal
+    rs = np.random.RandomState(3)
+    mancha = ndimage.gaussian_filter(rs.rand(128, 128), 1.5)
+    dc = np.sqrt(((C.xx - 64) / 40) ** 2 + ((C.yy - 66) / 6) ** 2)
+    C.oscurece(sil & (C.yy < ye) & (mancha > 0.42 + dc * 0.12), 0.72)
+    chorretones(C, sil & (C.yy >= ye + 1) & (np.abs(C.xx - 64) < 30), 4, 68, 84, 0.84)
+    # el fuego y las brasas calientan la piedra de alrededor
+    calor = np.clip(1 - np.sqrt(((C.xx - 64) / 36) ** 2 + ((C.yy - 64) / 9) ** 2), 0, 1)
+    for f, c in [(0.0, "#e0601a"), (0.45, "#ffad38")]:
+        m = sil & (calor > f + 0.05)
+        C.rgb[m] = (C.rgb[m] * (1 - calor[m, None] * 0.3) + np.array(rgb(c)) * calor[m, None] * 0.3).astype(np.uint8)
+
+
 def diablillo():
     C = Comp(128, 128); rnd = random.Random(1)
-    # cuerpo encorvado de hollín, por detrás del remate, con brasas en las grietas
+    chimenea(C, rnd)
+    sil, delante, col_losa, ye = losa_remate(C, rnd)
+    # cuerpo encorvado de hollín, saliendo por el tiro, con brasas en las grietas
     cuerpo = C.poly(curva([(36, 76), (39, 60), (52, 51), (76, 51), (89, 60), (92, 76)], 10))
     C.pieza(cuerpo, C.color(C.I_esfera(60, 56, 30, 22, spec=0.15), CARB), perfil=CARB[8])
+    fb = np.clip((C.yy - 58) / 12, 0, 1) ** 1.5 * 0.3                                                   # brasas del tiro, desde abajo
+    C.rgb[cuerpo] = (C.rgb[cuerpo] * (1 - fb[cuerpo, None]) + np.array(rgb("#c8401a")) * fb[cuerpo, None]).astype(np.uint8)
     grietas_ardientes(C, cuerpo, [[(48, 58), (53, 63), (51, 70)], [(78, 56), (74, 63), (79, 70)]], alcance=5)
     # el fuego de detrás: nace de la coronilla
     for x, y, w, h, lean, onda in [(50, 31, 5, 15, -5, 1.6), (60, 27, 6, 24, -2, -2), (70, 27, 6.4, 28, 3, 2.4), (79, 31, 5, 17, 6, -1.4)]:
@@ -411,39 +579,16 @@ def diablillo():
     # llamas de delante, que tapan el nacimiento del pelo
     for x, y, w, h, lean, onda in [(55, 30, 4.4, 11, -4, 1), (64, 28, 5, 14, -1, -1.4), (73, 30, 4.4, 12, 4, 1.2)]:
         lengua(C, x, y, w, h, lean, onda)
-    # el remate de la chimenea: losa con canto y cara frontal
-    losa_top = C.poly([(12, 66), (116, 66), (112, 72), (16, 72)])
-    C.pieza(losa_top, C.color(C.I_borde(losa_top, spec=0.3) * 0.9 + 0.1, LOSA), perfil=LOSA[8])
-    losa = C.poly([(12, 72), (116, 72), (116, 80), (12, 80)])
-    C.pieza(losa, C.color(C._I(np.zeros_like(C.xx) - 0.1, np.zeros_like(C.xx) + 0.3, np.ones_like(C.xx)) * 0.85, LOSA), perfil=LOSA[8])
-    for x in (30, 58, 94): C.trazo([(x, 73), (x + 1, 79)], LOSA[7], solo=losa)
-    C.oscurece(losa_top & (C.xx > 40) & (C.xx < 90) & (C.yy < 70), 0.85)                   # hollín
+    losa_delante(C, sil, delante, col_losa, ye, rnd)
     # manos agarradas al borde: palma encima de la losa y dedos con garras por delante del canto
     for d in (-1, 1):
         x0 = 64 + d * 30
-        C.pieza(C.elipse(x0, 66, 7, 4), C.color(C.I_esfera(x0 - 1, 64, 7, 4, spec=0.15), CARB), perfil=CARB[8])
+        C.pieza(C.elipse(x0, 69, 7, 4), C.color(C.I_esfera(x0 - 1, 67, 7, 4, spec=0.15), CARB), perfil=CARB[8])
         for k in range(4):
             fx = x0 - 5 + k * 3.3
-            a, b = (fx, 67), (fx + d * 0.3, 75)
+            a, b = (fx, 70), (fx + d * 0.3, 77)
             C.pieza(C.capsula(a, b, 1.5, 1.1), C.color(C.I_cil(a, b, 1.5, spec=0.2), CARB, dither=0), perfil=CARB[8])
-            C.pieza(C.poly([(fx - 1, 75), (fx + 1, 75), (fx + 0.2, 78)]), plano_color(C, "#d8c8a8"))
-    # chimenea de ladrillo: cada ladrillo con su volumen, juntas de mortero y manchas de hollín arriba
-    muro = C.poly([(20, 80), (108, 80), (108, 128), (20, 128)])
-    C.pieza(muro, plano_color(C, "#3a2a30"), perfil="#2a1e24")
-    for fila, y in enumerate(range(80, 128, 8)):
-        off = 0 if fila % 2 == 0 else 9
-        for x in range(20 - off, 108, 18):
-            x0, x1 = max(20, x + 1), min(107, x + 16)
-            if x1 - x0 < 3: continue
-            b = C.poly([(x0, y + 1), (x1, y + 1), (x1, y + 7), (x0, y + 7)])
-            tono = rnd.uniform(0.85, 1.08)
-            C.pieza(b, C.color(np.clip(C.I_borde(b, spec=0.15) * tono, 0, 1), LADR, dither=0.35))
-            for _ in range(3):
-                C.px([(rnd.uniform(x0, x1), rnd.uniform(y + 2, y + 6))], rnd.choice([LADR[6], LADR[2]]))
-            if rnd.random() < 0.25: C.px([(x1 - 1, y + 2), (x1 - 2, y + 2)], "#3a2a30")   # desconchón
-    ruido_h = np.random.RandomState(11).rand(128, 128)
-    hollin = muro & (ruido_h < np.clip((100 - C.yy) / 22, 0, 0.9))                       # hollín que se aclara hacia abajo
-    C.oscurece(hollin, 0.7)
+            C.pieza(C.poly([(fx - 1, 77), (fx + 1, 77), (fx + 0.2, 80)]), plano_color(C, "#d8c8a8"))
     # chispas
     for x, y, c in [(40, 14, "#ffb43c"), (90, 20, "#ffe27a"), (34, 30, "#f2701f"), (96, 8, "#ffb43c"), (70, 2, "#cc3a1a"), (48, 4, "#ffe27a")]:
         C.px([(x, y)], c)
