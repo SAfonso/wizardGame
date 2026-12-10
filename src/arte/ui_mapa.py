@@ -148,15 +148,41 @@ def menhir(rnd, h):
 
 
 def arbol_seco(rnd, h, ramp=MADERA):
-    C = Comp(int(h * 0.9) + 4, int(h) + 3); cx = C.w / 2
-    tronco = C.capsula((cx, C.h - 2), (cx + 0.5, h * 0.45), 2.0, 1.2)
-    C.pieza(tronco, C.color(C.I_cil((cx, C.h - 2), (cx, h * 0.45), 2.0, spec=0.2), ramp), perfil=ramp[6])
-    for d, ang, L in [(-1, 0.9, h * 0.42), (1, 0.7, h * 0.36), (-1, 0.3, h * 0.3), (1, 1.2, h * 0.25)]:
-        a = (cx + d * 0.3, h * 0.5 + rnd.uniform(-2, 3)); b = (a[0] + d * math.sin(ang) * L, a[1] - math.cos(ang) * L)
-        C.pieza(C.capsula(a, b, 1.2, 0.6), C.color(C.I_cil(a, b, 1.2, spec=0.2), ramp), perfil=ramp[6])
-        c = (b[0] + d * L * 0.25, b[1] - L * 0.12 * rnd.uniform(-1, 1))
-        C.pieza(C.capsula(b, c, 0.7, 0.5), C.color(C.I_cil(b, c, 0.7), ramp, dither=0), perfil=ramp[6])
-    return C.png()
+    """Árbol muerto: tronco que se tuerce y se inclina, raíces que asoman, y ramas retorcidas que se parten en ramitas;
+    cada uno distinto (número de ramas, ángulos, largo y grosor)."""
+    C = Comp(int(h * 1.3) + 8, int(h * 1.6) + 4); base = C.h - 2; cx = C.w / 2 + rnd.uniform(-1.5, 1.5)
+    g = h / 14                                                     # grosor según el tamaño
+    lean = rnd.uniform(-0.3, 0.3); alto_t = h * rnd.uniform(0.5, 0.72)
+    tronco = [(cx, base), (cx + lean * alto_t * 0.4 + rnd.uniform(-1, 1), base - alto_t * 0.5), (cx + lean * alto_t + rnd.uniform(-1.2, 1.2), base - alto_t)]
+    puntas = []
+
+    def tramo(a, b, r0, r1):
+        C.pieza(C.capsula(a, b, r0, r1), C.color(C.I_cil(a, b, max(r0, r1), spec=0.2), ramp, dither=0.1), perfil=ramp[6])
+
+    def rama(p, ang, L, r, nivel):
+        # una rama de dos tramos que se dobla, y al final se parte en una o dos
+        codo = (p[0] + math.cos(ang) * L * 0.5, p[1] + math.sin(ang) * L * 0.5)
+        ang2 = ang + rnd.uniform(-0.6, 0.6)
+        fin = (codo[0] + math.cos(ang2) * L * 0.5, codo[1] + math.sin(ang2) * L * 0.5)
+        tramo(p, codo, r, r * 0.8); tramo(codo, fin, r * 0.8, max(0.45, r * 0.55))
+        if nivel and L > 3:
+            for _ in range(rnd.choice([1, 2, 2])):
+                rama(fin, ang2 + rnd.uniform(-0.8, 0.8), L * rnd.uniform(0.45, 0.7), max(0.45, r * 0.55), nivel - 1)
+        else: puntas.append(fin)
+    for d in (-1, 1):                                              # raíces que se agarran al suelo
+        if rnd.random() < 0.8: tramo((cx, base - 2), (cx + d * rnd.uniform(2, 3.5) * g, base - 0.2), 1.3 * g, 0.5)
+    for a, b in zip(tronco, tronco[1:]): tramo(a, b, 1.9 * g, 1.3 * g)
+    top = tronco[-1]; arriba = -math.pi / 2 + lean * 0.8
+    n = rnd.choice([2, 3, 3, 4]); lados = [(-1) ** k for k in range(n)]; rnd.shuffle(lados)
+    for k in range(n):                                             # al menos una rama a cada lado
+        t0 = rnd.uniform(0.5, 1.0); p = (tronco[1][0] + (top[0] - tronco[1][0]) * t0, tronco[1][1] + (top[1] - tronco[1][1]) * t0)
+        ang = arriba + lados[k] * rnd.uniform(0.45, 1.2)
+        rama(p, ang, h * rnd.uniform(0.25, 0.45), max(0.6, 1.1 * g), 1 if h < 13 else 2)
+    if rnd.random() < 0.5:                                         # un hueco en el tronco
+        y = base - alto_t * rnd.uniform(0.3, 0.5); x = cx + lean * (base - y) * 0.4
+        C.px([(x, y)], ramp[7]); C.px([(x - 1, y - 1)], ramp[1])
+    im = C.png(); y0 = int(np.nonzero(np.array(im)[..., 3].any(1))[0][0])
+    return im.crop((0, y0, im.width, im.height))                    # sin filas vacías arriba
 
 
 def casa(rnd, w=14):
@@ -227,42 +253,85 @@ def junco(rnd, h):
 
 
 def monte(rnd, w, h, nieve=0.4):
-    """Un macizo: un pico principal y hombros más bajos; contorno quebrado pero curvo, cada ladera de cara a la luz
-    (izquierda) clara y la otra en sombra; nieve arriba que baja en lenguas por las torrenteras."""
+    """Un macizo: picos de cresta quebrada con hombros y collados; aristas que bajan de cada pico y separan caras al sol
+    (izquierda, con la arista clara) y caras en sombra; la roca en facetas con grietas; la nieve cubre las cumbres y baja
+    en lenguas por las canales entre aristas."""
     C = Comp(int(w) + 4, int(h) + 4); base = C.h - 2; x0 = 2
-    picos = [(x0 + w * rnd.uniform(0.42, 0.55), h)]
-    picos += [(x0 + w * rnd.uniform(0.15, 0.3), h * rnd.uniform(0.5, 0.65)), (x0 + w * rnd.uniform(0.7, 0.85), h * rnd.uniform(0.45, 0.62))]
     rs = np.random.RandomState(rnd.randint(0, 9999))
     xs = np.arange(C.w) + 0.5
+    # cumbres: la principal hacia el centro, otras más bajas a los lados y hombros en las faldas; donde se cruzan, collados
+    pk = [(x0 + w * rnd.uniform(0.42, 0.58), h, w * 0.5)]
+    for d in rnd.sample([-1, 1], rnd.choice([1, 2])):
+        pk.append((pk[0][0] + d * w * rnd.uniform(0.22, 0.32), h * rnd.uniform(0.55, 0.8), w * rnd.uniform(0.26, 0.34)))
+    for d in (-1, 1):
+        if rnd.random() < 0.7: pk.append((pk[0][0] + d * w * rnd.uniform(0.34, 0.42), h * rnd.uniform(0.3, 0.45), w * 0.18))
+    px_ = [p[0] for p in pk]; ph_ = [p[1] for p in pk]
     perfil = np.zeros(C.w)
-    for px_, ph in picos:                                          # cada pico: laderas cóncavas que se suavizan abajo
-        u = np.abs(xs - px_) / (w * 0.5)
-        perfil = np.maximum(perfil, ph * np.clip(1 - u, 0, 1) ** 1.35)
-    ondas = ndimage.gaussian_filter1d(rs.randn(C.w), 1.2) * 1.4
-    perfil = np.clip(perfil + ondas * (perfil > 3), 0, None)
-    alto = base - perfil                                           # y del borde de arriba en cada columna
-    pie = base - 3 * ((xs - C.w / 2) / (w / 2)) ** 4 + ndimage.gaussian_filter1d(rs.randn(C.w), 2) * 1.2   # el pie se curva con las faldas
+    for p, hh, half in pk:
+        u = np.abs(xs - p) / half
+        perfil = np.maximum(perfil, hh * np.clip(1 - u, 0, 1) ** 1.6)
+    escal = np.cumsum(rs.randn(C.w)) * 0.5; escal -= ndimage.gaussian_filter1d(escal, 3)
+    lomo = ndimage.gaussian_filter1d(rs.randn(C.w), 2.5) * 7
+    perfil = np.clip(perfil + (escal * 1.8 + lomo) * np.clip(perfil / h * 3, 0, 1), 0, None)   # la cresta se quiebra en escalones de roca
+    alto = base - perfil
+    pie = base - 5 * ((xs - C.w / 2) / (w / 2)) ** 2 + ndimage.gaussian_filter1d(rs.randn(C.w), 2) * 1.6
     m = (C.yy >= alto[None, :]) & (C.yy <= pie[None, :]) & (perfil[None, :] > 0.5)
     m = ndimage.binary_opening(m, iterations=1) | (m & (C.yy > base - 3))
-    # luz: a la izquierda de cada cresta, cara al sol; la cresta baja de cada pico haciendo una curva suave
-    cerca = np.argmin(np.stack([np.abs(C.xx - px_) for px_, _ in picos]), 0)
-    cresta = np.zeros_like(C.xx)
-    for k, (px_, ph) in enumerate(picos):
-        t = np.clip((C.yy - (base - ph)) / ph, 0, 1)
-        cresta = np.where(cerca == k, px_ + w * 0.05 * np.sin(t * 4.5 + k) + t * w * 0.06, cresta)
-    al_sol = C.xx < cresta
-    I = np.where(al_sol, 0.74, 0.34) + (ndimage.gaussian_filter(rs.rand(C.h, C.w), 0.8) - 0.5) * 0.32
-    I = I - np.clip((C.yy - (base - h * 0.3)) / (h * 0.3), 0, 1) * 0.08                 # la falda, más oscura
-    C.pieza(m, C.color(np.clip(I, 0, 1), ROCA, dither=0.4), perfil=ROCA[8])
-    for _ in range(5):                                             # torrenteras: surcos que bajan desde las crestas
-        px_, ph = rnd.choice(picos); x = px_ + rnd.uniform(-w * 0.18, w * 0.18); y = base - ph * rnd.uniform(0.4, 0.75)
-        C.trazo(curva([(x, y), (x + rnd.uniform(-2, 2), y + 4), (x + rnd.uniform(-3, 3), y + 9)], 3, cerrada=False), ROCA[8], solo=m)
-    # nieve: un manto bajo cada cresta, con lenguas que bajan
-    lengua = (ndimage.gaussian_filter1d(rs.rand(C.w), 0.8) - 0.3) * h * 0.22
-    lim = alto + np.maximum(perfil * nieve, 0) + lengua
-    ni = m & (C.yy < lim[None, :]) & (perfil[None, :] > h * 0.35)
-    In = np.where(al_sol, 0.96, 0.5) + (BAYER[C.yy.astype(int) % 4, C.xx.astype(int) % 4] - 0.5) * 0.1
-    C.pieza(ni, C.color(np.clip(In, 0, 1), NIEVE, dither=0.3), perfil=NIEVE[6])
+    # aristas: de cada cumbre baja una (o dos) que se tuerce, y otra de cada hombro
+    aristas = []                                                    # (y de arriba, x en cada fila)
+    for p, hh in zip(px_, ph_):
+        for _ in range(1):
+            ytop = base - hh + 0.5; dx = rnd.uniform(-0.45, 0.45); fase = rnd.uniform(0, 6)
+            x_a = p + (C.yy[:, 0] - ytop) * dx + 1.6 * np.sin((C.yy[:, 0] - ytop) / rnd.uniform(5, 9) + fase) * np.clip((C.yy[:, 0] - ytop) / 6, 0, 1)
+            aristas.append((ytop, x_a))
+    for k in range(rnd.randint(0, 2)):                              # espolones más bajos que nacen en la falda
+        p = x0 + w * rnd.uniform(0.15, 0.85); ytop = alto[int(min(C.w - 1, p))] + rnd.uniform(3, 8)
+        x_a = p + (C.yy[:, 0] - ytop) * rnd.uniform(-0.5, 0.5); aristas.append((ytop, x_a))
+    # en cada fila: a la izquierda de una arista, cara al sol; a su derecha, cara en sombra hasta la vaguada
+    I = np.zeros((C.h, C.w)); cara = np.zeros((C.h, C.w), int); vag = np.full((C.h, C.w), 99.0); junto = np.full((C.h, C.w), 99.0)
+    for y in range(C.h):
+        xa = sorted([xa_[y] for yt, xa_ in aristas if y + 0.5 >= yt])
+        lim = [-1e9] + xa + [1e9]
+        for k in range(len(lim) - 1):
+            a, b = lim[k], lim[k + 1]
+            medio = 0 < k < len(lim) - 2
+            if len(lim) == 2: v = C.w / 2
+            elif medio: v = a + (b - a) * (0.5 + 0.12 * math.sin(y / 5 + k * 2))
+            else: v = a if k == 0 else b                             # fuera de las aristas: todo al sol a la izquierda, en sombra a la derecha
+            sel = (xs > a) & (xs <= b)
+            if not sel.any(): continue
+            luz_ = xs[sel] > v                                       # pasada la vaguada, la ladera mira a la izquierda: al sol
+            I[y, sel] = np.where(luz_, 0.74, 0.36)
+            cara[y, sel] = np.where(luz_, 2 * k + 1, 2 * k)
+            vag[y, sel] = np.abs(xs[sel] - v) if medio else 99
+            junto[y, sel] = np.minimum(np.abs(xs[sel] - a), np.abs(xs[sel] - b))
+    # facetas: escalones de roca que cortan cada cara; cada faceta con su tono y una grieta en su borde de abajo
+    paso = rnd.uniform(5, 8)
+    estr = np.floor((C.yy + ndimage.gaussian_filter1d(rs.randn(C.w), 3)[None, :] * 3 + C.xx * np.where(cara % 2 == 1, 0.55, -0.45)) / paso)
+    tono = ((estr * 7.3 + cara * 3.1) % 5) / 5 - 0.5
+    I = I + tono * 0.12 - np.clip((C.yy - (base - h * 0.35)) / (h * 0.35), 0, 1) * 0.08
+    I = np.where(vag < 1.6, I - 0.08, I)                            # la vaguada, más honda
+    I = np.where((junto < 1.2) & (I > 0.55), I + 0.2, I)            # arista clara del lado del sol
+    C.pieza(m, C.color(np.clip(I, 0, 1), ROCA, dither=0.2), perfil=ROCA[8])
+    borde_e = (estr != np.roll(estr, 1, 0)) & m & np.roll(m, 1, 0)
+    trozo = ndimage.gaussian_filter(rs.rand(C.h, C.w), 1.2) > 0.55
+    grieta = borde_e & trozo & (junto > 1.5)
+    C.rgb[grieta] = rgb(ROCA[8])
+    lab = np.roll(np.roll(grieta, -1, 0), -1, 1) & m & ~grieta & (I > 0.5)
+    C.rgb[lab] = rgb(ROCA[1])                                       # labio claro sobre cada grieta
+    # nieve: el manto de las cumbres y lenguas que bajan por las canales (las vaguadas entre aristas)
+    ruido_n = ndimage.gaussian_filter(rs.rand(C.h, C.w), 1.0)
+    prof = C.yy - alto[None, :]
+    manto = prof < (perfil[None, :] * nieve * 0.9 - h * 0.1 + (ruido_n - 0.5) * 6) * (perfil[None, :] > h * 0.4)
+    largo = h * rnd.uniform(0.35, 0.6)
+    canal = (vag < 3.0 * np.clip(1 - prof / largo, 0, 1) ** 0.7 + (ruido_n - 0.5) * 1.4) & (prof < largo) & (perfil[None, :] > h * 0.3)
+    ni = m & (manto | canal)
+    ni = ndimage.binary_opening(ni) | (ni & manto)
+    pie_n = m & (C.yy > pie[None, :] - 2.5 - ruido_n * 5) & (ruido_n > 0.42)            # el pie se hunde en la nieve del suelo
+    ni |= ndimage.binary_opening(pie_n)
+    In = np.where(I > 0.55, 0.95, 0.52) + (ruido_n - 0.5) * 0.15
+    In = np.where(C.yy > pie[None, :] - 8, np.maximum(In, 0.7), In)
+    C.pieza(ni, C.color(np.clip(In, 0, 1), NIEVE, dither=0.2), perfil=NIEVE[6])
     a = C.final()
     sil = a[..., 3] > 0; tinta = sil & np.all(a[..., :3] == INK, -1)
     abajo = tinta & np.roll(sil & ~tinta, 1, 0) & (C.yy > base - h * 0.45)                 # la falda se funde con el suelo, sin tinta
@@ -274,12 +343,18 @@ def torre():
     """La torre de los farolillos: peñasco, torre de piedra con ventanas apagadas, tejado de pizarra y seis farolillos."""
     C = Comp(44, 72); cx = 22
     PIZ = tonos(["#7a6e9a", "#54487a", "#3a3058", "#26203e", "#16122a"], 9)
-    # peñasco de roca oscura
-    pe = C.poly(curva([(3, 71), (6, 62), (12, 56.5), (22, 55), (31, 55.5), (37, 60), (41, 71)], 6))
-    I = C.I_borde(pe, spec=0.2) * 0.6 + C.I_esfera(18, 58, 20, 14, spec=0.1) * 0.45
-    C.pieza(pe, C.color(np.clip(I, 0, 1), PIEDRA_T, dither=0.4), perfil=PIEDRA_T[8])
-    for pts in [[(10, 62), (13, 66), (12, 70)], [(30, 60), (33, 66)], [(20, 64), (23, 70)]]: C.trazo(pts, PIEDRA_T[8], solo=pe)
-    C.trazo([(8, 61), (14, 57.5), (20, 56.5)], PIEDRA_T[2], solo=pe)                       # arista al sol
+    # peñasco de roca oscura: varias masas redondeadas que se solapan y se hunden en el suelo, aristas gastadas al sol
+    pe, Ip = union_I(C, [(cx - 1, 61, 15, 6.5), (cx - 11, 65, 9, 6), (cx + 10, 64.5, 10, 6.5), (cx - 16, 69, 6, 3.6), (cx + 17, 69, 5.4, 3.4),
+                         (cx + 4, 59.5, 8, 4)], spec=0.2, mezcla=0.5)
+    pe &= C.yy < 71.5
+    C.pieza(pe, C.color(Ip, PIEDRA_T, dither=0.25), perfil=PIEDRA_T[8])
+    canto = pe & ~ndimage.binary_erosion(pe) & (C.yy < 66) & (C.xx < cx + 8)
+    C.rgb[canto & (np.roll(~pe, 1, 0) | np.roll(~pe, 1, 1))] = rgb(PIEDRA_T[1])                # arista gastada, al sol
+    for pts in [[(cx - 12, 63.5), (cx - 10.5, 66.5), (cx - 11.5, 70)], [(cx + 8, 61.5), (cx + 10.5, 64.5), (cx + 10, 68)], [(cx - 3, 65.5), (cx - 1.5, 69.5)]]:
+        c = curva(pts, 4, cerrada=False)
+        C.trazo(c, PIEDRA_T[8], solo=pe); C.trazo([(x - 1, y) for x, y in c], PIEDRA_T[3], solo=pe)  # grieta con labio claro
+    sombra_base = pe & (C.yy > 69)
+    C.oscurece(sombra_base, 0.85)
     # fuste: cilindro de piedra que se estrecha hacia arriba, hiladas curvas y juntas a tresbolillo
     fuste = C.poly(curva([(cx - 8, 60), (cx - 7.5, 40), (cx - 6.5, 20), (cx + 6.5, 20), (cx + 7.5, 40), (cx + 8, 60)], 5)) | C.elipse(cx, 60, 8, 2)
     C.pieza(fuste, C.color(C.I_cil_v(cx - 1, 8, spec=0.2), PIEDRA_T, dither=0.35), perfil=PIEDRA_T[9])
@@ -321,54 +396,58 @@ def mapa():
     nombres = [p[0] for p in PUNTOS]
     P = np.array([(x, y) for _, x, y in PUNTOS], float)
 
-    # regiones: zonas alrededor de cada punto con fronteras onduladas (distancias deformadas por ruido)
-    wx = (fbm(11, (40, 20, 10, 5), (0.55, 0.28, 0.12, 0.05)) - 0.5) * 50
-    wy = (fbm(23, (40, 20, 10, 5), (0.55, 0.28, 0.12, 0.05)) - 0.5) * 50
+    # regiones: zonas alrededor de cada punto con fronteras onduladas (distancias deformadas por ruido a dos escalas)
+    wx = (fbm(11, (40, 20, 10, 5), (0.55, 0.28, 0.12, 0.05)) - 0.5) * 50 + (fbm(13, (16, 8), (0.7, 0.3)) - 0.5) * 22
+    wy = (fbm(23, (40, 20, 10, 5), (0.55, 0.28, 0.12, 0.05)) - 0.5) * 50 + (fbm(29, (16, 8), (0.7, 0.3)) - 0.5) * 22
     peso = {"aldea": 0.92, "bosque": 1.1, "paramo": 1.0, "cienaga": 0.9, "montana": 0.85, "desierto": 0.86, "guarida": 1.0}
     D = np.stack([np.hypot(XX + wx - x, YY + wy - y) * peso[n] for n, x, y in PUNTOS], -1)
     orden = np.argsort(D, -1); d1 = np.take_along_axis(D, orden[..., :1], -1)[..., 0]; d2 = np.take_along_axis(D, orden[..., 1:2], -1)[..., 0]
     margen = d2 - d1
-    reg = np.where(margen < 5 * (BY + 0.5), orden[..., 1], orden[..., 0])    # frontera tramada entre las dos zonas
-    reg = np.where(margen < 2.5, reg, orden[..., 0])
+    # en la frontera un terreno entra en el otro en matas y lenguas (ruido estirado), no en un tramado
+    rsf = np.random.RandomState(61)
+    lenguas = ndimage.gaussian_filter(rsf.rand(H, W), (1.3, 2.8)); lenguas = (lenguas - lenguas.min()) / np.ptp(lenguas)
+    mezcla = np.clip(lenguas * 0.7 + ruido(5, 62) * 0.3, 0, 1)
+    reg = np.where(margen < 9 * np.clip((mezcla - 0.42) / 0.5, 0, 1), orden[..., 1], orden[..., 0])
+    cuenta = np.stack([ndimage.uniform_filter((reg == k).astype(float), 3) for k in range(len(nombres))], -1)
+    reg = np.argmax(cuenta, -1)                                                           # sin píxeles sueltos
+    for k, (x, y) in enumerate(P): assert reg[int(y), int(x)] == k, nombres[k]
     REG = {n: reg == k for k, n in enumerate(nombres)}
     suave = {n: ndimage.gaussian_filter((reg == k).astype(float), 6) for k, n in enumerate(nombres)}
 
-    # relieve: colinas suaves en todo; dunas en el desierto; llano en la ciénaga; abrupto en la montaña
+    # relieve: colinas suaves en todo; llano en la ciénaga; abrupto en la montaña
     alt = fbm(5) * 14
     amp = sum(suave[n] * a for n, a in [("aldea", 0.7), ("bosque", 0.9), ("paramo", 1.0), ("cienaga", 0.35), ("montana", 0.8), ("desierto", 0.3), ("guarida", 1.4)])
     Hm = alt * amp
-    fase = (XX * 0.45 + YY * 0.9 + fbm(41, (48, 24), (0.7, 0.3)) * 50) / 18.0
-    duna = (fase % 1.0); duna = np.where(duna < 0.72, duna / 0.72, (1 - duna) / 0.28)   # cresta: subida larga y bajada corta
-    Hm = Hm + suave["desierto"] * duna * 5
     I = luz(Hm, 1.0)
     I = np.clip((I - 0.35) * 1.5 + 0.45, 0, 1)
-    Id = np.clip(0.6 + (luz(Hm, 1.0) - 0.7) * 1.3, 0, 1)                                  # la arena, con menos contraste
+    Is = np.clip(ndimage.gaussian_filter(I, 1.5) * 0.7 + 0.3, 0, 1)                    # la nieve: relieve suave, sin manchas
+    # dunas: crestas que serpentean de arriba abajo; la ladera larga mira a la izquierda (al sol) y sube hasta una cresta
+    # nítida, y detrás cae corta y en sombra; ondas finas del viento solo en algunos trechos de las laderas
+    fase = (XX * 1.0 + YY * 0.32) / 21 + fbm(41, (48, 24), (0.7, 0.3)) * 2.4
+    p = fase % 1.0
+    Id = np.where(p < 0.74, 0.55 + 0.27 * (p / 0.74), 0.42 + 0.07 * ((p - 0.74) / 0.26))
+    onda = np.sin(2 * math.pi * ((XX * 0.85 + YY * 0.55) / 3.3 + fbm(45, (24, 12), (0.6, 0.4)) * 5))
+    Id = Id - 0.07 * ((onda > 0.55) & (ruido(9, 46) > 0.5) & (np.abs(p - 0.74) > 0.06))
+    sd = np.clip(suave["desierto"] * 1.8 - 0.5, 0, 1)
+    Id = Id * sd + np.clip(0.6 + (I - 0.6) * 0.5, 0, 1) * (1 - sd)                      # en la orilla del desierto las dunas se allanan
     for n in nombres:
-        tex = (ruido(3, 100 + nombres.index(n)) - 0.5) * 0.18
-        M.rgb[REG[n]] = colorea(np.clip((Id if n == "desierto" else I) + tex, 0, 1), SUELO[n])[REG[n]]
-    cresta = REG["desierto"] & (np.abs(duna - 1) < 0.06) & (BY < 0.2)
-    M.rgb[cresta] = rgb(SUELO["desierto"][0])                                             # la cresta de cada duna, al sol
-
-    # matices de cada terreno, a ras de suelo
-    rsd = np.random.RandomState(5)
-    for (y, x) in zip(*np.nonzero(REG["aldea"] & (rsd.rand(H, W) < 0.03))):              # briznas y florecillas
-        M.rgb[y, x] = rgb(rnd.choice(["#f4f0b0", "#ffffff", "#e8b0c8", SUELO["aldea"][1]]))
-    for (y, x) in zip(*np.nonzero(REG["paramo"] & (rsd.rand(H, W) < 0.05))):             # brezo y matas secas
-        M.rgb[y, x] = rgb(rnd.choice(["#9a6a9a", "#7a4e7a", SUELO["paramo"][1], SUELO["paramo"][6]]))
-    for (y, x) in zip(*np.nonzero(REG["desierto"] & (rsd.rand(H, W) < 0.02))):           # granos de arena brillantes
-        M.rgb[y, x] = rgb(SUELO["desierto"][0])
-    rizos = REG["desierto"] & (np.abs(((XX * 0.55 + YY * 0.85 + fbm(41, (32, 16), (0.7, 0.3)) * 60) / 3.2) % 1 - 0.5) < 0.08)
-    M.rgb[rizos & (BY < 0.1)] = (M.rgb[rizos & (BY < 0.1)] * 0.94).astype(np.uint8)                                  # ondas de viento en la arena
-    for (y, x) in zip(*np.nonzero(REG["guarida"] & (rsd.rand(H, W) < 0.03))):
-        M.rgb[y, x] = rgb(rnd.choice(["#2a2238", "#8a7a9a", "#4a3a5a"]))
+        tex = (ruido(3, 100 + nombres.index(n)) - 0.5) * (0.05 if n in ("desierto", "montana") else 0.12)
+        base_I = Id if n == "desierto" else Is if n == "montana" else I
+        M.rgb[REG[n]] = colorea(np.clip(base_I + tex, 0, 1), SUELO[n], 0.2 if n in ("desierto", "montana") else 0.3)[REG[n]]
 
     # el camino: una curva que pasa por los siete puntos y serpentea entre ellos
     ctrl = [tuple(P[0])]
     for k in range(len(P) - 1):
         a, b = P[k], P[k + 1]; d = b - a; L = np.hypot(*d); nrm = np.array([-d[1], d[0]]) / L
         for t, s in ((0.33, 1), (0.66, -1)):
-            ctrl.append(tuple(a + d * t + nrm * s * min(11, L * 0.12) * (1 if k % 2 else -1)))
+            ctrl.append(tuple(a + d * t + nrm * s * min(11, L * 0.12) * (1 if k % 2 or k == 2 else -1)))   # en el páramo gira abierto, sin horquilla
         ctrl.append(tuple(b))
+    # no tiene cabos sueltos: sale de la puerta de una casa de la aldea y acaba en la puerta de la torre
+    casa_cam = (P[0][0] - 14, P[0][1] - 12)                                                # pie de la casa donde empieza: el camino llega de frente a su puerta
+    puerta_c = (casa_cam[0] + 3, casa_cam[1] - 3)
+    puerta_t = (P[6][0] + 3, P[6][1] - LIBRE + 3 - 11)                                     # la puerta de la torre, sobre el peñasco
+    ctrl = [puerta_c, (puerta_c[0] + 1, puerta_c[1] + 7)] + ctrl
+    ctrl += [(P[6][0] + 2, P[6][1] - 10), puerta_t]
     camino = curva(ctrl, 10, cerrada=False)
     cam, dcam = linea_mask(camino, 2.6)
 
@@ -381,6 +460,9 @@ def mapa():
     charca = REG["cienaga"] & (fbm(77, (20, 10, 5), (0.6, 0.3, 0.1)) > 0.56) & (dcam > 5)
     charca |= ((XX - 292) / 22) ** 2 + ((YY - 204) / 13) ** 2 <= 1                       # la charca grande donde muere el río
     charca &= ~(np.hypot(XX - P[3][0], YY - P[3][1]) < LIBRE)
+    charca = ndimage.gaussian_filter(charca.astype(float), 1.8) + (ruido(3, 78) - 0.5) * 0.25 > 0.5     # orillas curvas e irregulares
+    charca &= REG["cienaga"] | (((XX - 292) / 24) ** 2 + ((YY - 204) / 15) ** 2 <= 1)
+    charca &= (dcam > 5) & ~(np.hypot(XX - P[3][0], YY - P[3][1]) < LIBRE)
     agua = (rio | charca) & ~cam
     Iw = np.clip(0.5 + (ruido(4, 9) - 0.5) * 0.4 - np.clip(ndimage.distance_transform_edt(agua) / 8, 0, 0.3), 0, 1)
     M.rgb[rio & ~cam] = colorea(Iw, AGUA, 0.4)[rio & ~cam]
@@ -388,43 +470,33 @@ def mapa():
     orilla = ndimage.binary_dilation(agua, iterations=1) & ~agua & ~cam
     M.rgb[orilla] = (M.rgb[orilla] * 0.6).astype(np.uint8)
     brillo = agua & (np.roll(~agua, 1, 0)) & (BY < 0.2)                                    # la luz en el borde de arriba del agua
-    M.rgb[ndimage.binary_dilation(brillo) & agua & (BY < -0.1)] = rgb(AGUA[1])
+    M.rgb[ndimage.binary_dilation(brillo) & rio & ~charca & (BY < -0.1)] = rgb(AGUA[1])      # solo en el río; las charcas, quietas
     for _ in range(40):                                                                    # destellos en el agua
         ys, xs = np.nonzero(agua); k = rnd.randrange(len(xs)); M.rgb[ys[k], xs[k]] = rgb("#e8f8ff")
+    rsd = np.random.RandomState(5)
     for (y, x) in zip(*np.nonzero(charca & (rsd.rand(H, W) < 0.012))):                    # nenúfares
         for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)): M.rgb[min(H - 1, y + dy), min(W - 1, x + dx)] = rgb("#6a9a48" if dy == 0 else "#3e6a30")
 
-    # el camino de tierra, con borde oscuro, rodadas y guijarros; en la nieve, pisado y claro; en la ciénaga, de tablas
-    Ic = np.clip(0.62 + (ruido(2, 31) - 0.5) * 0.4 - np.clip(dcam - 1.2, 0, 2) * 0.12, 0, 1)
-    oscura = REG["desierto"] | REG["paramo"]                        # en la arena y el páramo, tierra pisada más oscura
-    tierra = colorea(np.where(oscura, Ic * 0.3 + 0.02, Ic), TIERRA, 0.4)
-    M.rgb[cam] = tierra[cam]
-    borde = (dcam > 2.6) & (dcam <= 3.8)
-    M.rgb[borde] = (M.rgb[borde] * np.where(oscura, 0.62, 0.66)[borde][:, None]).astype(np.uint8)
-    luz_borde = cam & (dcam > 1.6) & (np.roll(dcam, 1, 0) > dcam) & (np.roll(dcam, 1, 1) > dcam) & oscura
-    M.rgb[luz_borde] = rgb(TIERRA[1])                                                      # canto al sol en la tierra oscura
-    tablas = cam & REG["cienaga"]
-    tabla_col = colorea(np.clip(0.55 + (ruido(2, 37) - 0.5) * 0.3, 0, 1), MADERA, 0.3)
-    M.rgb[tablas] = tabla_col[tablas]
-    # juntas entre tablas: rayas perpendiculares al camino cada 3 px
-    cam_s = np.zeros((H, W)); acum = 0.0
-    for (ax, ay), (bx, by) in zip(camino, camino[1:]):
-        L = math.hypot(bx - ax, by - ay); acum += L
-        x, y = int(bx), int(by)
-        if 0 <= x < W and 0 <= y < H: cam_s[y, x] = acum
-    idx = ndimage.distance_transform_edt(cam_s == 0, return_distances=False, return_indices=True)
-    s_arc = cam_s[idx[0], idx[1]]
-    M.rgb[tablas & (s_arc % 3.2 < 0.9)] = rgb(MADERA[6])
-    for (y, x) in zip(*np.nonzero(cam & ~tablas & (rsd.rand(H, W) < 0.04))):
-        M.rgb[y, x] = rgb(rnd.choice([TIERRA[6], TIERRA[0]]))
-    nieve_cam = cam & REG["montana"]
-    M.rgb[nieve_cam] = colorea(np.clip(Ic * 0.7 - 0.05, 0, 1), NIEVE, 0.4)[nieve_cam]
+    # el camino: el mismo de tierra en todo el mapa, algo hundido: borde oscuro fuera, la pared de arriba a la izquierda en
+    # sombra y la de abajo a la derecha al sol; solo cambia de tono con el terreno (más oscuro en la arena y en la ciénaga)
+    # y en la montaña se cubre de nieve, más en los bordes que en el centro pisado
+    gy_c, gx_c = np.gradient(ndimage.gaussian_filter(dcam, 0.7))
+    cara_c = -(gx_c + gy_c)                                       # > 0: este lado del camino está arriba a la izquierda
+    Ic = 0.6 + (ruido(2, 31) - 0.5) * 0.3 + (ruido(6, 32) - 0.5) * 0.12
+    pared = cam & (dcam > 1.5)
+    Ic = np.where(pared & (cara_c > 0.2), Ic - 0.2, np.where(pared & (cara_c < -0.2), Ic + 0.14, Ic))
+    sc = suave["cienaga"]; sp = suave["paramo"]
+    M.rgb[cam] = colorea(np.clip(Ic, 0, 1), TIERRA, 0.4)[cam]
+    borde = (dcam > 2.6) & (dcam <= 3.6) & ~agua
+    M.rgb[borde] = (M.rgb[borde] * 0.62).astype(np.uint8)
+    rgb_cam = M.rgb.copy()                                                                 # para volver a pintar la subida al peñasco
 
     # claros alrededor de cada punto: el suelo se aplana y se aclara un poco para el marcador
     for k, (x, y) in enumerate(P):
         d = np.hypot(XX - x, YY - y)
-        claro = (d < 12) & ~cam
-        M.rgb[claro & (BY < 0.25)] = np.clip(M.rgb[claro & (BY < 0.25)].astype(int) + 14, 0, 255).astype(np.uint8)
+        claro = (d < 12) & ~cam & ~ndimage.binary_dilation(cam, iterations=1)
+        f = (1.08 - 0.06 * np.clip((d - 8) / 4, 0, 1))[claro]
+        M.rgb[claro] = np.clip(M.rgb[claro].astype(float) * f[:, None], 0, 255).astype(np.uint8)
 
     # ---------------- lo que se alza: se pinta de arriba abajo para que lo de delante tape a lo de detrás
     objetos = []                                                   # (y del pie, x, sprite)
@@ -444,7 +516,8 @@ def mapa():
 
     # aldea: casas alrededor del punto, árboles redondos, un huerto
     ax, ay = P[0]
-    for k, (dx, dy) in enumerate([(-30, -14), (-10, -24), (14, -26), (-38, 10), (26, 6), (-18, 24), (8, 30), (34, 28), (-44, -34)]):
+    objetos.append((casa_cam[1], casa_cam[0], casa(rnd, 18), "forzar"))                    # la casa donde nace el camino
+    for k, (dx, dy) in enumerate([(-38, -8), (14, -26), (-38, 10), (-18, 24), (26, 6), (8, 30), (34, 28), (-44, -34)]):
         x, y = ax + dx + rnd.uniform(-2, 2), ay + dy + rnd.uniform(-2, 2)
         objetos.append((y, x, casa(rnd, rnd.choice([16, 18, 18, 20]))))
     for cx_, cy_, rx_, ry_, ang in [(ax - 34, ay - 62, 20, 11, 0.3), (ax + 4, ay - 66, 16, 10, -0.2), (ax - 40, ay + 34, 14, 7, 0.1)]:   # huertos con surcos
@@ -491,8 +564,14 @@ def mapa():
     # guarida: la torre sobre su peñasco, justo detrás del punto; rocas negras y árboles muertos
     gx, gy = P[6]
     objetos.append((gy - LIBRE + 3, gx + 3, torre(), "forzar"))
-    for x, y in sitio(REG["guarida"], 16, 300):
-        objetos.append((y, x, arbol_seco(rnd, rnd.uniform(12, 16), tonos(["#6a5a6e", "#4a3e52", "#30283a", "#1e1826", "#100c16"], 8)) if rnd.random() < 0.5 else roca(rnd, rnd.uniform(2.5, 4), PIEDRA_T)))
+    MAD_G = tonos(["#6a5a6e", "#4a3e52", "#30283a", "#1e1826", "#100c16"], 8)
+    for x, y in sitio(REG["guarida"], 21, 300):                     # en corros de uno a cuatro, no en filas
+        for k in range(rnd.choice([1, 2, 2, 3, 4])):
+            xx, yy = (x, y) if not k else (x + rnd.gauss(0, 9), y + rnd.gauss(0, 5))
+            if not (0 < xx < W and 0 < yy < H) or not (REG["guarida"] & libre)[int(yy), int(xx)]: continue
+            if any(math.hypot(xx - o[1], yy - o[0]) < 7 for o in objetos[-6:]): continue
+            r = rnd.random()
+            objetos.append((yy, xx, arbol_seco(rnd, rnd.uniform(9, 18), MAD_G) if r < 0.6 else roca(rnd, rnd.uniform(1.8, 4), PIEDRA_T)))
 
     # nada puede tapar el camino ni los claros de los puntos; solo los juncos se meten en el agua
     vedado = (dcam <= 3.8)
@@ -505,6 +584,9 @@ def mapa():
         if not forzar and vedado[Y[ok], X[ok]].any(): continue
         M.pega(im, x, y)
 
+    # el camino sube por el peñasco hasta la puerta de la torre: se vuelve a pintar encima de la roca
+    subida = (dcam <= 3.6) & (YY > puerta_t[1] - 0.5) & (YY < P[6][1] - 6) & (np.abs(XX - puerta_t[0]) < 9)
+    M.rgb[subida] = rgb_cam[subida]
     # humo de las chimeneas de la aldea (se va hacia la derecha)
     # marco: viñeta suave y un borde de tinta
     d_borde = np.minimum.reduce([XX, YY, W - XX, H - YY])
@@ -512,7 +594,9 @@ def mapa():
     vin = np.where(d_borde < 10, vin, 1.0)
     M.rgb[...] = (M.rgb * vin[..., None]).astype(np.uint8)
     M.rgb[d_borde < 2] = INK
-    tramos = [[(round(x), round(y)) for x, y in camino[30 * k:30 * k + 31:3]] for k in range(len(P) - 1)]
+    idx = [int(np.argmin([math.hypot(x - px, y - py) for x, y in camino])) for px, py in P]   # dónde pasa el camino por cada punto
+    tramos = [[(round(x), round(y)) for x, y in camino[idx[k]:idx[k + 1] + 1:3]] for k in range(len(P) - 1)]
+    for k, t in enumerate(tramos): t[0] = tuple(int(v) for v in P[k]); t[-1] = tuple(int(v) for v in P[k + 1])
     return M, P, tramos
 
 
