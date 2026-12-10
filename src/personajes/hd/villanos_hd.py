@@ -2370,9 +2370,22 @@ def _tramo4(k):
     return f
 
 
-GUIONES.update({k: _tramo4(k) for k in ("C26", "C27", "C29", "C30", "B_NUBE", "B_TORRE")})
+GUIONES.update({k: _tramo4(k) for k in ("C26", "C27", "C29", "C30", "B_NUBE", "B_TORRE", "V_SAPO_GEL", "V_SAPO_BRASAS", "V_CARACOL_HOJ")})
+
+
+def _tramo5(k):
+    """Villanos 34–43 (en villanos_tramo5.py; los sapos y el caracol de hojalata, en villanos_tramo4.py con su base)."""
+    def f():
+        import villanos_tramo5
+        return villanos_tramo5.GUIONES5[k]()
+    return f
+
+
+GUIONES.update({k: _tramo5(k) for k in ("V_AVISPAS", "V_MOSCAS", "V_VIGIA_GEL", "V_CANON_HIELO", "B_CANGREJO", "B_MIMO", "V_CICLOPE_HONDA")})
+
 
 if __name__ == "__main__":
     import sys
     for k in (sys.argv[1:] or list(GUIONES)):
         guardar(k, GUIONES[k]())
+
